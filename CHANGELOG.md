@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.1
+
 ## 0.1.0-alpha.0
 
 - The meetings of an organization, from the day somebody picks to the minutes that everybody approved: of its members, its board, and each of its committees
