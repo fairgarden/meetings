@@ -25,6 +25,7 @@ import { seeToReferrals } from '@fairgarden/meetings/lib/referrals/telling'
 import type { Site } from '@fairgarden/meetings/lib/site'
 import { db } from '@fairgarden/meetings/lib/db'
 import { chanceOf } from './helpers/chance'
+import { isOnThisDay } from './helpers/clock'
 import { election, formOf, useMeetings, type Meeting } from './helpers/meeting'
 import { TENANT } from './helpers/neighbors'
 import { ana, ben, dan } from './helpers/people'
@@ -36,8 +37,9 @@ import { doingAt, inDays, toCome } from './helpers/referring'
  * is decided but by a vote that was on, approved minutes stay as they are, and
  * the other apps have in the end what the record says. So does each committee
  * that something was sent to, and the next agenda, on which nothing is twice,
- * also where a meeting is put in between. `FG_MEETINGS_TEST_MANY`
- * is how many meetings; on a server's database two really are at it at once.
+ * also where a meeting is put in between. `FG_MEETINGS_TEST_MANY` is how many
+ * meetings, each on the day that its number has in `helpers/clock.ts`; on a
+ * server's database two really are at it at once.
  */
 
 vi.mock('@fairgarden/meetings/lib/storage', () => ({ storage: async () => ({ upload: async () => undefined, download: async () => new Blob([]), delete: async () => undefined, has: () => false }) }))
@@ -48,6 +50,7 @@ const { held: begin } = doingAt(its_)
 let site: Site
 const MANY = Number(process.env.FG_MEETINGS_TEST_MANY ?? 8)
 const FIRST = Number(process.env.FG_MEETINGS_TEST_FIRST ?? 1)
+const THESE = Array.from({ length: MANY }, (_, nth) => FIRST + nth).filter(isOnThisDay)
 
 /** At every third, people go home early. */
 const eveningOf = (seed: number) => ({ ...chanceOf(seed), isLate: seed % 3 === 0 })
@@ -365,8 +368,8 @@ const again = async () => {
   await database.pool.query('update meetings_ways set next_at = clock_timestamp() where next_at is not null')
 }
 
-describe('whatever anybody presses', () => {
-  it.each(Array.from({ length: MANY }, (_, nth) => FIRST + nth))('at meeting %i', async (seed) => {
+describe.runIf(THESE.length > 0)('whatever anybody presses', () => {
+  it.each(THESE)('at meeting %i', async (seed) => {
     const chance = eveningOf(seed)
     await database.pool.query('truncate meetings_referrals')
     const quiet = { ...neighbors.drafts.get('plot-sizes')!, approvals: [{ from: TOOLS, name: 'the Tool Committee', met: false }], wordForWord: false }

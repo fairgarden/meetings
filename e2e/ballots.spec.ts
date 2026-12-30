@@ -123,6 +123,8 @@ test('has a motion voted on by ballot, each on their own device and one of them 
   const second = await finn.context().newPage()
   await goTo(second, `/${code}/live/ballot`)
   await pick(second, 'No')
+  // This one hasn't heard yet of what is done in the other.
+  await second.route('**/api/v1alpha1/meetings/*/screen', (route) => route.abort())
   await vote(finn, 'Yes')
   await press(second, 'Yes, Cast It')
   await expect(second.getByText(/^You have voted/)).toBeVisible()

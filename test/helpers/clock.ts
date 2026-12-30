@@ -22,6 +22,12 @@ export const MOMENTS: Record<string, Moment> = {
   'the last of October, in Auckland': { at: '2027-10-31T15:00:00Z', zone: 'Pacific/Auckland' },
 }
 
+const nth = Object.values(MOMENTS).findIndex(({ at }) => at === process.env.TEST_NOW)
+/** For what doesn't go by the day, in a file that does: on the first of them, and on any day of your own. */
+export const isOnce = nth <= 0
+/** For what goes by a number: each number has one of those days, and all of them are on a day of your own. */
+export const isOnThisDay = (number: number): boolean => nth < 0 || number % Object.keys(MOMENTS).length === nth
+
 let ahead = 0
 /** How many milliseconds ahead of its own clock this process is. */
 export const aheadBy = (): number => ahead

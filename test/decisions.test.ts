@@ -27,6 +27,7 @@ import type { Who } from '@fairgarden/meetings/lib/rights'
 import { ways } from '@fairgarden/meetings/lib/schema'
 import type { Site } from '@fairgarden/meetings/lib/site'
 import { addDays, wallAt } from '@fairgarden/meetings/lib/times'
+import { isOnce } from './helpers/clock'
 import { election, useMeetings, ZONE, type Meeting } from './helpers/meeting'
 import { SITE_URL, TENANT } from './helpers/neighbors'
 import { ana, ben, dan, eva, finn } from './helpers/people'
@@ -109,6 +110,8 @@ const again = async () => {
   await database.pool.query('update meetings_ways set next_at = now() where next_at is not null')
   await sendDecisions(site)
 }
+/** What another service hears of in which order doesn't go by the day, and each of these waits for a service that is away: they are on one of the days. */
+const once = it.runIf(isOnce)
 const LOOKED: Looked = { find: '', kind: null, body: null, year: null }
 
 describe('what is there by itself', () => {
@@ -313,7 +316,7 @@ describe('a value in the documents', () => {
     expect(await stands(its.ids[0])).toEqual(['officer', null])
   })
 
-  it('is told in the order it was decided in, and not in that of the agenda, though the first of them did not get there', async () => {
+  once('is told in the order it was decided in, and not in that of the agenda, though the first of them did not get there', async () => {
     const its = await begun(...(await Promise.all([30, 35, 40].map(async (money) => own(`the dues be $${money} a year.`, { changes: [await tied({ value: to(money) })] })))))
     for (const nth of [2, 0, 1]) await adopts(its, its.ids[nth])
     let isLost = false
@@ -339,7 +342,7 @@ describe('a value in the documents', () => {
     return its
   }
 
-  it('is not told any more once the later one was, where the first of them did not get there for long: the later one is what holds, and the page says so', async () => {
+  once('is not told any more once the later one was, where the first of them did not get there for long: the later one is what holds, and the page says so', async () => {
     const its = await begun(...(await Promise.all([30, 35].map(async (money) => own(`the dues be $${money} a year.`, { changes: [await tied({ value: to(money) })] })))))
     for (const id of its.ids) await adopts(its, id)
     const lost = isLost(({ applies }) => applies?.value === 30)
@@ -690,13 +693,13 @@ describe('what a service does', () => {
     return { ...its, sooner }
   }
 
-  it('about one person doesn’t wait for what it does about another', async () => {
+  once('about one person doesn’t wait for what it does about another', async () => {
     const { ids, sooner } = await outOfOrder(await suspension('finn'), await suspension('eva'))
     expect(sooner).toBe(true)
     expect(await Promise.all(ids.map((id) => stands(id)))).toEqual([['done', null], ['done', null]])
   })
 
-  it('about the same person has somebody say whether the first still holds, where the second went before it and isn’t all of it', async () => {
+  once('about the same person has somebody say whether the first still holds, where the second went before it and isn’t all of it', async () => {
     const { ids, code } = await outOfOrder(await suspension('finn'), await lift('finn'))
     expect([asked().map(({ action: does }) => does), await Promise.all(ids.map((id) => stands(id)))]).toEqual([['take-off-hold'], [['refused', null], ['done', null]]])
     const [first] = await waysOf(ids[0])
@@ -712,14 +715,14 @@ describe('what a service does', () => {
     expect((await all(code)).map(({ each }) => each)).toEqual([['replaced'], ['done']])
   })
 
-  it('about the same person is told in place of the second where somebody asks for it again', async () => {
+  once('about the same person is told in place of the second where somebody asks for it again', async () => {
     const { ids } = await outOfOrder(await suspension('finn'), await lift('finn'))
     await askAgain(site, ben, ids[0], (await wayOf(ids[0])).id)
     await sendDecisions(site)
     expect([asked().map(({ action: does }) => does), (await stands(ids[0]))[0]]).toEqual([['take-off-hold', 'put-on-hold'], 'done'])
   })
 
-  it.each([['isn’t all of it', 'lift'], ['is all of it', 'anew']])('about the same person is told after all where the second %s, and is put right as lost', async (_, which) => {
+  once.each([['isn’t all of it', 'lift'], ['is all of it', 'anew']])('about the same person is told after all where the second %s, and is put right as lost', async (_, which) => {
     const { ids, code } = await outOfOrder(await suspension('finn'), which === 'lift' ? await lift('finn') : await suspension('finn', { values: { member: { is: 'finn', says: 'Finn L.' }, because: { is: 'As they asked.', says: 'As they asked.' } } }))
     expect((await stands(ids[0]))[0]).toBe(which === 'lift' ? 'refused' : 'replaced')
     await database.pool.query("update meetings_items set outcome = 'lost' where id = $1", [ids[1]])
@@ -731,7 +734,7 @@ describe('what a service does', () => {
     expect([(await stands(ids[0]))[0], (await wayOf(ids[0])).says?.later]).toEqual(['done', undefined])
   })
 
-  it('about the same person is over where the second does all of it anew, and waits for somebody where it had more in it', async () => {
+  once('about the same person is over where the second does all of it anew, and waits for somebody where it had more in it', async () => {
     const [member, because, until] = [{ is: 'finn', says: 'Finn L.' }, { is: 'As they asked.', says: 'As they asked.' }, { is: IN(40), says: 'then' }]
     const second = await suspension('finn', { values: { member, because } })
     const { ids } = await outOfOrder(await suspension('finn'), second)
@@ -740,7 +743,7 @@ describe('what a service does', () => {
     expect([(await stands(more.ids[0]))[0], (await stands(more.ids[1]))[0]]).toEqual(['refused', 'done'])
   })
 
-  it('about the same person is told again where it was refused for want of the first', async () => {
+  once('about the same person is told again where it was refused for want of the first', async () => {
     let isSuspended = false
     neighbors.does.refuses = ({ action: does }) => {
       if (does === 'take-off-hold' && !isSuspended) return { reason: 'NotSuspended', message: 'Nobody has suspended them.' }

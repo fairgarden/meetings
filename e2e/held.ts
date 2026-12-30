@@ -21,6 +21,11 @@ export const press = async (page: Page, name: string) => {
   await button(page, name).first().click()
   await expect(page.locator('form[aria-busy="true"]')).toHaveCount(0)
 }
+/** Tick a box as from a keyboard: that finds it wherever the page has got to by then. */
+export const tick = async (box: Locator) => {
+  await box.press('Space')
+  await expect(box).toBeChecked()
+}
 /** Pick one of a few that have no box to press, by its words. */
 export const choose = (page: Page, what: string) => page.getByRole('radiogroup').getByText(what, { exact: true }).click()
 /** The same without JavaScript: the browser's own lies over the words then, and is what is pressed. */

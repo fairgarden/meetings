@@ -59,6 +59,8 @@
 - Fixed: that somebody was there after all couldn't be put right if they were on the list as absent, and a correction that one meeting had put off could be before the next one twice ([#2](https://github.com/fairgarden/meetings/pull/2))
 - How many members were suspended as they voted can be put right in the minutes, where the documents ask for some of all the members ([#2](https://github.com/fairgarden/meetings/pull/2))
 - Fixed: a draft of the minutes, and the email with it, named the next meeting of the same people as the one that approves it, also where another body does, or where that meeting is over ([#2](https://github.com/fairgarden/meetings/pull/2))
+- Fixed: once a meeting was planned for a day a long time ahead, as the yearly one, the year ahead had none of the regular days before it, and what is due by them was nowhere ([#2](https://github.com/fairgarden/meetings/pull/2))
+- Fixed: with `pnpm dev`, no file could be kept for as long as the app ran where another connection had the port of its S3 as it started. It waits for the port, and says which variable to set where it stays taken ([#2](https://github.com/fairgarden/meetings/pull/2))
 - For running it: the migrations `0024_what_a_vote_takes`, `0025_what_was_voted_on`, and `0026_suspended_members`. Rolled back past the first, what had the votes and didn't count is laid over to the next meeting instead ([#2](https://github.com/fairgarden/meetings/pull/2))
 
 ## 0.1.0-alpha.0

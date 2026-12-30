@@ -15,8 +15,9 @@ if (process.env.TEST_NOW) setAhead(Date.parse(process.env.TEST_NOW) - Date.now()
 
 const dir = mkdtempSync(path.join(tmpdir(), 'fg-meetings-test-'))
 process.env.FG_MEETINGS_DATA_DIR = dir
-process.env.FG_MEETINGS_EMBEDDED_DATABASE_PORT = String(58000 + (process.pid % 1000))
+// Below the ports that connections are made from: one of those can have any port above 32767 for a moment.
+process.env.FG_MEETINGS_EMBEDDED_DATABASE_PORT = String(20000 + (process.pid % 1000))
 // Nor another file's S3, which goes when that file is done.
-process.env.FG_MEETINGS_EMBEDDED_S3_PORT = String(59000 + (process.pid % 1000))
+process.env.FG_MEETINGS_EMBEDDED_S3_PORT = String(21000 + (process.pid % 1000))
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }))

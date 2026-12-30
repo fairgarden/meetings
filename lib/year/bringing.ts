@@ -17,7 +17,7 @@ import { isSame } from '../same.ts'
 import { items, meetings } from '../schema.ts'
 import { SECTION } from '../section-names.ts'
 import type { Site } from '../site.ts'
-import { isLongUntil, nextRegular, wallAt } from '../times.ts'
+import { isLongUntil, isOfTurn, nextRegular, wallAt } from '../times.ts'
 import { askBringers } from './asking.ts'
 import { yearOf, type YearLine } from './business.ts'
 import type { Done, FromYear } from './kinds.ts'
@@ -101,10 +101,12 @@ const approversOf = async (body: string, bodies: readonly Body[]): Promise<{ ref
 
 /** The regular day after another one. */
 const regularAfter = ({ regular, timeZone }: Known, day: string): string | undefined => (regular ? nextRegular(regular, { now: new Date(`${day}T12:00:00Z`), timeZone, last: day })?.day : undefined)
-/** The regular meetings that nobody has planned yet, as far ahead as a day, each by a code of its own. */
-const notPlanned = (known: Known, last: string, until: string): AMeeting[] => {
+/** The regular meetings to come that nobody has planned yet, as far ahead as a day, each by a code of its own: also before one that is planned already, as the yearly one can be long ahead. */
+const notPlanned = (known: Known, planned: readonly AMeeting[], until: string): AMeeting[] => {
+  const { regular, timeZone } = known
   const those: AMeeting[] = []
-  for (let day = regularAfter(known, last); day && day <= until; day = regularAfter(known, day)) those.push({ code: `on ${day}`, day, isOpen: true })
+  for (let day = regular && nextRegular(regular, { now: new Date(), timeZone })?.day; day && day <= until; day = regularAfter(known, day))
+    if (!planned.some((one) => isOfTurn(one.day, day!, regular!))) those.push({ code: `on ${day}`, day, isOpen: true })
   return those
 }
 
@@ -115,9 +117,9 @@ const planFor = async (database: Executor, site: Site, body: BodyRef, known: Kno
   const whole = await itsMeetings(database, tenant, body)
   const all = whole.filter(({ state }) => state !== 'cancelled')
   const planned = all.map((one): AMeeting => ({ code: one.code, day: dayOf(one, timeZone), isOpen: isOpenToYear(one) }))
-  const [today, latest] = [wallAt(new Date(), timeZone).day, planned.at(-1)?.day]
-  const ahead = until ? notPlanned(known, latest && latest > today ? latest : today, until) : []
-  const those = [...planned, ...ahead]
+  const ahead = until ? notPlanned(known, planned, until) : []
+  const those = [...planned, ...ahead].sort((one, other) => one.day.localeCompare(other.day))
+  const itself = new Map(all.map((one) => [one.code, one]))
   const last = those.at(-1)
   const next = last && regularAfter(known, last.day)
   // Who is up by then is known as it is planned.
@@ -127,7 +129,7 @@ const planFor = async (database: Executor, site: Site, body: BodyRef, known: Kno
   const by = await approversOf(body, bodies)
   for (const [nth, one] of those.entries()) {
     if (!one.isOpen) continue
-    const [before, it] = [all[nth - 1], all[nth]]
+    const [before, it] = [itself.get(those[nth - 1]?.code), itself.get(one.code)]
     if (before && it && body === MEMBERSHIP) between.push([one.code, { since: those[nth - 1].day, did: await doneFor(database, tenant, before.startsAt, it.startsAt, timeZone) }])
     const after = those[nth + 1]?.day ?? next
     if (by && after && isLongUntil(those[nth].day, after)) handed.push([one.code, by])

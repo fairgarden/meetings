@@ -1,5 +1,5 @@
 import pg from 'pg'
-import { expect, test, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test'
 import { inDays } from './in-days'
 import type { Kept } from './neighbors'
 import { MOCK_ID, signInOn } from './sign-in'
@@ -23,9 +23,21 @@ export const sectionOf = (page: Page, name: string) => page.locator('section', {
 /** Nothing runs over the side of the page. */
 export const fits = async (page: Page, what = page.url()) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), what).toBeLessThanOrEqual(0)
 
+/** Everybody that one test has. */
+let there: { test: string; browsers: BrowserContext[] } = { test: '', browsers: [] }
 /** A browser of somebody's own. Firefox has no phones to act as, and takes their size and their touch alone. */
-export const deviceOf = async (browser: Browser, { isMobile, ...options }: BrowserContextOptions = {}): Promise<Page> =>
-  (await browser.newContext({ timezoneId: 'America/New_York', ...options, ...(isMobile && browser.browserType().name() !== 'firefox' ? { isMobile } : {}) })).newPage()
+export const deviceOf = async (browser: Browser, { isMobile, ...options }: BrowserContextOptions = {}): Promise<Page> => {
+  const { testId } = test.info()
+  if (there.test !== testId) {
+    // Whoever was in the test before goes home: a page of a meeting that stays open asks for what is on the screen all the time.
+    const { browsers } = there
+    there = { test: testId, browsers: [] }
+    await Promise.all(browsers.map((one) => one.close()))
+  }
+  const context = await browser.newContext({ timezoneId: 'America/New_York', ...options, ...(isMobile && browser.browserType().name() !== 'firefox' ? { isMobile } : {}) })
+  there.browsers.push(context)
+  return context.newPage()
+}
 /** Somebody with a browser of their own. */
 export const as = async (browser: Browser, who: string, options?: BrowserContextOptions): Promise<Page> => signInOn(await deviceOf(browser, options), who)
 /** Their browser has letters of that size by itself. No other than Chromium lets a test say so. */

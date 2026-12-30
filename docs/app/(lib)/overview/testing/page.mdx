@@ -17,7 +17,10 @@ again afterwards:
 FG_MEETINGS_TEST_DATABASE_URL=postgres://postgres:postgres@localhost/postgres pnpm test
 ```
 
-On GitHub the unit tests run both ways, at the same time. The service is built once, by
+On GitHub the unit tests run both ways, at the same time, and each way in parts. `test/parts/how-long.ts` says how many
+seconds the files take that take long, and the parts are dealt out by that. A file that it doesn't list runs all the
+same. After the parts, `test/parts/check.ts` fails if any file ran in none of them or in two, and warns
+where one takes another time by now. The service is built once, by
 `pnpm test:e2e:build`, and the browser tests run in two parts, each with that build and
 `E2E_SKIP_BUILD=1`.
 
@@ -49,7 +52,7 @@ Which button comes next goes by a number, so whatever is found can be done again
 
 | | |
 | --- | --- |
-| `FG_MEETINGS_TEST_MANY` | How many meetings. Eight, where nothing is said |
+| `FG_MEETINGS_TEST_MANY` | How many meetings, each on one of the days above by its number. Eight, where nothing is said |
 | `FG_MEETINGS_TEST_FIRST` | The number of the first. A test that fails has it in its name |
 
 ## Anything put right, in any order

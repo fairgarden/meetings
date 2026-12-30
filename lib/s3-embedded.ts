@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import path from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import { getConfig, type S3Settings } from './config.ts'
 
 /**
@@ -61,32 +62,62 @@ export const s3Server = (root: string): Server =>
 const KEY = Symbol.for('@fairgarden/meetings/s3')
 type Holder = { [KEY]?: Promise<void> }
 
-/**
- * Serve it on its local port, unless another process — the dev server, the
- * CLI — already does: they keep the same files, so either may.
- */
-const listen = (root: string, port: number): Promise<void> =>
+/** Whether its local port was free, and it is served there from now on. */
+const listen = (root: string, port: number): Promise<boolean> =>
   new Promise((resolve, reject) => {
     const server = s3Server(root)
     server.once('error', (cause: NodeJS.ErrnoException) => {
-      if (cause.code === 'EADDRINUSE') resolve()
+      if (cause.code === 'EADDRINUSE') resolve(false)
       else reject(cause)
     })
     server.listen(port, '127.0.0.1', () => {
       // Not a reason for the CLI to keep running.
       server.unref()
-      resolve()
+      resolve(true)
     })
   })
+
+/** Whether one like it answers there: nothing else has these words for a request that is not signed. */
+const answers = async (port: number): Promise<boolean> => {
+  try {
+    const answer = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2_000) })
+    return answer.status === 403 && (await answer.text()).includes('<Code>AccessDenied</Code>')
+  } catch {
+    return false
+  }
+}
+
+const TRIES = 50
+const APART_MS = 100
+/**
+ * Serve it, unless another process — the dev server, the CLI — already does:
+ * they keep the same files, so either may. That the port is taken doesn't say
+ * so: the system gives any connection to somewhere else a port of its own,
+ * which can be this one for a moment.
+ */
+const serve = async (root: string, port: number): Promise<'here' | 'elsewhere'> => {
+  for (let tries = 0; tries < TRIES; tries += 1) {
+    if (tries > 0) await wait(APART_MS)
+    if (await listen(root, port)) return 'here'
+    if (await answers(port)) return 'elsewhere'
+  }
+  throw new Error(`Port ${port} is something else’s, so no files can be kept there. Set FG_MEETINGS_EMBEDDED_S3_PORT to one that is free.`)
+}
 
 /** The embedded S3, serving, and how to reach it. */
 export const embeddedS3 = async (): Promise<S3Settings> => {
   const { dataDir, storage } = getConfig()
   const holder = globalThis as Holder
-  holder[KEY] ??= listen(path.join(dataDir, 's3'), storage.embeddedPort).catch((cause: unknown) => {
-    delete holder[KEY]
-    throw cause
-  })
+  holder[KEY] ??= serve(path.join(dataDir, 's3'), storage.embeddedPort).then(
+    (where) => {
+      // The other process can be gone by the next time somebody wants a file.
+      if (where === 'elsewhere') delete holder[KEY]
+    },
+    (cause: unknown) => {
+      delete holder[KEY]
+      throw cause
+    }
+  )
   await holder[KEY]
   return {
     bucket: BUCKET,

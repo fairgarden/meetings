@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { changesAt, SHORT_CHANGES } from './changes'
-import { about, begun, BENCHES, callRoll, end, goTo, heading, noErrors, onTo, openScreen, press, SEEDS, typeOn } from './held'
+import { about, begun, BENCHES, callRoll, end, goTo, heading, noErrors, onTo, openScreen, press, SEEDS, tick, typeOn } from './held'
 import { MOCK_ID } from './sign-in'
 import { as, button, fits, inDays, PHONE, RUN, sectionOf, title, withLetters } from './steps'
 import { MOST_OF_ALL, RULE } from './votes'
@@ -395,7 +395,7 @@ test('counts whoever is suspended where our documents go by all the members, onc
   const read = keep.getByRole('checkbox', { name: 'I have read that, and want it saved like this' })
   await expect(read).toHaveAccessibleDescription(/It was lost, and not adopted\./)
   await fits(keep)
-  await read.check({ force: true })
+  await tick(read)
   await press(keep, 'Save the Correction')
   await title(keep, 'Write the minutes')
   await expect(keep.getByText('Lost. 5 for, 0 against.', { exact: true }).first()).toBeVisible()

@@ -4,7 +4,7 @@ import { href, signInHref, withQuery, type Place, type Query } from '@fairgarden
 import { standingOf, type Standing } from '@fairgarden/meetings/lib/people'
 import { keepForAgain, knownSession, type Session } from '@fairgarden/meetings/lib/session'
 import type { Site } from '@fairgarden/meetings/lib/site'
-import { siteOf } from '@fairgarden/meetings/lib/site-request'
+import { looksAfter, siteAsked } from '@fairgarden/meetings/lib/site-request'
 
 export interface PageProps<More = unknown> {
   params: Promise<{ tenant: string; locale: string; prefs: string; flags: string } & More>
@@ -21,8 +21,10 @@ export interface Viewer {
 
 /** Who is looking, by a route's tenant segment: worked out once for the frame and the page in it. */
 export const viewerOf = cache(async (segment: string): Promise<Viewer> => {
-  const site = await siteOf(segment)
+  const site = await siteAsked(segment)
   const { session, outsider } = await knownSession(site)
+  // Last: once anything is left for after an answer that nobody waits for any more, Next lets nothing be read of the request.
+  looksAfter(site)
   return { site, session, outsider }
 })
 

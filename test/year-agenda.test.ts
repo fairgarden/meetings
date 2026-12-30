@@ -31,8 +31,8 @@ beforeEach(() => {
   documents['order-of-business'] = { terms: { order: ['Minutes', 'Reports', 'Unfinished business', 'New business'] } }
 })
 
-const schedule = (day: string, { body = 'membership', by = ben }: { body?: BodyRef; by?: Who } = {}) =>
-  scheduleMeeting(siteOf(), by, { body, kind: 'regular', title: null, purpose: null, at: { day, time: '18:30' }, lasts: 60, where: { at: 'call' }, joinUrl: 'https://meet.example.org/garden', timeZone: ZONE })
+const schedule = (day: string, { body = 'membership', by = ben, kind = 'regular' }: { body?: BodyRef; by?: Who; kind?: 'regular' | 'annual' } = {}) =>
+  scheduleMeeting(siteOf(), by, { body, kind, title: null, purpose: null, at: { day, time: '18:30' }, lasts: 60, where: { at: 'call' }, joinUrl: 'https://meet.example.org/garden', timeZone: ZONE })
 const whole = async (code: string) => (await wholeMeeting(TENANT, code))!
 const itsItems = async (code: string): Promise<Item[]> => [...(await whole(code)).items].sort((one, other) => one.position - other.position)
 const onIt = async (code: string) => (await itsItems(code)).filter(({ state }) => state === 'on')
@@ -306,6 +306,18 @@ describe('the year ahead', () => {
     // What is for a March is with the first meeting that there is, and for the March after it with the last before the winter.
     const isOnceAYear = (one: string) => !one.endsWith('in March')
     expect(new Set(work.filter(isOnceAYear)).size).toBe(work.filter(isOnceAYear).length)
+  })
+  it('has the days before one that is planned long ahead, and what comes before each of those stays there', async () => {
+    const theirs = async () => (await monthsAheadOf(siteOf(), [...bodies], 'en', ZONE)).flatMap(({ meetings }) => meetings).filter(({ body, day }) => body === 'membership' && day)
+    const before = await theirs()
+    const [soon, yearly] = [before[0].day!, before.at(-1)!.day!]
+    await schedule(soon)
+    // The yearly one has its day as soon as anybody knows it.
+    await schedule(yearly, { kind: 'annual' })
+    await bringYear(siteOf(), 'membership')
+    const planned = await theirs()
+    expect(planned.map(({ day, planned }) => [day, planned !== null])).toEqual(before.map(({ day }) => [day, day === soon || day === yearly]))
+    expect(planned.map(({ lines }) => lines.map(({ title }) => title))).toEqual(before.map(({ lines }) => lines.map(({ title }) => title)))
   })
   it('has what is due while nobody plans to meet under its month', async () => {
     const months = await monthsAheadOf(siteOf(), [...bodies], 'en', ZONE)

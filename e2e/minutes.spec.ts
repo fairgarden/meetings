@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { about, adopt, begin, begun, BENCHES, end, goTo, noErrors, onTo, onward, press, SEEDS, typeOn } from './held'
+import { about, adopt, begin, begun, BENCHES, end, goTo, noErrors, onTo, onward, press, SEEDS, tick, typeOn } from './held'
 import { as, button, crowded, delivered, fits, isCalled, PHONE, RUN, title, withLetters } from './steps'
 
 /**
@@ -210,7 +210,7 @@ test('say what other numbers of votes come to, before that is saved', async ({ b
     await expect(page.getByRole('checkbox', { name: 'I have read that, and want it saved like this' })).toHaveAccessibleDescription(/It was lost, and not adopted\./)
     await fits(page)
   }
-  await ben.getByRole('checkbox', { name: 'I have read that, and want it saved like this' }).check({ force: true })
+  await tick(ben.getByRole('checkbox', { name: 'I have read that, and want it saved like this' }))
   await press(ben, 'Save the Correction')
   await title(ben, 'Write the minutes')
   await expect(ben.getByText('Lost. 1 for, 4 against.', { exact: true }).first()).toBeVisible()
@@ -301,7 +301,7 @@ test('have the answers of a roll call put right one by one, of sixty people on a
     expect(box.top >= name.bottom || box.left >= name.right).toBe(true)
   }
 
-  await phone.getByRole('checkbox', { name: 'I have read that, and want it saved like this' }).check({ force: true })
+  await tick(phone.getByRole('checkbox', { name: 'I have read that, and want it saved like this' }))
   await press(phone, 'Save the Correction')
   await title(phone, 'Write the minutes')
   await expect(phone.getByText(/^Lost\. 29 for, 31 against\. Yes: .* No: Bartholomew [^,]*, Neighbor 1 B\., /).first()).toBeVisible()
@@ -436,7 +436,7 @@ test('say what the corrections of two people come to together, which the meeting
     await page.getByLabel(/^Why/).fill('I said no.')
     await button(page, 'Suggest This').click()
     await expect(page.getByRole('checkbox', read)).toHaveAccessibleDescription(new RegExp(`${who.replace('.', '\\.')}: no, not yes\\. By these answers there were 3 for and 1 against\\.$`))
-    await page.getByRole('checkbox', read).check({ force: true })
+    await tick(page.getByRole('checkbox', read))
     await button(page, 'Suggest This').click()
     await expect(page).toHaveURL(/\/minutes#suggested$/)
     await expect(page.getByText('What comes of it: By these answers there were 3 for and 1 against.').filter({ visible: true }).first()).toBeVisible()
@@ -461,7 +461,7 @@ test('say what the corrections of two people come to together, which the meeting
     await expect(page.getByRole('checkbox', aloud)).toHaveAccessibleDescription(/By these answers there were 2 for and 2 against\. It was lost, and not adopted\.$/)
     await fits(page)
   }
-  await keep.getByRole('checkbox', aloud).check({ force: true })
+  await tick(keep.getByRole('checkbox', aloud))
   await press(keep, 'Approved as Corrected')
   await expect(keep.getByText('They are approved.')).toBeVisible()
   await goTo(keep, `/${code}/minutes`)

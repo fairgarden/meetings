@@ -83,18 +83,27 @@ export const useDatabase = ({ migrated = true } = {}) => {
   return database
 }
 
-/** How long one takes at the most to have read all that it goes by, and to wait for the meeting's row. */
-const READ_MS = 400
-/** Have all of these begin while somebody else has the meeting's row: each has read it by then, and they go on in this order. */
+/** How many in this database wait for what somebody else has. */
+const WAITING = `select count(distinct locks.pid)::int as many from pg_locks locks join pg_stat_activity theirs using (pid) where not locks.granted and theirs.datname = current_database()`
+/** Have all of these begin while somebody else has the meeting's row: each has read all that it goes by and waits for that row before the next begins, and they go on in this order. */
 export const atOnce = async <Came>({ pool }: TestDatabase, code: string, those: readonly (() => Promise<Came>)[]): Promise<Came[]> => {
   const client = await pool.connect()
   const all: Promise<Came>[] = []
+  let over = 0
+  const isOver = () => void (over += 1)
+  const areWaiting = async () => {
+    // Who is connected is only looked up once in a transaction, unless that is let go of.
+    await client.query('select pg_stat_clear_snapshot()')
+    return (await client.query(WAITING)).rows[0].many + over >= all.length
+  }
   try {
     await client.query('begin')
     await client.query('select 1 from meetings_meetings where code = $1 for update', [code])
     for (const one of those) {
-      all.push(one())
-      await new Promise((resolve) => setTimeout(resolve, READ_MS))
+      const its = one()
+      its.then(isOver, isOver)
+      all.push(its)
+      while (!(await areWaiting())) await new Promise((resolve) => setTimeout(resolve, 10))
     }
     await client.query('commit')
   } finally {

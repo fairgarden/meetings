@@ -440,14 +440,16 @@ describe('what waits to be sent', () => {
   it('is the notice, until the service that delivers it has taken it', async () => {
     const code = await schedule()
     expect(await unsent(code)).toEqual([])
+    const before = Date.now()
     const mailing = (await sendNotice(site, code, ben))!
+    const after = Date.now()
     expect([await unsent(code), await step(code, 'notice')]).toEqual([['notice printing'], 'unsent'])
     away()
     await printAndSend(site, mailing, printed)
     expect([await unsent(code), await step(code, 'notice')]).toEqual([['notice waiting'], 'unsent'])
     const { meeting } = await whole(code)
     const [{ since }] = unsentOf(await whole(code))
-    expect(Math.abs(since.getTime() - meeting.noticedAt!.getTime())).toBeLessThan(5000)
+    for (const when of [since, meeting.noticedAt!]) expect(before - 1 <= when.getTime() && when.getTime() <= after + 1).toBe(true)
     expect((await unsentIn(TENANT, [meeting])).get(code)).toEqual([{ what: 'notice', is: 'waiting', since }])
     back()
     await later()
