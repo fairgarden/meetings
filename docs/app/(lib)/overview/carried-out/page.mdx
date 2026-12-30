@@ -1,0 +1,162 @@
+# What carries a decision out
+
+Some of [what is adopted](/overview/decisions) is done by hand. The rest changes something
+that an app goes by: a rule in the documents, or somebody's membership. Then the app that
+keeps it is told, and does it.
+
+## Before the vote
+
+A motion can say what it changes before anybody votes on it. Whoever keeps the meeting
+chooses it under *What does it change?*, on the item's own page, or at `/{code}/keep` until
+the vote. A [template](/overview/templates#what-it-changes) can say it for every motion that is
+made from it.
+
+From then on everybody sees it. The agenda, the notice, and the printed agenda say it in a
+sentence: "This would change “Dues: How much are the dues for a year?” from $25 to $30. It takes
+effect on March 1, 2027." The item's page and [the screen](/overview/screen) have the text of the documents
+as it is and as it would be.
+
+A value can come from [a blank](/overview/motions) of the motion. Then it is whatever the
+group fills in, and the same goes for the day.
+
+- An amount that is filled in anew at the meeting goes along.
+- Where the words around it are others in the end, the chair and the secretary have to agree
+  that it is still the same.
+- Where the group adopts words of its own in place of the motion's, nothing is tied to it any
+  more, and somebody chooses afterwards.
+
+A motion that would change a setting of the bylaws is one of the bylaws. It
+[takes what such a change takes](/overview/votes#what-would-change-the-documents), and
+[everybody has to have been sent it](/overview/votes#what-is-only-voted-on-as-it-was-sent)
+as it reads. What a motion changes is as it was when the vote began, so none of this can be changed while people vote.
+
+## What there is to choose from
+
+Whoever keeps the meeting says how anything else is carried out, on the decision's own page:
+
+| | |
+| --- | --- |
+| An app does it | One thing that an app offers to do for a meeting, with what that asks for |
+| A setting in the documents | One value, as the yearly dues |
+| Write the policy | Procedure begins a draft with the motion in it, and somebody writes it there |
+| A draft that is there | One that somebody has written already |
+| Somebody does it by hand | Who |
+| Keep it in its own words | It stands as it was adopted, and no app goes by it |
+
+A motion can have more than one, as where it sets the dues and suspends somebody. It is done
+once all of them are. What a service offers, and which settings there are, is asked of it each
+time. Only the services of the same site are asked, at the addresses it is
+[set up with](/reference/configuration#the-other-services): nobody can type one in.
+
+An app that is added later may do what somebody does by hand so far. Then *Decisions* says
+so to whoever kept those meetings, and offers it for each that isn't done. Nothing goes by
+itself.
+
+What a committee recommends to the group is carried out by nobody, and neither is
+[work that goes to a committee](/overview/committees#work-for-a-committee): it is on that committee's agenda, and
+the group hears when it is done.
+
+## The two agree
+
+What was voted on word for word goes at once: a setting that was tied to the motion before
+the vote, with its value. Anything else is somebody's reading of what was decided. So the
+page has the motion and what would be done side by side, and asks *Is this what was decided, no
+more and no less?*
+
+The chair and the secretary each say so. Nobody can say it as both, and where one of them
+can't, another officer who was there stands in. It is good for what they looked at. If the
+motion, the value, or the words of the draft are others since, both are asked again.
+
+### It goes further
+
+What would be done can be more than what was decided: the motion says that the board looks
+into the dues, and the draft raises them. Either of the two can say that it goes further.
+Then it is told to nobody, and goes on the agenda of the next meeting, with those very words
+for the group to vote on.
+
+## From which day
+
+Somebody always says when it begins: as soon as it is adopted, on a day, or on the day that
+is in a blank of the motion. Nothing is picked beforehand where the motion has a day in it,
+so that it isn't overlooked.
+
+Where the motion's own words have a day and "as soon as it is adopted" is chosen, the page says
+so beside it: "The motion says “from March 1”." It does the same for an amount that isn't the
+one that was chosen. It is only a remark, and stops nobody.
+
+- Procedure is told the day with the value, and puts it into force from then on.
+- A draft has its own day, in Procedure, as that is a part of what is voted on.
+- Any other app does what it does at once. So it is told on that day.
+
+## How it goes there
+
+It waits in `ways` for its turn, like [an email](/overview/services#email), and is tried
+again for as long as the other app is away. Each has a `uid` and a `revision`. Telling the
+same twice does nothing, and whatever is put right goes with a higher number.
+
+| | The documents | What an app does |
+| --- | --- | --- |
+| Asked at | `POST /decisions` of Procedure | `POST /meetingresults` of the app |
+| What there is | `GET /settings` | `GET /meetingactions` |
+| `typ` | `fg-decision+jwt` | `fg-action+jwt` |
+
+Each has the day of the meeting, how many were there, and how many voted for and against
+where that was counted. Procedure and Members hold that against the organization's
+documents themselves. Where they say no, the page has the reason in their words and what
+somebody can do about it.
+
+A decision about the documents is in force once an officer has put it into force in
+Procedure. If something else is in force by then, or in the draft, the page has both texts.
+That isn't an error, and is put right there. If the draft was given up there, or somebody kept what
+is in force over all of it, the page says so, and something else can be chosen to carry it out.
+
+### A later decision
+
+Something in force can have another decision in its place one day. Procedure says so, and the page has it as
+*In force until*, with the day before the other began. Where the other came before this one was ever in force,
+whoever kept the meeting says it with *A Later Decision Took Its Place*, and which one that was, of
+what was decided since. That can't be taken back. Either way it is in the archive from then on, with
+a link to what took its place (`lib/decisions/later.ts`).
+
+Where the later one changed only a part of it, such as one paragraph of a policy, it is still in
+force: *In force, and changed in part on*, with that day and the name that the change has in
+Procedure. The same is said of a decision with two values, where something took the place of one of
+them. It is with the others that are in force, and in the archive once its minutes are approved.
+How all of it reads now is in Procedure.
+
+## Once the minutes are approved
+
+An app is told of a decision as soon as it holds. What can't be undone, as the end of
+somebody's membership, waits there until the minutes are approved. They are told that an hour
+after the meeting that approved them is over, since that one [can go on again](/overview/holding#undo) until then.
+
+Where that meeting [corrects the minutes](/overview/approving#at-that-meeting), what was told is
+put right with it:
+
+- An amount or a day in a blank goes by itself.
+- Where the motion had words of its own, the chair and the secretary look at it again. *Change
+  This* has another value in its place.
+- What is in force already is changed only by such a correction, and the vote on that
+  goes along. Anything later is a decision of its own.
+
+Each goes with the meeting it is from, and with the one that approved it: by their codes, and by when each was
+called to order. That is how Procedure knows which came later, of two on one day as well.
+
+## Where an app isn't there
+
+Without Procedure there are no settings and no drafts to choose from, and nobody is asked for
+one. What was adopted about the documents stays on *Decisions*, for somebody to do by
+hand. The same goes for what Members would do.
+
+## A motion without a template
+
+Where the group has [templates](/overview/templates) that say nearly the same, the page offers
+those first, each with what comes of a motion made from it. What is asked for is filled in
+where the motion has one such thing: one amount, one person who was there, one committee.
+
+What was chosen for a motion like that can be kept: *Make a Template of It*, on the
+decision's page, begins a template with its words. The amount, the day, and the person it was
+about are blanks there, and what came of it comes of every motion that is made from it.
+
+`lib/decisions/` has all of this: `carrying.ts` what is chosen and agreed to, `telling.ts` what
+is told, and `choosing.ts` what is asked.

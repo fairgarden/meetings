@@ -1,0 +1,29 @@
+/* What the minutes say of one thing, and beside it what was typed at the meeting: under it where there is no room. */
+.piece {
+  display: grid;
+  gap: var(--size-px-5) var(--size-px-8);
+}
+
+@media (min-width: 64rem) {
+  .piece {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.piece + .piece {
+  margin-block-start: var(--size-px-5);
+}
+
+.said,
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  max-inline-size: var(--fgd-container-text);
+}
+
+/* As somebody typed them, line for line. */
+.typed {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}

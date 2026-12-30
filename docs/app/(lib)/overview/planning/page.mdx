@@ -1,0 +1,119 @@
+# Planning a meeting
+
+Whoever chairs a body, or keeps its minutes, schedules its meetings at `/new`. Everybody
+else on that body sees one on `/` from then on, and is told of it by
+[the notice](/overview/notice).
+
+## Which day
+
+`offersFor` in `lib/scheduling.ts` has the days to pick from. With each comes the last day
+the notice can go, or that it is too late for that.
+
+| Offered | |
+| --- | --- |
+| The day in the documents | The next one that the body meets on by itself, as "the second Tuesday of the month" |
+| Up to three more | When most of them are free, by [what they told Members](/overview/services#when-people-are-free) |
+| Another day | Any day and time |
+
+The day of the members and of the board is in `when-the-members-meet` and
+`when-the-board-meets`. That of a committee, or of any other body, is beside it in `bodies`,
+as `meets`. A body that nothing is said of has no day offered.
+
+```json
+{ "id": "committee:tool", "name": "Tool Committee",
+  "meets": { "often": "monthly", "week": "first", "day": "monday", "starts": "18:30", "ends": "19:30" } }
+```
+
+| `often` | Which day | `week` |
+| --- | --- | --- |
+| `weekly` | Every week | |
+| `twice-a-month` | Two weeks of each month | `first-and-third` or `second-and-fourth` |
+| `monthly` | One week of each month | `first` to `fourth`, or `last` |
+| `every-two-months` | The same, in January, March, May, July, September, and November | The same |
+| `quarterly` | The same, in January, April, July, and October | The same |
+| `yearly` | The same, in January | The same |
+
+A body that [meets through a season](/overview/year#meeting-through-a-season) has `months` beside
+these, and only days in those are offered.
+
+The months are part of what the word means. A quarterly meeting that was held a month late
+is followed by the one in April all the same. The hours can be missing: then it is at the
+hour of the last one, and where there was none, the day is filled in and the hour is asked
+for.
+
+Below the days is how many people are free at each hour of the week, folded away. It has
+every hour from the first that somebody is free at to the last. Nobody is told who. Where
+fewer than three have said when they are free, it says that instead. All of this only
+helps: where Members does not answer within four seconds, the page is there without it.
+
+The first meeting asks for the time zone, and every time after that is in it.
+
+## How early everybody is told
+
+By `notice` for the members and `board-notice` for the board. Those say whether some number of
+days is enough, so `noticeFor` in `lib/planning-rules.ts` asks for the fewest that are. Where
+no document says, a week is usual, and nothing is called late. For the board it is hours, from the notice to the
+minute the meeting starts. A notice that is
+[scheduled](/overview/notice#when-it-goes) is asked about once more, with the day it goes out.
+
+## What kind it is
+
+| Kind | |
+| --- | --- |
+| Regular | Its agenda [starts from the last one's](/overview/agenda#where-it-starts-from) |
+| Annual | The same, and the documents can ask for more notice |
+| Special | It says what it is called for, and decides nothing else. Its agenda starts empty |
+
+## Who is at it
+
+Whoever Members says is on the body. The list is looked up again as somebody opens the meeting,
+and once more as the notice is scheduled or sent. The meeting keeps the names, since its minutes
+have to say who was there years later. Somebody without an account is added by their name.
+
+The chair and the secretary are those who preside over the body and keep its minutes.
+Anybody else on the list who has an account can do either for one meeting.
+
+Anybody on the list can say that they can't come, and why. Only whoever keeps the meeting
+sees why.
+
+## Who may do what
+
+`lib/rights.ts` has it, for the pages and for every change alike. *Keeping* a meeting is
+chairing the body or writing its minutes, or doing so at this one meeting.
+
+| | |
+| --- | --- |
+| See it | Whoever is on the body, whoever is on its list, and the officers |
+| Say whether they come | Whoever is on the body or on the list |
+| Ask for something on the agenda | The same, and whoever keeps it |
+| Change what they asked for | Whoever asked, or whose motion it is, until the agenda closes |
+| Fill in [a blank](/overview/motions#filling-it-in) of a motion | The same, the head of the committee it was sent to, and whoever keeps the meeting, until the meeting |
+| Write [what a committee recommends](/overview/committees#what-the-committee-says), and put files beside it | The head of the committee it was sent to, and whoever keeps the meeting, until the meeting |
+| See what a committee was asked | Whoever is on that committee |
+| Take it back | Whoever asked, or whose motion it is, until the meeting |
+| Book its place | [Whose job that is](/overview/place#whose-job-it-is), and whoever `booking-the-place` says. Where it says nothing, whoever keeps the meeting, and the officers |
+| Put the agenda in order | Whoever `ordering-the-agenda` says. Where it says nothing, whoever keeps the meeting. Where the documents could not be read, its chair and its secretary alone |
+| Change it, send the notice, cancel it | Whoever keeps it |
+| Change [the templates](/overview/templates) | Whoever chairs a body or keeps its minutes, and the officers |
+
+## Its page
+
+A meeting is at `/{code}`. The code is six letters and numbers, short enough to type from
+a screen, with none in it that could be taken for another.
+
+Whoever keeps it has a list there of what is left to do before it, in order: [book the
+place](/overview/place), say who runs it, put the agenda in order, send the notice, mail its
+letters. What is late says so. Below is every change that was made to the meeting, with who made
+it.
+
+`/calendar/{code}.ics` is the meeting for anybody's calendar.
+
+## Calling it off
+
+Everybody who had the notice is told, with the reason. Where nobody was told of the
+meeting, nobody is told of this. A notice that waits [is taken back](/overview/notice#what-takes-it-back). A place that keeps a room free for it is
+[told by whoever books it](/overview/place#who-is-told).
+
+Nobody held it, so [the next agenda](/overview/agenda#where-it-starts-from) has everything as it was on this one, with its
+files. What somebody asked for after the agenda closed goes along as asked for, for the next meeting to take up or not.
+Nothing begun in the minutes of the one that was called off comes along, and it has no minutes for anybody to approve.

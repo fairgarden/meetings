@@ -1,0 +1,4 @@
+/* With no bar over it, the page itself keeps clear of what a phone draws at the top and the foot of its screen. */
+.window {
+  padding-block: var(--fgd-safe-block-start) var(--fgd-safe-block-end-max);
+}

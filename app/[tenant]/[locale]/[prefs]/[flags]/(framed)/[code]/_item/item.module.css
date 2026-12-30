@@ -1,0 +1,14 @@
+/* What belongs to one answer alone is there once that is the answer: in CSS, so that nothing waits for a script, or moves as one arrives. */
+.withAddress:has(input[name='draft']):not(:has(input[name='draft'][value='other']:checked)) .address {
+  display: none;
+}
+
+/* The boxes of a form stand as far apart in here as straight in the form. */
+.withAddress {
+  display: contents;
+}
+
+/* It is there before there is anything in it, for a screen reader to be told of that, and takes no room until then. */
+.says:empty {
+  position: absolute;
+}

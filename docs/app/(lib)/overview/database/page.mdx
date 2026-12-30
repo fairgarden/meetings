@@ -1,0 +1,71 @@
+# Database
+
+Drizzle, over `pg`, the same as the other services: any Postgres, tables prefixed
+`meetings_`, and an embedded PGlite in `.data/meetings` (port 54350) when there is
+no database URL.
+
+```bash
+pnpm db:generate --name add-thing
+pnpm db:migrate
+pnpm db:rollback [--steps N | --to TAG]
+pnpm db:status
+```
+
+Each migration's rollback is the hand-written `<tag>.down.sql` beside it. A real
+database is migrated by the build that deploys it, or by hand with
+`pnpm db:migrate`, never at start-up. The embedded one is migrated as it starts.
+
+## Its own tables only
+
+In a monolith every app can have its tables in one Postgres. This one reads and writes
+those that begin with `meetings_`, and no others. What another service knows,
+[it is asked for](/overview/services).
+
+## Tables
+
+| | |
+| --- | --- |
+| `settings` | The organization's time zone |
+| `meetings` | Each meeting: whose it is, when and where, who runs it, and how far it is |
+| `attendees` | Who is at one, by the names they had then, whether they can come, and whether they are still on the body |
+| `places` | Where meetings are held, in the order they are asked in, which of them each is for, and who can open it |
+| `bookings` | Which places were asked for a meeting, for when, and what they said |
+| `kept_places` | Which place is kept for the regular meetings of a body, and until when |
+| `sections`, `items` | Its agenda, with [the blanks of each motion](/overview/motions#what-is-kept), and for what [comes up every year](/overview/year#what-the-year-brings) its line in the documents and the month that it is for. Of a draft, the version that everybody was sent, and the one that was there when somebody last looked |
+| `referrals` | What [a committee was sent](/overview/committees#what-is-kept), and what it says of it |
+| `steps` | What [follows a meeting](/overview/holding#what-comes-after-it) and is still to be done |
+| `motions`, `votes` | What was [moved at a meeting](/overview/votes#what-is-kept), and what each answered in a vote by name |
+| `votes_told` | What Procedure was told of the vote on [each draft](/overview/votes#a-change-to-the-documents), and what it said |
+| `elections`, `candidates` | [Who is to be elected](/overview/elections#what-is-kept), and who stands |
+| `ballots`, `ballot_counts`, `ballot_turns` | What was [voted on by ballot](/overview/ballots#what-is-kept), how many voted for what, and who has voted |
+| `devices`, `sealed_ballots` | The devices that go round, and what was sent from home. Both are gone when the ballot is over |
+| `tellings` | What [the other apps are told](/overview/told), and how far each is |
+| `hands` | Whose hand is up |
+| `undoes` | How things were before each thing that [can be undone](/overview/holding#undo) |
+| `presses` | What was pressed at a meeting, by a number, so that [nothing is done twice](/overview/holding#when-nothing-answers) |
+| `templates` | What motions are [made from](/overview/templates#what-is-kept), besides those that come with the app |
+| `suggestions` | What somebody [suggests to put right](/overview/corrections) in the minutes: what it is about, its words, and who said it, until the meeting that approves them opens |
+| `ways` | What [carries out a decision](/overview/carried-out): what it is, who agreed to it, what another app was told, and what that says of it |
+| `archived_decisions` | The [decisions](/overview/decisions#archived) that somebody archived by hand, and why |
+| `files` | What is beside an item. What is in it is [in the store](/overview/files#where-a-file-is-kept) |
+| `changes` | Every change to a meeting: who made it, and when |
+| `mailings` | What everybody at one was sent, when, and to how many or to whom; and a notice that waits for its time, or was taken back |
+| `people` | Who has signed in, with their name and their roles, and whether they get reminders |
+| `revocations` | Sessions that are over before their time |
+| `client_keys` | The keys this service signs with, encrypted |
+| `replays` | Requests of other services that were taken: each is good once |
+| `emails` | What one person has yet to be sent an email about |
+| `delivered_policies` | The organization's documents, as Procedure last delivered them |
+| `policy_revisions` | Every version of them that was gone by |
+| `policy_decisions` | What somebody did by them, and what they said |
+| `operations` | What `FG_OPERATOR_TOKEN` was used for |
+
+Every row but those of `operations` and `policy_revisions` is of one site, by its
+hostname.
+
+## The embedded one
+
+PGlite is one session, however many connect to it. Its server takes what they send a
+message at a time, and a query with values in it is several messages. Where two
+connections wait for a third's transaction to end, one could be given the other's
+answer. `lib/whole-queries.ts` has each query done before another's begins.

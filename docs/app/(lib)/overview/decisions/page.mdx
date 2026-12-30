@@ -1,0 +1,96 @@
+# Decisions
+
+Everything a meeting adopts is on `/decisions` from the moment that meeting is over, under
+*Current* or *Archived*. It is where somebody looks who wants to know what still has to be
+bought, who said that they would do it, and what the members decided about the hose two
+years ago.
+
+Everybody who may see a meeting sees what it decided. What was lost isn't there: that is in
+[the minutes](/overview/minutes).
+
+## What each one is
+
+| Kind | Which motion | Who carries it out |
+| --- | --- | --- |
+| A purchase | One made from *Buy something* | Somebody by hand |
+| A project | One made from *Take on a project* | Somebody by hand |
+| An event | One made from *Hold an event* | Somebody by hand |
+| A change to the documents | One that was voted on as a draft | An officer, in Procedure |
+| Who does what | An election, somebody who steps down, a committee | [The apps that keep that](/overview/told) |
+| Everything else | Any other motion | Whoever keeps the meeting [says how](/overview/carried-out) |
+
+A purchase is given to the treasurer to begin with, by the organization's documents or by
+the id service. A project and an event are given to whoever the motion names, and to nobody
+where it names no one. Whoever keeps the meeting can give each to a position, to a
+committee, or to a person who was invited to that meeting.
+
+## Where it stands
+
+A decision isn't done because it was adopted. Its page says what is known, and who it waits
+for:
+
+| | |
+| --- | --- |
+| Recorded | Somebody does it by hand, and has not said that it is done |
+| Its day is past | The same, of an event that nobody has said anything about since |
+| Somebody has to say how | Nothing carries it out so far |
+| The chair and the secretary | They have [yet to agree](/overview/carried-out#the-two-agree) that it is what was decided |
+| With the committees | It is [work for them](/overview/committees#work-for-a-committee), and not all of it is done |
+| On its way, waiting, an officer | Another app has it, and this is what it waits for there |
+| In force, done | It is |
+| In force, and changed in part | [A later decision](/overview/carried-out#a-later-decision) changed some of it, and the rest is as it was |
+| In force until a day | [A later decision](/overview/carried-out#a-later-decision) took its place |
+| It won't happen | Somebody said so, and why |
+
+*It's Done* asks on which day, and *It Won't Happen* asks why. Both are for whoever does it,
+and for whoever keeps the meeting. Either can be taken back.
+
+What goes against something in force can't be marked as done. The page says what it goes
+against, in the words of the documents. It has to be settled first, and how it was settled
+stays with it.
+
+## Archived
+
+A decision is archived by itself once nothing is left to do about it:
+
+- what somebody does by hand, once it is done or won't happen;
+- an event, once its day is past;
+- a change to the documents, and what another app does, once it is in force or done and
+  [the minutes](/overview/approving) that have it are approved;
+- work for committees, once all of it is done and those minutes are approved;
+- anything that a later decision took the place of.
+
+A motion that is kept [in its own words](/overview/carried-out#what-there-is-to-choose-from)
+stays current until somebody archives it. The chair and the secretary of that meeting can
+archive any decision by hand, with a word on why, and bring it back. Nothing is lost by it,
+and the minutes don't change.
+
+## Finding one
+
+*Find a decision* looks in what it is called and in its motion, whatever accents and
+capitals it is typed with, in both lists. *Show Only Some* narrows them by kind, by who
+decided it, and by the year. It is a form that needs no JavaScript, and its address can be
+sent to somebody else.
+
+## What is left of a meeting
+
+A meeting is finished once its minutes are out and nothing is left that needs whoever keeps
+it: a decision that nobody has said how to carry out, one that was refused, one the two have
+yet to agree on. What somebody does by hand holds nothing up. Until then:
+
+- the meeting's page says to everybody how many of its decisions are not carried out yet, and
+  whoever keeps it has them all at `/{code}/decisions`;
+- *Waiting for you* on the first page has them, and what is theirs to do by hand, for whoever
+  that is;
+- the chair and the secretary have an email about it once a week, for half a year;
+- the agenda of the next regular meeting of the same people says it, under unfinished
+  business: "From January 12: 2 decisions are not carried out yet."
+
+The minutes don't wait for any of it. What somebody archived by hand is let go.
+
+## What is kept
+
+Where a decision stands is worked out from what is known, and is written down nowhere.
+[`ways`](/overview/database) has what carries it out, and `archived_decisions` those that
+somebody archived. What a decision says is in the meeting's own rows.
+`lib/decisions/standing.ts` has the rules, and reads nothing by itself.

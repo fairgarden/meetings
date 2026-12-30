@@ -1,0 +1,25 @@
+/* One thing at a time, in the middle of a device that somebody holds in their hand. */
+.pass {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--size-px-7);
+  min-block-size: calc(100dvh - 8rem);
+  padding-block: var(--size-px-5);
+}
+
+.one {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
+.digits {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+
+.buttons {
+  display: grid;
+  gap: var(--size-px-3);
+}

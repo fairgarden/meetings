@@ -1,0 +1,108 @@
+# The agenda
+
+An agenda is one line of sections and items. What comes after a section is in it, as far
+as the next one.
+
+## Where it starts from
+
+A new meeting's agenda starts from the last one of the same body, so nobody has to
+remember what was left. `carriedOver` in `lib/carry-over.ts` has it:
+
+| At the last meeting | On the new agenda |
+| --- | --- |
+| The meeting itself | Its minutes, to be approved, and those of any special meeting since |
+| A report | The same one, to be written anew |
+| Not reached, passed over, or put off to the next meeting | The same item, with its files, under unfinished business |
+| Sent to a committee | The motion, once, under the reports, with [what that committee says of it](/overview/committees#back-before-the-group) |
+| Work for a committee | A report on it at every meeting, until [all of it is done](/overview/committees#work-for-a-committee) |
+| Laid on the table | Nothing by itself. Whoever orders the agenda can take it up again |
+| Adopted, lost, dropped, or let go | Nothing |
+
+After one that was called off, the new agenda has all of that one, as nobody dealt with any of it.
+
+A meeting that was scheduled before the last one was held has what was left
+[as that one ends](/overview/holding#what-comes-after-it). So has one that is put in between, and what
+that one deals with is gone from the one after it.
+
+Where the next meeting is [more than a quarter of a year later](/overview/year#a-long-time-without-a-meeting),
+what was left ends with the last one, and whoever keeps the agenda can put it there again.
+
+[What comes up every year](/overview/year#what-the-year-brings) is there by itself, as the organization's
+documents have it.
+
+What another meeting [sent to a committee](/overview/committees) is on that committee's agenda, with who asked
+and by when it is wanted.
+
+The sections are the last meeting's too. For the first one they are what the documents
+have in `order-of-business`.
+
+## What can be on it
+
+| Kind | |
+| --- | --- |
+| Minutes | Those of an earlier meeting, to be approved. Of two on one day, each is there with the meeting's name |
+| Report | What a committee, an officer, or a member has to tell. News and announcements are reports too |
+| Motion | What the group is asked to do |
+| Work | What [committees are to do](/overview/committees#work-for-a-committee), all of it in one item |
+| Change to the documents | [A draft in Procedure](/overview/services#a-change-to-the-documents), with how each text would read |
+| Election | A position the documents have somebody elected to |
+
+A change to the documents may need a committee's approval first. Then it waits, and is on the agenda
+[as soon as it is approved](/overview/committees#a-draft-that-a-committee-approves-first).
+
+A report is heard, and nobody votes on it. If the group should do something about it, that
+is a motion of its own.
+
+A motion can say what else it changes once it is adopted: who holds a position, or who is
+on a committee. Only whoever keeps the meeting adds that, a change to the documents, or an
+election. A vote on a change to the documents adopts it where the members meet. Anywhere
+else it says what that body thinks of it.
+
+## How a motion reads
+
+> Eva S. moves that the organization buy two combination locks for the tool shed, for up to
+> $60.
+
+Only what comes after "that" is kept: "the organization buy two combination locks…". The
+form begins there, and shows the whole sentence as it is typed. Somebody who types "I move
+that" all the same has it taken off. `itemInWords` in `lib/in-words.ts` puts the front of
+the sentence before it, on every page, in every email, and on paper.
+
+Most motions are made from [a template](/overview/templates), and what nobody knows yet is
+[a blank](/overview/motions) until the meeting.
+
+## Who can add to it
+
+Anybody who is on the body, until the agenda closes. That is on the day `agenda` says for
+the members, or as the notice is [scheduled or sent](/overview/notice#when-it-goes) where the
+documents don't say. What is asked for after
+that waits, and is on a list of its own: the meeting is asked whether to take it up.
+
+Something new goes to the end of the section for its kind, by the section's name. The form
+says that it may be moved, since [whoever orders the agenda](/overview/planning#who-may-do-what)
+does that, at `/{code}/agenda`. They can also set something aside, and whoever asked for it
+is told why. What was put on it after the notice went out says so beside it: *Added after the notice*.
+
+Two people can move things at once. Each item has a position between those of its
+neighbors, so moving one changes that one alone.
+
+## What is attached
+
+Under each item on the agenda is what there is to read before the meeting, each with a link
+of its own:
+
+> Attached: Budget 2027.pdf, Quotes.pdf, 3 photos
+
+A report that was written here is the first of them, and so is what a draft changes. After
+three documents the rest are counted, and all of them are on the page of the item. On paper
+every one is named. `attachedTo` in `lib/attached.ts` has the words. For which files are
+taken, see [Files and PDFs](/overview/files#what-is-taken).
+
+A report with nothing in it says so, to whoever is to write it and whoever keeps the
+meeting.
+
+## On paper
+
+`/{code}/print` has the notice and the agenda. After it comes *Additional information*:
+every report, why something is proposed, and every change to the documents, each under the
+number its item has. All of it goes with the notice, too.

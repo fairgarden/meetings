@@ -1,0 +1,32 @@
+/* How to print it is not printed; and with no JavaScript the browser's own menu is what prints. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-px-4);
+}
+
+/* Further from the one before it than from what it says. */
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  margin-block-start: var(--size-px-4);
+}
+
+@media (scripting: none) {
+  .button {
+    display: none;
+  }
+}
+
+@media print {
+  .controls {
+    display: none;
+  }
+
+  /* The title over them, and the line under it, are never left alone at the foot of a page. */
+  .item:first-of-type {
+    break-before: avoid;
+  }
+}

@@ -1,0 +1,178 @@
+# What is sent to a committee
+
+A group sends something to a committee so that a few people look at it before everybody
+decides. Or it has the committee do something. Either way it is on that committee's own agenda, and what
+the committee says is back before the group by itself.
+
+## It goes on their agenda
+
+A motion that is [sent to a committee](/overview/votes#one-on-top-of-the-other) is on two
+agendas once the meeting that sent it is over:
+
+- **The committee's**, at its next meeting, or at the next one that is scheduled. It has what is
+  asked, by whom, and by when, the motion in its words with its blanks, who moved it, its
+  files, and what it would change. It is in the section for a motion.
+- **The group's own next one**, [under the reports](/overview/agenda#where-it-starts-from), with room for
+  what the committee says.
+
+Until the meeting ends, whatever was sent can be undone, and nobody hears of it. If the record is [put
+right](/overview/minutes#putting-right-what-was-written-down) later, the committee's agenda changes with
+it, and so it does where the next meeting puts the record right with the minutes. What the committee
+dealt with by then stays there, and says that it was taken back. What it was told of and hasn't
+answered, everybody on it is told once that it is taken back.
+
+As it is sent, the page says when that committee meets, and at which meeting it reports. If
+it doesn't meet before then, the page says so and offers the meeting after that:
+
+> The Tool Committee doesn't meet before January 12: it meets on January 22. It can report on
+> February 9.
+
+It says there and then if nobody heads that committee, or if there is none by that name: "Nobody heads
+the Tool Committee yet. What it is asked waits until somebody does." `lib/referrals/heads.ts`
+asks Members, and nobody waits for that answer longer than two and a half seconds.
+
+`lib/referrals/sending.ts` does all of this, as part of [the end of a meeting](/overview/holding#what-comes-after-it).
+
+## The committee is told
+
+Ten minutes after the meeting is over, everybody on the committee has an email with all that it was sent
+at that meeting. Under *Waiting for you*, on the first page, each of them has a line for it: "Sent to you by the
+members: Three hoses, to report on January 12". It leads to `/asked/{id}`, which has what is asked,
+the motion, and on which of their agendas it is. Only the people on that committee can open it.
+
+Where nothing was said yet, whoever heads the committee is reminded once: three days before the notice of the
+meeting that waits for it is due.
+
+| | |
+| --- | --- |
+| There is no such committee yet | It waits until there is one. Whoever chaired the meeting is told so, by email and on the first page, and so is whoever added a draft that waits for it |
+| Nobody heads it | The same. It is on the committee's agenda all the same |
+| Nobody heads it any more once the reminder is due | They have that instead, and read that nobody is there to answer |
+
+That is one email for each committee, however much waits for it. Each of these is told by itself: what can't be told now is tried again later, and keeps nothing from
+the others.
+
+## What the committee says
+
+At its own meeting, the committee chooses what it recommends, and votes on that like on
+anything else:
+
+| | |
+| --- | --- |
+| Adopt it | |
+| Adopt it with other words | And which. For a draft of the documents, its words are changed in Procedure |
+| Don't adopt it | |
+| It needs more time | It stays on the committee's agenda, and the group reads that |
+
+A few sentences on what the committee found out go with it. Where nothing was moved, those are all there is.
+Once that meeting is over, all of it is on the group's agenda. Whoever heads the committee
+looks it over, and can put it right until the group meets.
+
+A committee that agrees on something without a meeting has its head write the same at `/asked/{id}`.
+
+It can be written more than once, and at more than one place. Then the later word is the one that counts, whoever's it is:
+what the head marks as done while the members meet stays done, and where a record is put right
+later, nothing goes back to what it said there before.
+
+## Back before the group
+
+The item says who recommends what, on the agenda, in the notice, and on the screen: "Sent to the Tool
+Committee, which recommends it with other words". It has both wordings, with what is
+different marked.
+
+Once the motion is before the group, one line below it still says what the committee advised.
+
+Other words are an amendment that comes from the committee. So it is before the group as soon as the
+motion is, and nobody has to second it. The group votes on those words first, and then on the motion.
+
+If the committee has said nothing, the page says so, and whoever keeps the meeting has three ways
+to go on:
+
+- **The committee reports now**, aloud, and it is written down.
+- **The group takes it up all the same.** That takes a majority and not two-thirds, since the time that the
+  committee had is over.
+- **The committee gets more time**, until a meeting that is chosen there.
+
+## Work for a committee
+
+Some of what a group sends to a committee is work: raking the leaves, in January. The
+group puts it on the committee's agenda that way. *Add work for a committee* asks what there is to do and when, on a day or
+in a month, with several things at once.
+
+Everything of that kind is one item, *Work for the committees*, however many of them have something to do. It is
+listed by committee, on the agenda and on the screen. The chair asks about all of it once: "Is
+there any objection?" *No Objection* sends each thing to its committee. It takes no
+mover and nobody to second it. Where *Somebody Objects*, it is a motion like any other.
+
+Work in several months of one year is one thing: "Raking the leaves, in October, November, and
+December". So is what somebody typed in for a committee twice under one name.
+
+The committee says how each thing stands: the day that it was done on, or what is in the way.
+It can say so at its meeting, or at `/asked/{id}`. The group hears it at every meeting, under the
+reports, as *What the Tool Committee did*, until all of it is done: "Raking the leaves, in January: done
+on January 16". A report with something left to do was *Heard*, and only one with all of it done is *Done*. On
+[Decisions](/overview/decisions#where-it-stands) it is *With the committees* until then.
+
+Whoever wants to talk about some of it first says so. *Somebody Objects* has a box for each thing and one
+for all of it. Those that are ticked are a motion of their own, right after, with *Vote on It*. The chair asks about
+the others without them.
+
+Work [that comes up every year](/overview/year#work-for-the-committees) is there without anybody adding it.
+
+Only a vote takes work back from a committee. Where the group sets the report on it aside, or lets it go, the
+group hears no more of it and the committee keeps the work. The agenda says so: "The Tool
+Committee still has it."
+
+## A draft that a committee approves first
+
+The documents can have a committee approve a change to them before it goes on the members'
+agenda. [Procedure](/overview/services#a-change-to-the-documents) says whose approval a draft takes, and whether
+that is there. The form that adds a draft says so beside each that it is true of. Once it is added, whoever added it
+reads this:
+
+> This is not on the agenda yet. The Tool Committee approves it first, and was told. It goes on the agenda by
+> itself as soon as it is approved.
+
+It says otherwise where they will only be told later, where nobody heads that committee, or where there is no such
+committee. Whoever runs the meeting and whoever added the draft are also told of the last two by email.
+
+The committee has it on its own agenda, with the way to the draft. Those on it who didn't write the draft
+approve it in Procedure, with or without a meeting. Then the draft is where it would have been, and says "Approved by the Tool
+Committee."
+
+- If its words change after that and before anybody has the notice, the committee is asked
+  again, and the draft waits.
+- If they change after the notice, it stays on the agenda and [says so](/overview/votes#what-is-only-voted-on-as-it-was-sent).
+- For as long as it waits, `/{code}/notice` says that it isn't in the notice, and who hasn't approved it.
+- If nobody has approved it by the time the agenda closes, it isn't on that one. Whoever added
+  it is told, and it is asked for the next one.
+
+**At the meeting nobody is asked for this.** Whatever is written there, moved there, or taken up there can be
+voted on, also a draft that its committee never approved. So a committee that says nothing keeps
+nobody from moving it. Only where [everybody has to have had the
+words](/overview/votes#what-is-only-voted-on-as-it-was-sent), as for the bylaws, does it wait for the next meeting.
+
+None of this is asked at a meeting of the committee itself or of the board, and none for a
+motion that isn't a draft.
+
+`lib/referrals/approving.ts` asks Procedure every quarter of an hour for as long as the meeting is ahead, and
+as somebody looks at it.
+
+## What is kept
+
+One row in `referrals` for each committee that something was sent to:
+
+| | |
+| --- | --- |
+| `what` | `report`, `work`, or `approval` |
+| `meeting`, `item` | Where it is from |
+| `name`, `body` | Who has it |
+| `words`, `by` | What it was asked in the motion, and by which day |
+| `tasks` | What there is to do, with how each thing stands |
+| `says` | What the committee recommends and what it found out, and at which item of its own |
+| `waits` | Why it isn't told yet: there is no such committee, or nobody heads it |
+| `told_at`, `reminded_at`, `ended_at` | How far it is |
+| `next_at`, `attempts` | When somebody looks at it again, and how often that has failed |
+
+The items on both agendas have its `id`, and what is asked is with the committee's own: `lib/referrals/linking.ts` keeps
+the two together as either meeting changes.

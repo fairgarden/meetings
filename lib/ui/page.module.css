@@ -1,0 +1,80 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-7);
+}
+
+/*
+ * A page of text: its own measure, and no less than the 768 px from which the
+ * design system's Breadcrumb shows every page over this one. Any narrower, and
+ * it is only the way back to the last of them, however wide the window is.
+ */
+.narrow {
+  max-inline-size: var(--fgd-container-text);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-2-5);
+}
+
+.section,
+.stack,
+.tight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+}
+
+.tight {
+  gap: var(--size-px-2-5);
+}
+
+.section {
+  padding-block-start: var(--size-px-7);
+  border-block-start: var(--border-size-1) solid var(--role-hairline);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-px-3);
+}
+
+/* A form that is one button among others takes no room of its own; why nothing came of it is said over them all. */
+.among {
+  display: contents;
+}
+
+.whole {
+  flex: 1 0 100%;
+  order: -1;
+}
+
+.note {
+  color: var(--role-muted);
+}
+
+/* The parts in it are set out as any others are. */
+.here {
+  display: contents;
+}
+
+/* Beside the last of the words, in the room that a button has around them. */
+.more {
+  position: absolute;
+}
+
+@media print {
+  /* Clear of the name over it, which has no room of its own on paper. */
+  .header {
+    margin-block-start: var(--size-px-5);
+  }
+
+  .here,
+  .screen {
+    display: none;
+  }
+}

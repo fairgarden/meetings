@@ -1,0 +1,110 @@
+# The other services
+
+Three others know something that this one needs, and so does the id service. Each is mounted beside it in a
+monolith, or is where [`FG_MEETINGS_<NAME>_URL`](/reference/configuration#the-other-services)
+says. None has to be there.
+
+| Service | Asked | At |
+| --- | --- | --- |
+| Members | Who is on a body | `POST /rosterreviews` |
+| Members | How many are free, and when | `POST /availabilityreviews` |
+| Members | [Told who is on a committee from now on](/overview/told) | `POST /committeeresults` |
+| Procedure | A draft that changes a document | `GET /amendments/{draft}` |
+| Procedure | Told how the vote on one went | `POST /amendments/{draft}/votes` |
+| Procedure | Which settings the documents have | `GET /settings` |
+| Procedure | What a motion would change; and [told what was decided](/overview/carried-out) about the documents | `POST /decisions`, `GET /decisions/{uid}`, `GET /decisions/{uid}/change` |
+| Procedure | Told that the minutes with it are approved | `POST /decisions/{uid}/approval` |
+| Members | What it does for a meeting; and [told to do it](/overview/carried-out) | `GET /meetingactions`, `POST /meetingresults` |
+| Id | Who holds a position | `POST /positionreviews` |
+| Id | [Told who was elected, and who stepped down](/overview/told) | `POST /electionresults` |
+| Delivery | To send an email, now or at a time | `POST /deliveries`, `POST /mailings` |
+| Delivery | How many letters there are of a notice, and how many were mailed | `GET /mailings/{name}` |
+| Delivery | To have a notice go at another time, or not at all | `PATCH /mailings/{name}`, `DELETE /mailings/{name}` |
+
+## How a request is signed
+
+With the key this service [signs in with](/overview/signing-in#its-keys), whose public
+half is at `/auth/jwks`, so no two services share a secret. It is a JWT in the
+`Authorization` header:
+
+| | |
+| --- | --- |
+| `iss` | This service's URL for the site |
+| `aud` | The other one's |
+| `digest` | SHA-256 of the body. Where there is none, of what comes after `/api/v1alpha1/`, and to do away with something of `DELETE` and that |
+| `jti`, `iat`, `exp` | Good once, for a minute |
+
+Its type says what it is for, so one for a roster is of no use for anything else:
+
+| `typ` | |
+| --- | --- |
+| `fg-roster+jwt` | Who is on a body |
+| `fg-availability+jwt` | When people are free |
+| `fg-amendment+jwt` | A draft, and the vote on it |
+| `fg-position+jwt` | Who holds a position |
+| `fg-election+jwt` | Who holds it from now on |
+| `fg-committee+jwt` | Who is on a committee from now on |
+| `fg-decision+jwt` | What was decided about the documents |
+| `fg-action+jwt` | What an app does for a meeting |
+| `fg-delivery+jwt` | An email |
+
+Another service asks this one in the same way, with the type `fg-meetings+jwt`.
+`readSigned` in `lib/services.ts` reads that. No address uses it yet.
+
+## Two ways not to get an answer
+
+| | |
+| --- | --- |
+| `CouldNotAsk` | There is no such service, it is away, it takes more than five seconds, or it says something else than was agreed. Whatever it was for goes on without |
+| `SaidNo` | It answered, and the answer is no: with the status, and the reason in a word. Asking again changes nothing |
+
+Each answer is checked before anything goes by it. What is wrong with one is logged by
+where it is wrong, and never by what was there.
+
+## Who is on a body
+
+Members tells of members alone, and not of anybody on hold: their account, the name they
+show others, their positions, and whether they preside, keep the minutes and vote. There
+is no address in it.
+
+## When people are free
+
+Members says how many of those asked about are free at each time of the week, and never
+who. Where fewer than three of them have said when they are free, it says only that.
+
+## A change to the documents
+
+A draft stays in Procedure. This service reads its title, its state, and each text it
+changes as it is and as it would be. `version` says which words those are. A vote is told
+with the version it was on, and Procedure says no where the draft has changed since.
+
+It says two more things of a draft. `wordForWord` is whether everybody has to have had its words
+before the meeting, as for the bylaws. `approvals` is [whose approval it takes](/overview/committees#a-draft-that-a-committee-approves-first)
+before it goes on the members' agenda, and whether that is there.
+
+## Who holds a position
+
+The id service keeps who is the president and who is the treasurer, and says it by account.
+This service asks for the vice president, or whoever else
+[books the places](/overview/place#whose-job-it-is). Where the id service does not answer, it
+goes by the positions that Members has beside the names of those on the body.
+
+## Email
+
+This service writes an email and has Delivery send it. It says whose account it is for,
+and is never told where that is. With each goes a signature that this service writes to
+that person, which the id service asks to see before it tells Delivery their address.
+
+What an email is about is written down in the same transaction as what brought it about. It goes
+once whoever did that has their answer, so nobody waits for it. One that does not go is tried
+again right away, then after half a minute, then twice as long each time. That is for three
+days, or until the meeting begins for what everybody is sent. `/api/webhooks/due` sends what is
+left over, and `vercel.json` has a schedule call it every five minutes.
+
+A notice that goes at a set time is handed in as it is scheduled, with `sendAt`, and with
+`timeZone` for Delivery to say that time in. What is signed for each person is good for 60
+days, and nothing waits for more than 40.
+
+What everybody at a meeting is sent goes as one mailing, in parts of 500, and what is for one
+person as a delivery. [What each email is](/overview/notice#what-each-email-is) lists them
+all.

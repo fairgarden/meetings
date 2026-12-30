@@ -1,0 +1,103 @@
+# Signing in
+
+Like the other apps, this is an OpenID Connect client of the id service, to the
+[FAPI 2.0 Security Profile](https://openid.net/specs/fapi-security-profile-2_0-final.html):
+pushed authorization requests, PKCE, `private_key_jwt` with keys of its own, and
+DPoP. There is no other way in.
+
+## Straight to the id service
+
+There is no sign-in page here. Whoever is not signed in and opens a page is sent to the
+id service at once, and comes back to that page, with whatever was in its address. That
+begins only as somebody opens a page: a script, a page the browser fetches ahead, a form
+and the API never begin one.
+
+| Address | What it does |
+| --- | --- |
+| `/auth/login?returnTo=` | Sends the browser to sign in for a page |
+| `/auth/callback` | Takes it back, and goes on to the page |
+| `/auth/logout` | Ends the session here, and goes on to the id service, which ends the rest and is where they stay |
+
+Each tab has its own sign-in under way, in a cookie of its own for ten minutes, five at
+most. Which page it is for is in the `state` that comes back, so a tab whose cookie is gone
+still goes to its page where somebody is signed in by then.
+
+## When it did not work
+
+Only then is there a page of this service's: the front page, with `?error=` in its address.
+It says what happened, has a button to try again for the page they were after, and sends
+nobody on by itself.
+
+| `error` | What happened |
+| --- | --- |
+| `access_denied` | They cancelled |
+| `expired` | It took longer than ten minutes |
+| `not_kept` | They came back signed in, and their browser kept no session |
+| `ended_meanwhile` | The session was over as it began |
+| `unreachable` | The id service did not answer, or not within ten seconds |
+| `signed_out` | They sent a form once their session was over, and nothing was changed |
+| `signed_out_here` | They signed out, and the id service could not be reached to do the same |
+| `sign_in_failed` | Anything else: the log says what |
+
+Without `not_kept` a browser that keeps no cookies would go back and forth for ever. So a
+sign-in that worked leaves a cookie for a minute that says so, and whoever is here again by
+then with no session is told, and not sent.
+
+## What it asks for
+
+It asks for `openid email profile` and `membership`, which says whether somebody is a
+member, and with which roles.
+
+## Enrolling it
+
+Mounted beside the id service in a monolith, it is enrolled by itself
+(`fairgarden.idClient` in `package.json`). Apart from it, the id service needs
+
+```bash
+FG_ID_SERVICE_MEETINGS_URL=https://meetings.example.org
+FG_ID_SERVICE_MEETINGS_NAME=Meetings
+FG_ID_SERVICE_MEETINGS_REQUIRES=membership
+```
+
+and finds its public keys at `/auth/jwks`. The two share no secret.
+
+## Its keys
+
+Each site has keys of its own, made when somebody first signs in there. A new one is
+made every 30 days, and is published for a day before it signs anything. After a leak,
+[`pnpm keys rotate --retire`](/reference/commands) does away with them at once, or
+[`POST /keyrotations`](/reference/api) has the running service do it.
+
+## Somebody who is no member
+
+Whoever is active, on probation, or setting the organization up may come in. Anybody
+else is told that this is for members, and which account they came with. They can
+become a member, where Members is there to join, or have it looked at again. The page
+they came for is kept for an hour, and they go on to it once they are let in.
+
+Somebody who only advises an organization in Procedure is no member, and does not come
+in here.
+
+## What is kept
+
+The `sub`, the name as of the last sign-in, and their roles. An email address is kept
+nowhere but in the session. Nothing is kept of somebody who never was a member.
+
+A session is an encrypted cookie for 12 hours, for this site alone. What somebody may
+do is looked up each time and is never in it. Signing out ends that session wherever a
+copy of the cookie is.
+
+## When something changes
+
+Members and the id service say so with a security event to
+`POST /api/v1alpha1/securityevents`.
+
+| Who says it | What | What becomes of it |
+| --- | --- | --- |
+| Members | What somebody is to the organization has changed | They are nothing here until they sign in again. Where they are [who can open a place](/overview/place#nobody-gets-in), its meetings are looked at again |
+| id | Every session of somebody is over, or one sign-in | So are those here |
+| id | They share another name, or none | It is the new one on every page, with no signing in |
+| id | They share another address, or that they are a member no more | The old one is shown no more, or they are out |
+
+An event and a sign-in can come in either order. Each claim has the time it was told,
+and only what is newer is taken.

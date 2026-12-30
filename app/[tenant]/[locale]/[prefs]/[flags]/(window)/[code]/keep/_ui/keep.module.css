@@ -1,0 +1,236 @@
+/* The page a meeting is held from. */
+.keep {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+  /* As high as the window, so that the foot is at the foot of it. */
+  min-block-size: calc(100dvh - var(--fgd-page-header, 0px) - 10rem);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-px-2) var(--size-px-5);
+  /* The address on the screen is one long word. */
+  overflow-wrap: anywhere;
+}
+
+/* The screen in small: the page the room sees, 1024 px wide, drawn at a part of its size. */
+.picture {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  overflow: clip;
+  margin-block-start: var(--size-px-2-5);
+  border: var(--border-size-1) solid var(--role-rule);
+}
+
+.small {
+  display: grid;
+  grid-template-rows: 1fr;
+  inline-size: 1024px;
+  block-size: 576px;
+  overflow: clip;
+  zoom: 0.3;
+}
+
+@media (min-width: 768px) {
+  .small {
+    zoom: 0.6;
+  }
+}
+
+/* What somebody comes to by the keyboard is over the foot, never behind it. */
+:global(:root):has(.foot) {
+  scroll-padding-block-end: 11rem;
+}
+
+/* The way on, where it always was: at the foot of the window, over whatever is long. */
+.foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: var(--layer-1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  margin-block-start: var(--size-px-7);
+  padding-block: var(--size-px-2) calc(var(--size-px-3) + var(--fgd-safe-block-end-max));
+  border-block-start: var(--border-size-1) solid var(--role-rule);
+  background-color: var(--role-ground);
+}
+
+/* A window that is hardly higher than that, such as a phone on its side, has room for one of the two. */
+@media (max-height: 26rem) {
+  :global(:root):has(.foot) {
+    scroll-padding-block-end: auto;
+  }
+
+  .foot {
+    position: static;
+  }
+}
+
+/* It is over what there is to press, so that stays where it is however many lines this takes. */
+.over {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0 var(--size-px-5);
+}
+
+.then {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  color: var(--role-muted);
+}
+
+/* As high as a thumb, over a line that is no higher than the words beside it. */
+.hands {
+  position: relative;
+  white-space: nowrap;
+}
+
+.hands::after {
+  content: '';
+  position: absolute;
+  inset-block: -1.4rem -0.2rem;
+  inset-inline: -0.5rem;
+}
+
+/* What the room sees is whole in the small picture, and in what is under it. */
+.briefly {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-px-2);
+}
+
+/* The last is as wide as there is room for, whether it is a button or goes somewhere. */
+.ways > :last-child,
+.ways > form:last-child > div:last-of-type {
+  flex: 1;
+}
+
+.ways > form:last-child button {
+  flex: 1;
+}
+
+/* What a step is, over what there is to do at it. */
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+}
+
+.head h1:focus {
+  outline: none;
+}
+
+.muted {
+  color: var(--role-muted);
+}
+
+/* Several buttons that are answers to one thing: as large as a thumb, and all of one width on a phone. */
+.answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--size-px-3);
+  max-inline-size: 36rem;
+}
+
+/* The four of the roll: two by two, or in one line, and never three and one. */
+.four {
+  grid-template-columns: 1fr 1fr;
+}
+
+@media (min-width: 768px) {
+  .four {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-px-2) var(--size-px-5);
+}
+
+.small-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-px-2);
+}
+
+/* A line of a list, with what there is to press at its end. Where there is no room for both, that goes under it. */
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-px-2) var(--size-px-5);
+}
+
+.entry > :first-child {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+/* Who counts is asked where it is on paper. */
+.way {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+}
+
+.tellers {
+  display: none;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
+.way:has([value='paper']:checked) > .tellers {
+  display: flex;
+}
+
+/* Short numbers, as many beside one another as there is room for. */
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--size-px-5);
+}
+
+/* A name that was written in, and how many times. */
+.written {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: end;
+  gap: var(--size-px-3);
+  max-inline-size: 30rem;
+}
+
+.count {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--size-px-5);
+  max-inline-size: 20rem;
+}
+
+/* Several things one under another, each with something to press: as far apart as to see which that belongs to. */
+.apart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+  margin: 0;
+  padding-inline-start: 1.5em;
+}

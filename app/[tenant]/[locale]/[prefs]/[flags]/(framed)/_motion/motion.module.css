@@ -1,0 +1,66 @@
+/* A line to write on, where nothing is filled in yet: on paper with room over it for a hand. It is text, with a space in it that nothing breaks at, so that a quotation mark before it is not left behind at the end of a row. */
+.line {
+  padding-inline-start: 5rem;
+  border-block-end: 1px solid currentcolor;
+  line-height: 0;
+  vertical-align: 0.2em;
+}
+
+@media print {
+  .line {
+    padding-inline-start: 9rem;
+  }
+
+  .line::after {
+    display: inline-block;
+    block-size: 2.25em;
+    content: '';
+  }
+}
+
+/* On a phone the badge has a line of its own: the words of a motion are too long to share theirs. */
+@media (width < 480px) {
+  .stated :is(h2, h3) {
+    flex-basis: 100%;
+  }
+}
+
+/* What a box goes on from, on a line of its own right over it. */
+.lead {
+  display: block;
+}
+
+.reads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  overflow-wrap: anywhere;
+}
+
+/* The sentence follows what is typed, which it can't without a script. */
+@media (scripting: none) {
+  .reads {
+    display: none;
+  }
+}
+
+/* A blank with what else there is to say of it. What belongs to one answer alone is there once that is the answer: in CSS, so that nothing waits for a script, or moves as one arrives. */
+.blank {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
+.blank:has(> .knows input:checked) > .box,
+.blank:not(:has(> .knows input:checked)) > .called,
+.blank:not(:has(> .knows input:checked)) > .waits,
+.blank:not(:has(input[value='committee']:checked)) .which {
+  display: none;
+}
+
+.waits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+}
+

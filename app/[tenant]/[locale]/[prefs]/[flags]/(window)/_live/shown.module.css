@@ -1,0 +1,374 @@
+/*
+ * What is on the screen, set out: in the room as high as the window, and
+ * everything in rem, so that it grows with the window by the one size that
+ * `screen.module.css` gives the page. How wide it is asks its own box and not
+ * the window, for it is drawn small as well.
+ */
+.screen {
+  container: screen / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4);
+  min-inline-size: 0;
+}
+
+.screen[data-in-room] {
+  box-sizing: border-box;
+  padding: 1.5rem 2.5rem;
+}
+
+.top,
+.foot,
+.with {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+}
+
+.top {
+  justify-content: space-between;
+  gap: 0 2rem;
+}
+
+.main,
+.group,
+.middle,
+.called,
+.vote {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.group {
+  gap: 0.75rem;
+}
+
+.called {
+  gap: 0.25rem;
+}
+
+.screen[data-in-room] > .main {
+  flex: 1 0 auto;
+  justify-content: center;
+}
+
+.screen[data-in-room] .middle {
+  align-items: center;
+  text-align: center;
+}
+
+.say {
+  max-inline-size: 26em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.text {
+  max-inline-size: 60rem;
+  overflow-wrap: anywhere;
+}
+
+.screen[data-in-room] .middle > .say {
+  text-align: center;
+}
+
+/* The words of a change are as wide as what they are in, and not as what is over them. */
+.screen[data-in-room] .middle > .group {
+  align-self: stretch;
+  align-items: center;
+}
+
+.muted {
+  color: var(--role-muted);
+}
+
+/* The glyphs the design system draws in a Badge, as large as the words they are beside. */
+.screen svg[viewBox='0 0 20 20'] {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  overflow: visible;
+  color: currentcolor;
+  fill: var(--role-ground);
+  stroke: var(--role-ground);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mark {
+  display: flex;
+  font-size: 4rem;
+}
+
+.brand {
+  font-size: 1.5em;
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-inline-start: 1.75em;
+  list-style: decimal;
+}
+
+/* An agenda, or a list of names, in as many columns as there is room for. */
+.items,
+.people,
+.decided,
+.said {
+  padding: 0;
+  list-style: none;
+}
+
+.items[data-crowd='some'] {
+  columns: 2 22rem;
+  column-gap: 2.5rem;
+}
+
+.items[data-crowd='many'],
+.items[data-crowd='most'] {
+  columns: 3 17rem;
+  column-gap: 2.25rem;
+}
+
+.item {
+  break-inside: avoid;
+  padding-block-end: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.items[data-crowd='most'] > .item {
+  padding-block-end: 0.25rem;
+}
+
+.section {
+  display: block;
+  padding-block: 0.25rem;
+  color: var(--role-muted);
+}
+
+.line {
+  display: flex;
+  gap: 0.5em;
+}
+
+.number {
+  flex: none;
+  min-inline-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.beside {
+  color: var(--role-muted);
+  font-weight: var(--font-weight-4);
+  white-space: nowrap;
+}
+
+/* What is said of one is at the end of their line, so the next column is well away from it. */
+.people {
+  columns: 3 14rem;
+  column-gap: 3.5rem;
+}
+
+.people[data-crowd='few'] {
+  columns: 2 14rem;
+}
+
+.people[data-crowd='many'] {
+  columns: 4 12rem;
+  column-gap: 2.5rem;
+}
+
+.people[data-crowd='most'] {
+  columns: 5 9.5rem;
+  column-gap: 2.25rem;
+}
+
+/* A name that is wider than its column has all of it, with what is said of them under it. */
+.person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  break-inside: avoid;
+  padding-block: 0.125rem;
+}
+
+/* What somebody said is as large as their name, right beside it. */
+.answers > .person {
+  justify-content: flex-start;
+}
+
+.person[aria-current] {
+  font-weight: var(--font-weight-7);
+}
+
+.name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35em;
+}
+
+/* The words over the bar have all the room there is: beside it, a long word would break. */
+.quorum {
+  max-inline-size: 34rem;
+}
+
+.quorum > [role='meter'] {
+  grid-template: 'label readout' 'track track' / minmax(min-content, 1fr) fit-content(65%);
+}
+
+/* The code is as far across as a phone at the back of the room needs it. */
+.follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem 1.5rem;
+  max-inline-size: 100%;
+}
+
+.follow > .called {
+  text-align: start;
+}
+
+.code {
+  flex: none;
+  inline-size: 11rem;
+  block-size: auto;
+}
+
+.halves {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+@container screen (width >= 46rem) {
+  .halves {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .names {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+
+  /* A count is what the room waits for: each name, and each number, is as large as a sentence. */
+  .tally,
+  .quorum {
+    --fgd-font-size-label: var(--fgd-font-size-lead);
+    --fgd-font-size-caption: var(--fgd-font-size-lead);
+  }
+}
+
+.names .people {
+  columns: 3 9.5rem;
+  column-gap: 1.75rem;
+}
+
+.names .people[data-crowd='few'] {
+  columns: 1;
+}
+
+.names .people[data-crowd='some'] {
+  columns: 2 10rem;
+  column-gap: 3rem;
+}
+
+.photo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.photo > img {
+  max-inline-size: 100%;
+  inline-size: auto;
+  block-size: auto;
+  max-block-size: 25rem;
+  object-fit: contain;
+}
+
+.decided {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-inline-size: 60rem;
+}
+
+.correction {
+  padding-inline-start: 1.5em;
+}
+
+.diff,
+.changed {
+  inline-size: 100%;
+  max-inline-size: 60rem;
+}
+
+/* The words that are decided on: a text of the design system, at the sizes that it has for one thing said by itself. What goes is as far from what comes in its place as a space, at each of them. */
+.changed {
+  --size-px-1: 0.25em;
+}
+
+.changed[data-size='xl'] {
+  --fgd-font-size-body: var(--fgd-font-size-display);
+  --fgd-leading-reading: var(--font-lineheight-1);
+}
+
+.changed[data-size='l'] {
+  --fgd-font-size-body: var(--fgd-font-size-h2);
+  --fgd-leading-reading: var(--font-lineheight-1);
+}
+
+.changed[data-size='m'] {
+  --fgd-font-size-body: var(--fgd-font-size-itemhead);
+  --fgd-leading-reading: var(--font-lineheight-2);
+}
+
+.changed[data-size='s'] {
+  --fgd-font-size-body: var(--fgd-font-size-lead);
+}
+
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.said > [data-now] > .what {
+  font-weight: var(--font-weight-7);
+}
+
+.said > [data-lost] > .what {
+  text-decoration-line: line-through;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+}
+
+.tally {
+  /* For and against in one ink: the color of what is done says nothing of a count. */
+  --role-pill: var(--primary12);
+
+  inline-size: min(100%, 34rem);
+  text-align: start;
+}

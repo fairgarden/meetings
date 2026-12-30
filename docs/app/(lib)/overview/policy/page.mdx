@@ -1,0 +1,89 @@
+# The policy
+
+How an organization meets is for its own documents to say: how early everybody is told,
+how many make a quorum, when the chair votes. No rule of any organization's is in this
+service.
+
+Each thing it can ask has a name that is the same everywhere, a standard. Whichever of
+the organization's policies answers that standard is the one that is asked. The documents
+are read by this service itself, so it need not reach another one to decide.
+
+## Three answers
+
+`askRules` in `lib/policy.ts` says one of three things, and nobody may take one for
+another.
+
+| Answer | What it means | What is done |
+| --- | --- | --- |
+| `answered: true` | A document says | It is gone by |
+| `answered: false` | No document says anything | Robert's Rules of Order are gone by, and the page says so |
+| `undefined` | The documents could not be read | Nothing that goes by them is done |
+
+An answer that depends on something it was not told has that in `missing`, so nothing is
+decided on a guess.
+
+## What can be asked
+
+`meetings/…` stands for `meetings.fairgarden.org/policies/…`, and the others in the same
+way. [Planning a meeting](/overview/planning) asks those that say when, how early, and in
+which order. Holding one asks the rest.
+
+| Standard | Facts | Answer |
+| --- | --- | --- |
+| `meetings/when-the-members-meet`, `meetings/when-the-board-meets` | | Words, with the day in their terms |
+| `meetings/notice` | `notice-days`, `annual-meeting`, `nominees-listed`, `special-meeting`, `purpose-stated` | Whether it is enough |
+| `meetings/board-notice` | `fixed-by-the-board`, `regular-meeting`, `must-be-held-sooner`, `notice-hours`, `agenda-sent`, `waived` | Whether it is enough |
+| `meetings/materials` | `business-days-ahead`, `voter-list-ready` | Whether they are in time |
+| `meetings/agenda` | `days-before-meeting`, `urgent`, `members-agreed` | Whether something may still be added |
+| `meetings/ordering-the-agenda` | `roles`, `body` | Whether they may put it in order |
+| `meetings/place-keepers` | | Words, with [whose job it is to book a place](/overview/place#whose-job-it-is) in their terms |
+| `meetings/booking-the-place` | `roles`, `body` | Whether they may book one |
+| `meetings/order-of-business` | | Words, with the order in their terms |
+| `meetings/next-agenda` | | Words |
+| `meetings/recurring-business` | `body` | Words, with [everything that comes up every year](/overview/year#what-the-year-brings) in their terms: its title, its months, what it is, who brings it, and for whom it is |
+| `meetings/quorum` | `members-present`, `voting-members`, `executive-present` | Whether enough are there |
+| `meetings/board-quorum` | `present`, `entire-body`, `officers-present` | Whether enough are there |
+| `meetings/deciding` | `members-present`, `voting-members`, `votes-for`, `votes-against`, `votes-cast`, `committee-size`, `committee-present`, `quorum-present` | Whether it passes |
+| `meetings/board-decisions` | `present`, `entire-body`, `votes-for`, `all-assets` | Whether it passes |
+| `meetings/supermajority` | `quorum-present`, `votes-for`, `votes-cast`, `quorum-votes` | Whether it passes |
+| `meetings/elections` | `candidate-may-serve`, `nominated`, `quorum-present`, `secret-ballot`, `candidate-votes`, `votes-cast`, `most-votes` | Whether they are elected |
+| `meetings/holding-elections` | `position` | Words, with [how that one is held](/overview/elections#the-vote) in their terms |
+| `meetings/remote-participation` | `all-can-hear` | Whether people may join from elsewhere |
+| `meetings/meeting-from-elsewhere` | | Words |
+| `meetings/presiding` | `president-present`, `vice-president-present`, `treasurer-present`, `secretary-present` | Who presides |
+| `meetings/chair-votes` | `tied` | Whether the chair votes |
+| `meetings/absentee-voting` | `matter`: `bylaws-amendment`, `election` or `other` | Whether somebody may vote beforehand |
+| `meetings/minutes` | | Words, with [until when, and whether names are in them](/overview/minutes#until-when), in their terms |
+| `membership/voting` | `in-good-standing`, `time-since-joined`, `voting-member`, `present`, `through-representative`, `by-absentee-ballot`, `bylaws-amendment`, `at-the-meeting` | Whether somebody votes |
+| `membership/holding-office` | `in-good-standing`, `holds-another-office`, `is-director`, `served-two-terms` | [Whether somebody may be an officer](/overview/elections#who-may-serve) |
+| `membership/directorship` | `served-two-terms` | Whether somebody may be on the board |
+| `finances/spending-approval` | `expense-cost`, `in-budget`, `routine`, `emergency` | [Who approves that much](/overview/motions#what-the-documents-say) |
+| `projects/proposals` | `answers-` and each part of a proposal | Whether it says enough |
+| `projects/project-approval` | `regular-upkeep`, `proposal-complete`, `steward-named`, `funded`, `project-approved` | Whether it can start |
+| `events/event-approval` | `days-until-event`, `discussed-at-meeting`, and what there is at it | Whether it can be held |
+| `procedure/parliamentary-authority` | | Words: the book they go by |
+| `authorities/seats` | `roles` | [Who sits on what](/overview/bodies) |
+| `authorities/positions` | | Words, with every position in their terms, and who elects it |
+| `authorities/bodies` | | Words, with every body in their terms, and [the day it meets](/overview/planning#which-day) |
+
+In the code each goes by its last part, but for the book, which is `rules-of-order`.
+
+## Which documents
+
+Those that the service was built with (`fg-dist policy use`), until Procedure says that
+others are in force. It says so with `POST /api/v1alpha1/policydeliveries`, signed with
+its own keys. This service fetches them from there, keeps them, and goes by them at once.
+
+## What is written down
+
+What somebody does by an answer is in `meetings_policy_decisions` for 400 days: who, what
+was asked, with which facts, and what the answer was. That there was no answer is written
+down too. What a page only shows is not.
+
+## The page
+
+`/policy` has every document of the organization's that answers one of these, or that says
+it is about a meeting. Those about money, projects, and events are left out: they are about
+more than meetings. Each is in the words it was adopted in, with a link to where it is in
+Procedure, and what a program reads folded away under it. The rest of the organization's
+policy is not there. Where some of it is kept back, the page says so.

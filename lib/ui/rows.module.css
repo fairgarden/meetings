@@ -1,0 +1,16 @@
+/* The rule under a row is on its last column. */
+.rows > li:last-child > :last-child {
+  border-block-end-width: 0;
+}
+
+/* It shows that it opens something before anybody points at it, underlined as a link in a line of text is. */
+.opens {
+  text-decoration-line: underline;
+  text-decoration-color: var(--role-accent);
+}
+
+@media print {
+  .opens {
+    text-decoration-line: none;
+  }
+}

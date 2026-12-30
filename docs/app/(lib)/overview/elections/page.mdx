@@ -1,0 +1,113 @@
+# Elections
+
+An election is an item on the agenda. Which positions there are, and which of them somebody
+is elected to, is in the organization's [documents](/overview/bodies). Who holds them is
+known to [the id service](/overview/services#who-holds-a-position).
+
+## On the agenda
+
+`/{code}/add` offers each position whose term ends by a month after the meeting, and each that
+nobody holds. Nothing is put on the agenda by itself. A special meeting is offered none, since it has
+only what it was called for.
+
+### Whose it is to elect
+
+| Who meets | Elects |
+| --- | --- |
+| The members | Anybody, to anything |
+| The board | Its own chair and secretary. Where the documents have no meetings of the members, everybody |
+| A committee | Its own head, and whoever else the documents have on it |
+| The executive committee | Nobody. Whoever is on it is so by the position they have |
+
+The same goes for a motion that has somebody fill a position or that removes them. A committee takes
+people in and lets them go, for itself alone, and it can't begin another committee. Where the documents don't say who
+elects somebody, the members do.
+
+`isTheirs` in `lib/ballots/whose.ts` is asked as something is added to an agenda, as it is put to
+a vote, as somebody is declared elected, and before anybody else is told of it. Where the documents can't
+be read, nothing like it can be added. A vote goes on all the same, and nobody is told of it before they can be read again.
+
+### For how long
+
+An election says how many are elected, from when, and until when. What is there already is
+what the documents have: the length of a term, and as many seats as will be empty.
+
+## Who stands
+
+Whoever has a vote can nominate somebody, or offer to stand, on the item's own page from when
+it is on the agenda. The head of a committee can do that in its name. Everybody sees who was
+nominated and by whom.
+
+Whoever was nominated by somebody else is asked by email whether they would serve, once, and
+on their first page until they have answered. They can write a few words about themselves.
+Whoever says no isn't shown any more, but to whoever keeps the meeting. The notice names those
+who have said that they would serve.
+
+At the meeting the chair asks for more, from the room or from `/{code}/live`. Then *Nominations
+Are Closed*. If somebody was forgotten, they can be opened again until there is a vote.
+
+### Who may serve
+
+Each name is asked about as it is written down: `holding-office` for an officer, `directorship`
+for the board. Where the documents say no, only whoever keeps the meeting sees that and why,
+and the name isn't on the ballot. Where they ask for something that this app doesn't know, whoever
+keeps the meeting says it.
+
+## The vote
+
+| What | The documents say it with | Otherwise |
+| --- | --- | --- |
+| Whether a nomination needs a second | `seconded` | It doesn't |
+| How it is held | `method`: `ballot`, or `hands` | By [ballot](/overview/ballots) |
+| Whether somebody who stands alone is elected with no vote | `declared` | They are, unless the documents ask for a ballot |
+| Who is voted on again where nobody has enough | `runoff`: `everyone`, `two-most`, or `tied` | Everybody |
+| When the term begins | `begins`: `close`, or `once` | As soon as they are elected |
+| How long it is, in years | `term` | Until somebody else is elected |
+
+All of these are in the terms of `meetings/holding-elections`, and the facts it is asked with
+name the position. `wayOf` in `lib/order/elections.ts` has what holds otherwise, by Robert's
+Rules of Order.
+
+It takes more than half of the votes cast, unless `meetings/elections` says something else. With
+`tied` whoever has the most votes is elected, and only a tie is voted on again. Where nobody is
+elected, or fewer than there are seats, there is another vote for what is left, with everybody
+still on it. Nobody is taken off for having the fewest votes.
+
+Too few people at the meeting can't elect anybody, and that is so for somebody who stands alone too.
+Whoever voted and went home before it was declared counts as having been there.
+
+### Several at once
+
+For two seats everybody has two votes, and can't give both to one person. Those with the most
+votes are elected, as many as there are seats and as have enough. If the last seat is a tie,
+nobody has it, and there is a vote on that.
+
+### Somebody who isn't there
+
+They are elected, and nobody else is told of it before they have said yes. The secretary can ask
+them and write it down. Otherwise they are asked by email a few minutes later, and can
+answer after the meeting as well. If they say no during
+the meeting, the seat is open again.
+
+## Somebody steps down
+
+An item can be that somebody gives up a position. Nobody votes on it. *It Was Heard* writes it
+down. Who takes their place is another item: an election, or a motion that somebody fills it until
+a certain day.
+
+## What is left
+
+An election that the meeting didn't reach is on the next agenda, with everybody who stands.
+One that filled some of its seats goes there with the others.
+
+What the meeting decided is told to nobody before [somebody has looked it over](/overview/told).
+
+## What is kept
+
+| Table | |
+| --- | --- |
+| `elections` | One for each such item: which position, how many seats, from when and until when, and how far it is |
+| `candidates` | Everybody who was nominated: by whom, what they said, whether they may serve, and in which vote they were elected |
+
+`lib/live/electing.ts` has everything that can be done in an election, in the same way as
+[the rest of a meeting](/overview/holding#what-is-kept).

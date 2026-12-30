@@ -1,0 +1,11 @@
+/* As it comes in an inbox, which goes by the reader's system and not by the theme of this site; and as tall as leaves the page around it in sight: what is longer scrolls in it. The delivery service shows them the same. */
+.letter {
+  display: block;
+  inline-size: 100%;
+  block-size: min(36rem, 70dvb);
+  border: var(--border-size-1) solid var(--role-hairline);
+  border-radius: var(--radius-2);
+  background: white;
+  color-scheme: light;
+  resize: block;
+}

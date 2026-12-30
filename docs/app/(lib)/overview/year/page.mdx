@@ -1,0 +1,105 @@
+# The season and the year
+
+Some groups meet through a season, and most have things that come up every year: the budget
+in March, the nominations in September, the leaves in January. Both are in the
+organization's documents, so nobody has to remember them.
+
+## Meeting through a season
+
+A body's regular day can have `months`: "the second Monday of each month from March to
+October". Then no other day is [offered](/overview/planning#which-day). A meeting in another month
+isn't refused. Whoever schedules it is asked once whether to hold it all the same.
+
+```json
+{ "often": "monthly", "week": "second", "day": "monday",
+  "months": ["march", "april", "may", "june", "july", "august", "september", "october"] }
+```
+
+### A long time without a meeting
+
+By Robert's Rules a few things are different where the next meeting is more than a quarter of a
+year away. `isLongUntil` in `lib/times.ts` says whether it is.
+
+| | |
+| --- | --- |
+| The minutes of the last meeting | Its agenda ends with a motion that the executive committee approves them. Whoever keeps the agenda can have another committee do that. Once it is adopted, they are on that body's next agenda, also where that is scheduled later, and not on the members' own. Approved there, they are approved |
+| Put something off to the next meeting | It can't be. The form says what to do instead: send it to a committee that has the power to act, or hold a meeting for it. Later at the same meeting is fine |
+| What was not reached, was put off, or lies on the table | It ended with that meeting. Whoever keeps the next agenda has a list, "Not reached in October", and can put each on it to be moved again |
+
+## What the year brings
+
+The documents answer `recurring-business` with all of a body's year at once. Each line has its
+title, its months, what it is, who brings it, and the motion where the documents have the
+words.
+
+| `as` | On the agenda |
+| --- | --- |
+| `motion` | A motion. Without words, [whoever brings it](#a-motion-without-words) writes them |
+| `report` | A report by whoever brings it |
+| `election` | An election for each position whose term ends by then |
+| `nominations`, `discussion` | Something to talk about, with nothing to vote on. So is anything else that the app has no word for |
+| `task` | [Work for a committee](#work-for-the-committees) |
+
+A meeting has what is for its own month, and for those before it in which nobody met. Each
+thing is on one agenda, however long it waited, and every page says where it is from:
+"From The garden's year", with a link to the policy.
+
+`planOf` in `lib/year/planning.ts` says which line is on which agenda, and `lib/year/bringing.ts`
+puts it there. That is looked at as an agenda is begun, and each time somebody opens one. So a change to
+the documents, or a meeting that is put in between, is there too. It ends with the notice: what
+everybody was told stays. If the documents can't be read, nothing changes.
+
+### Changing what it brought
+
+- **Taking it off.** Whoever keeps the agenda can, with a word on why. It isn't brought again for
+  that month. Whoever prepares the next meeting reads "Taken off in March: The annual budget".
+- **Writing it anew.** What somebody changed is theirs, and stays as they have it.
+- **The same thing twice.** Where somebody put it there under the same name, there is one item. Where the names
+  are only alike, whoever keeps the agenda is asked whether they are the same.
+
+### A motion without words
+
+"The fall projects" says what the members vote on, and not how. Whoever brings it is told two
+weeks before the agenda closes: "The fall projects are on the agenda for September 14. Add what the
+members should vote on." They have it on their first page, too. Until then the item says that what
+there is to vote on is still to be added.
+
+If nobody has written it by the notice, it is something to talk about, and the notice says so.
+
+## Work for the committees
+
+Raking the leaves is nothing that members discuss. What the documents have as a `task`, with
+`to` for the committee, is one item near the end of the agenda, with everything for all of the
+committees: "Work for the committees". It is on the last meeting before its month. Before the
+winter that is all of the winter's work. The same thing in several of those months is there once, with all of
+them.
+
+It is [one question of the chair's](/overview/committees#work-for-a-committee). The page has the words
+to say, and one press where nobody objects. Whoever wants some of it discussed says so. *Somebody Objects* takes what
+they pick out as a motion of its own, and the rest goes without objection.
+
+Before that, whoever keeps the agenda can give one thing to another committee, change its month, or
+take it off. Where the documents don't name a committee, the item and the notice page ask for one. What is
+for no committee by the time of the meeting isn't referred to anybody.
+
+A task with `standing` needs no vote. It is on the committee's own agenda, on the last meeting
+before its month. Where the committee has no regular day, whoever heads it has it on the first
+page.
+
+## What can't wait for the members
+
+A line with `for: "membership"` is on the executive committee's year because the members
+don't meet then, such as the treasurer's report in January. It is on that committee's agenda like
+anything else. The members' first meeting after that has one item under the reports, "What the
+executive committee did since October", with each of them, its day, and a link to its minutes for
+whoever may read them.
+
+Where no meeting is planned in that month, whoever heads the committee has it on the first page
+with *Schedule a Meeting* beside it. Once the month is over it stays there for three more, and says so.
+
+## The year ahead
+
+`/year` has the next twelve months, for whoever plans the meetings of a body, and for the
+officers. Each month has its regular meetings, planned or not, with what comes before each and
+who brings it, and what is due without a meeting. It is linked from the first page. An
+officer sees every body, and anybody else those they are on.

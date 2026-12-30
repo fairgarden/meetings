@@ -1,0 +1,25 @@
+/*
+ * The one thing that the design's table does not have: a cell as dark as its
+ * number is high. Four flat steps of the page's own scale, with the number in
+ * each, so nothing is said by the shade alone. Procedure's table has the same.
+ */
+.some {
+  background-color: var(--secondary3);
+}
+
+.more {
+  background-color: var(--secondary4);
+}
+
+.many {
+  background-color: var(--secondary5);
+}
+
+.most {
+  background-color: var(--secondary7);
+}
+
+/* Seven days and the time beside each other on a phone: the cells of a matrix of short numbers can stand closer. */
+.week {
+  --fgd-table-pad-inline: var(--size-px-1);
+}

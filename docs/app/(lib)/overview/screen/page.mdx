@@ -1,0 +1,96 @@
+# The screen
+
+`/{code}/screen` is for a television or a projector. It has what the meeting is at, large
+enough to read from the back of the room, and one button, which fills the wall with it.
+Whoever may see the meeting can open it, so it need not be the secretary who sits by the
+cable.
+
+A page that is on it stays on for as long as the meeting does. It keeps the device awake
+where a browser can do that.
+
+## The welcome
+
+As people come in it has the name of the meeting, when it begins, and where to follow it: the address, as
+short as it is, and a QR code that leads to `/{code}/live`. The code is there in the room only, and not on anybody's own page.
+`lib/qr.ts` draws it, and no other service is asked for it.
+
+## Large enough
+
+The size of everything goes by the size of the window, so a wall and a laptop show the same
+page. A short motion is as large as there is space for, and a long one so large that all of
+it is there. The roll and the agenda go into columns by how many lines there are.
+
+What is still too long is in pages. Of more than 45 names the roll has the part with whoever
+is called. The secretary turns the pages of the minutes of a long meeting. The photos beside an item take turns,
+until the secretary stops at one. `lib/live/screen-pages.ts` has what goes on which page. It goes by how much
+there is and not by how it comes out, so the page is right before its script is there.
+
+What came of a vote stays for a few seconds, with what it means. Nothing flashes. What is
+new is said once to somebody who listens to the page.
+
+## The words that are decided on
+
+What people vote on is the largest thing there is, and who moved it is a short line over it. A word is never
+broken in two for that: a long one makes all of them smaller.
+
+**An amendment** shows the motion with what would go struck, and what would come underlined.
+Of a very long motion it has the sentences that change.
+
+**What a committee recommends** is there before the motion is made, and in one line under it from then on. Other words of its own are an amendment,
+and are marked like one. **Work for the committees** is a list, by committee.
+
+**A change to the documents** shows the paragraphs that change, marked the same way, each
+under its heading. They stay there from when it is moved until the vote is over, and while
+people are called by name to vote. The count has them beside it again where there is room.
+
+That is so where all of it fits on one screen in letters that can be read from the back.
+`atOnce` says whether it does. It goes by the amount of text alone, struck and added together:
+420 letters in one paragraph, and fewer in several. Of a long paragraph with a short change in it, the
+sentences that change are enough.
+
+A change that is longer than that is never made smaller. The screen has its name, the sections
+it touches, and where all of it can be read. When somebody asks for the words, the secretary
+shows them page by page, and takes them off again.
+
+Either way it says where all of it is, and, where the notice had these very words, that
+everybody was sent them. On `/live` a change is there whole, however long it is.
+
+## What is on it, and what is not
+
+`screenOf` in `lib/live/screen.ts` makes it from the rows of the meeting, in the words that
+are on the wall. It is what the page is made from on the server, what the API answers, and
+what goes from one window to the other. `lib/live/screen-shape.ts` has its shape, and
+whoever gets one looks at it by that before drawing it.
+
+A room full of people reads it, so it has none of these:
+
+- An account, or an email. People are there by the names they are shown by.
+- Why somebody can't come, or what they said about it. Only that they are excused.
+- That somebody says they are here, before their name was called.
+- A word of a motion that a member wrote, before it is on the floor.
+- The secretary's notes, and anything that is only for whoever keeps the meeting.
+
+## Two ways to it
+
+**From the page that opened it.** *Open the Screen*, on `/keep` and on `/live`, opens it in a
+window of its own. That window is told what is new by the page it came from, with no server
+in between, so it changes at once and where the network is slow. It goes over
+[bidc](https://github.com/vercel/bidc). A second press finds the same window.
+
+**From the API.** A screen that was opened by itself, or whose page was closed or went on to
+something else, asks `GET /api/v1alpha1/meetings/{code}/screen` every second and a half.
+With the `ETag` of what it has, the answer is 304 as long as nothing was done, for the price
+of one row. Where nothing answers it asks less and less often. The page keeps what it had,
+and says that it may be old.
+
+The page that opened it is heard every two seconds. After five without a word the screen
+asks the API, until it hears from it again.
+
+`lib/screen-channel.ts` has all there is of `bidc`, which takes a channel from any window
+that offers one. So here a channel is only opened to a window of this very site that is the
+one expected. Anybody else is stopped before `bidc` hears of it, and what comes over it is
+looked at like an answer from the API.
+
+## Without JavaScript
+
+The page loads itself again every ten seconds.

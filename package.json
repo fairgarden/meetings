@@ -1,0 +1,208 @@
+{
+  "name": "@fairgarden/meetings",
+  "version": "0.1.0-alpha.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Plans an organization’s meetings, holds them, and keeps the minutes",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fairgarden/meetings.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "app",
+    "next.config.ts",
+    "localization.ts",
+    "proxy.ts",
+    "lib",
+    "drizzle",
+    "drizzle.config.ts",
+    "emails"
+  ],
+  "scripts": {
+    "dev": "fg-dist policy use --minify && next dev -p 3060",
+    "build": "fg-dist policy use --minify && next build",
+    "check-env": "fg-dist env check --build",
+    "start": "next start",
+    "lint": "eslint",
+    "locales": "fg-locale types --source en",
+    "locales:check": "fg-locale types --source en --strict --check && fg-locale lint --source en --strict --min-split 30000",
+    "canary": "fg-dist canary",
+    "release:check": "fg-dist release --check",
+    "db:status": "node lib/cli.ts db status",
+    "db:migrate": "node lib/cli.ts db migrate",
+    "db:rollback": "node lib/cli.ts db rollback",
+    "db:generate": "node lib/cli.ts db generate",
+    "db:studio": "drizzle-kit studio",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:build": "node e2e/build.ts",
+    "keys": "node lib/cli.ts keys",
+    "changelog": "fg-dist changelog",
+    "dist": "fg-dist",
+    "next-version": "fg-dist next-version",
+    "migrate": "fg-dist migrate --build"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1",
+    "@fairgarden/distribution": "^0.1.0-alpha.13",
+    "@fairgarden/indicators": "^0.1.0-alpha.3",
+    "@fairgarden/localization": "^0.1.0-alpha.3",
+    "@fairgarden/monolith": "^0.1.0-alpha.0",
+    "@fairgarden/policy": "^0.1.0-alpha.8",
+    "@sparticuz/chromium": "^158.0.1",
+    "@vercel/blob": "^2.9.0",
+    "aws4fetch": "^1.0.20",
+    "bidc": "0.0.4",
+    "classnames": "^2.5.1",
+    "drizzle-orm": "^0.45.4",
+    "files-sdk": "^3.2.0",
+    "jose": "^6.3.0",
+    "next": "^16.5.0",
+    "openid-client": "^6.9.1",
+    "pg": "^8.23.1",
+    "playwright-core": "^1.65.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-email": "^6.11.19",
+    "react-markdown": "^10.1.0",
+    "sharp": "^0.35.0",
+    "uqr": "^0.1.3",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@fairgarden/design": "^0.1.0-alpha.14"
+  },
+  "devDependencies": {
+    "@fairgarden/design": "^0.1.0-alpha.14",
+    "@playwright/test": "^1.65.2",
+    "@react-aria/optimize-locales-plugin": "^2.1.1",
+    "@types/node": "^26.6.11",
+    "@types/oidc-provider": "^9.16.0",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.16.0",
+    "eslint-config-next": "^16.5.0",
+    "eslint-config-prettier": "^10.1.9",
+    "jsqr": "^1.4.0",
+    "oidc-provider": "^9.16.0",
+    "react-aria-components": "^1.23.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@12.6.0+sha512.3ef68f951cb111ac204b4a5a16f0b2ddf0da56a96e0413e81d855d9f0b55ef926714709028e1cd00c405c2c5fb7b9e8ec4dc46777c805d0373c2f2ff00fd20ec",
+  "fairgarden": {
+    "migrations": {
+      "directory": "drizzle",
+      "table": "meetings_migrations",
+      "lock": 7031000104,
+      "database": [
+        "FG_MEETINGS_DATABASE_URL",
+        "DATABASE_URL",
+        "POSTGRES_URL"
+      ]
+    },
+    "idClient": {
+      "clientId": "meetings",
+      "name": {
+        "en": "Meetings"
+      },
+      "requires": "membership"
+    },
+    "policyDeliveries": true,
+    "env": {
+      "FG_TENANT": {
+        "description": "Serve this one tenant, by its hostname, on every host, with no tenant in any path; read when building. Leave it out to serve many.",
+        "example": "example.org"
+      },
+      "FG_ID_NAME": {
+        "description": "What the site is called, in place of the name in brand/brand.json; read when building. Deployed apart from the id service, set the same for both, or each shows its own.",
+        "example": "Example"
+      },
+      "FG_MEETINGS_SECRET": {
+        "description": "Encrypts the session cookie, and the keys in the database that this service signs in to the id service with.",
+        "required": "deployed",
+        "generate": "secret",
+        "rotate": true
+      },
+      "FG_OPERATOR_TOKEN": {
+        "description": "A random value that has the running service do one thing, once, for whoever set it: replace its keys after a leak, say. Set a new one each time.",
+        "sensitive": true
+      },
+      "FG_MEETINGS_ID_URL": {
+        "description": "The id service's issuer: its FG_ID_URL, and its mount point if a monolith serves it. Serving many tenants, {tenant} stands for each one's hostname. Read when building too, to pass the logo on from there.",
+        "required": "deployed",
+        "example": "https://id.example.org",
+        "unlessMounted": "@fairgarden/id"
+      },
+      "FG_MEETINGS_S3_BUCKET": {
+        "description": "A bucket to keep documents, photos and minutes in, when no Vercel Blob store is connected to the project.",
+        "example": "example-meetings"
+      },
+      "FG_MEETINGS_MEMBERS_URL": {
+        "description": "Where members is, which says who is on what and when people are free: its FG_MEMBERS_URL, and its mount point if a monolith serves it. Serving many tenants, {tenant} stands for each one's hostname. This service works without it.",
+        "example": "https://members.example.org",
+        "unlessMounted": "@fairgarden/members"
+      },
+      "FG_MEETINGS_PROCEDURE_URL": {
+        "description": "Where procedure is, which delivers the policy whenever the organization's documents change, and takes a vote on one of them: its FG_PROCEDURE_URL, and its mount point if a monolith serves it. Serving many tenants, {tenant} stands for each one's hostname. Without it, the policy is the one the deployment was built with.",
+        "example": "https://procedures.example.org",
+        "unlessMounted": "@fairgarden/procedure"
+      },
+      "FG_MEETINGS_DELIVERY_URL": {
+        "description": "Where the delivery service is, which sends this service's emails: its FG_DELIVERY_URL, and its mount point if a monolith serves it. Serving many tenants, {tenant} stands for each one's hostname. Without it no email is sent.",
+        "example": "https://delivery.example.org",
+        "unlessMounted": "@fairgarden/delivery"
+      },
+      "FG_MEETINGS_CHROMIUM": {
+        "description": "The Chromium that prints a page as a PDF, by its path. Vercel's builds bring one along, and elsewhere it is the one Playwright has installed.",
+        "example": "/usr/bin/chromium"
+      },
+      "FG_ID_SERVICE_MEETINGS_URL": {
+        "description": "Where the meetings service is, for the id service to send people back to.",
+        "deployment": "@fairgarden/id",
+        "required": "deployed",
+        "example": "https://meetings.example.org",
+        "unlessMounted": "@fairgarden/id"
+      },
+      "FG_ID_SERVICE_MEETINGS_NAME": {
+        "description": "What the meetings service is called, in each language, where the id service lists it.",
+        "deployment": "@fairgarden/id",
+        "required": "deployed",
+        "value": "{\"en\":\"Meetings\"}",
+        "unlessMounted": "@fairgarden/id"
+      },
+      "FG_ID_SERVICE_MEETINGS_REQUIRES": {
+        "description": "What it is no use without, which whoever signs in to it always shares: whether they are a member, and with which roles.",
+        "deployment": "@fairgarden/id",
+        "required": "deployed",
+        "value": "membership",
+        "unlessMounted": "@fairgarden/id"
+      },
+      "FG_MEMBERS_SERVICE_MEETINGS_URL": {
+        "description": "Where the meetings service is, for members to answer it.",
+        "deployment": "@fairgarden/members",
+        "example": "https://meetings.example.org",
+        "unlessMounted": "@fairgarden/members"
+      },
+      "FG_PROCEDURE_SERVICE_MEETINGS_URL": {
+        "description": "Where the meetings service is, for procedure to deliver the policy to, and to take votes from.",
+        "deployment": "@fairgarden/procedure",
+        "example": "https://meetings.example.org",
+        "unlessMounted": "@fairgarden/procedure"
+      },
+      "FG_DELIVERY_SERVICE_MEETINGS_URL": {
+        "description": "Where the meetings service is, for the delivery service to take emails from it.",
+        "deployment": "@fairgarden/delivery",
+        "example": "https://meetings.example.org",
+        "unlessMounted": "@fairgarden/delivery"
+      }
+    }
+  }
+}

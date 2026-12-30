@@ -1,0 +1,1 @@
+ALTER TABLE "meetings_mailings" ADD COLUMN "whom" text[];

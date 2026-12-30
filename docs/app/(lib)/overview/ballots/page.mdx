@@ -1,0 +1,170 @@
+# Ballots
+
+A vote by ballot is one where nobody sees how anybody else votes. An
+[election](/overview/elections) is held by one, and so is a motion where somebody asks for
+that, with *Vote by Ballot* at [the vote](/overview/votes#a-vote).
+
+## How it is held
+
+| | |
+| --- | --- |
+| Each on their own phone or computer | For everybody who is here or on the call. They have it on `/{code}/live` |
+| On one device that goes round | For a room where not everybody has a phone. Whoever is on the call still votes on their own |
+| On paper | The app prints the slips, and two people count them. Not where somebody on the call has a vote |
+| By raised hands | No ballot, but counted for each name as one is. For an election only, and not where the documents ask for a ballot |
+
+What it says when it is opened is what everybody votes on. The words of a motion can't be
+changed while it is open, nobody can be nominated, and the meeting can't go on to anything
+else. There is one at a time. It takes as many people as the motion or the election does, so
+with too few there none is opened, and what came of one can't be said.
+
+Whoever may vote and comes in while it is open votes too. The secretary sees who has not
+voted, and everybody else only how many have. Where only one or two people vote in all, the
+ballot says that the count tells how they voted, in place of *Nobody sees how you vote*.
+
+## How somebody votes
+
+They pick, look at what they picked on a page of its own, and cast it. Until then they can
+go back. A name that isn't on the ballot can be written in, once for each seat. A ballot with
+nothing on it can be cast as well, and the page asks whether that is what they meant.
+
+After that the page says that they have voted, and never what. A second press, the back
+button, or a second tab counts nothing twice, and changes nothing.
+
+## The device that goes round
+
+1. On that device somebody opens `/{code}/pass` and presses *Use This Device*. Nobody signs
+   in on it.
+2. It shows six digits, and the secretary types them on `/{code}/keep`. So a device that
+   nobody in the room knows of is not let in.
+3. The secretary hands it to somebody and presses their name. The device says whose turn it
+   is, and has the ballot once that person has pressed *That's Me*. With *That's Not Me* it
+   goes back.
+4. Once they have voted it says thank you, and has nothing of what they voted any more.
+
+A turn is good for one vote, and is used up in the transaction that counts it. The device
+from which the meeting is held can't be the one that goes round, and neither can the one
+that has the screen, or had it in the last hour. After five wrong numbers, every device
+that waits shows new ones.
+
+## On paper
+
+*Print the Ballots* is at `/{code}/ballots/{ballot}`, and as a PDF. Two are beside each other,
+with lines between them to cut along. That makes six to a page for a short motion. Where the names
+are many or the words are long, each has the whole width. There are a few more than there are people
+who vote. For an election each has a line to write a name on for each seat.
+
+Two people who don't stand themselves count them. They write down how many slips there were,
+how many were blank, how many were not counted and why, and the votes for each name. Where
+that does not add up, the page says so and saves nothing. A name that somebody wrote in, and that
+is on the ballot too, is counted with the others for them before anything is added up.
+
+It can be corrected until the chair has said what came of it. What the chair says is about the
+count that they looked at. Where somebody has corrected it since, nothing is said, and the page has the new one.
+
+## Voting from home
+
+Somebody who can't come can send their ballot beforehand, where
+[the documents](/overview/policy) let them: `absentee-voting` is asked about an election, a
+change to the bylaws, and anything else. Where they say nothing, nobody can.
+
+It is on the item's own page from when the notice was sent until the ballot is opened at the
+meeting, and can be changed or taken back until then. Whoever has a vote and isn't there
+finds it from the first page and from the meeting's own. The notice says that there is a way, and so does every email
+after it about the meeting.
+
+As the ballot is opened:
+
+- What somebody sent who is there is thrown away unread, and they vote like everybody else.
+- One that was on other words, or for somebody who no longer stands, does not count.
+- The others are read as the ballot is closed, or as the tellers' count is written down, and
+  added to it in the same transaction.
+
+There is one count, of all of them together. What those from home came to by themselves is
+shown nowhere and stored nowhere. How many there were is said to nobody: `/keep` says only
+that there are some, and while the ballot is open the number of those who have voted is of
+whoever votes at the meeting. The rows it could be counted from are deleted as the ballot is
+declared.
+
+Where something somebody voted on from home isn't voted on by ballot at all, their vote isn't
+counted. `/keep` says so while there is still time to open one, and asks once more before the
+meeting ends. What was not opened is deleted an hour after the meeting ended, since it can go on again until then.
+
+That isn't enough where the others vote on paper. The two people who count know what the
+slips came to, and everybody has the whole afterwards, so what is over is what was sent from
+home. If that is one ballot, they know how somebody voted. So:
+
+- The page to vote from home says this, before anything is sent, and never *Nobody sees how
+  you vote*.
+- `/keep` says it beside *On paper*, for the chair to have everybody vote on their phones or
+  on the device that goes round. There nobody has any number but the whole.
+- Where somebody voted from home, it is not held by raised hands: everybody in the room
+  could count those.
+- *Correct the Count* starts out empty, and asks for the slips alone.
+
+Printing what was sent from home among the slips would not help. Whoever prints them would
+have it before them, and it would not be in anybody's handwriting.
+
+## What comes of it
+
+*Close the Ballot* ends it. The secretary and the chair have the count then, and nobody else.
+Everybody has it once the chair has said what came of it: *Adopted*, *Not Adopted*,
+*Say Who Is Elected*, or *Say That You Vote Again*.
+
+A blank ballot is not a vote cast. One that can't be read is, for nobody, so it counts in how
+many votes it takes.
+
+*Something Went Wrong with It* asks what did. None of its votes count, all of them are
+deleted, and the ballot can be held again. That it was held, and why it did not count, stays
+for the minutes.
+
+Opening and closing a ballot are not [undone](/overview/holding#undo). What the chair said
+came of it is. The ballots from home are gone by then, so a count of slips that had some with
+it can't be corrected after that. It can be held again.
+
+## What is kept
+
+| Table | |
+| --- | --- |
+| `ballots` | What was voted on, how, who opened it and when, how many could vote, how many did, how many it took, and who counted |
+| `ballot_counts` | How many votes there were for each choice |
+| `ballot_turns` | Who has voted, and on what: their own device, the one that goes round, or from home. They are gone once the ballot is declared |
+| `devices` | The devices that go round. They are gone once the ballot is closed |
+| `sealed_ballots` | What was sent from home, encrypted with `FG_MEETINGS_SECRET`. It is gone once the ballot is declared, the meeting is called off, or an hour after it ended |
+
+How somebody voted is in none of them. A vote is one more in the count of what it was for,
+and a row that says that this person has voted. Neither has a time. As the ballot is closed
+both tables are written once more, in the order of the names, so that the order in which the
+votes came in is gone too.
+
+It isn't anywhere else either: not in the API, a log, an error, an email, what the browser
+keeps, or the list of what was done at the meeting. `cast` in `lib/ballots/casting.ts` is
+where a vote is counted, and it logs nothing.
+
+### Who sees what
+
+| | |
+| --- | --- |
+| How somebody votes | Only they do, and only before they cast it |
+| How many have voted at the meeting | Everybody there |
+| Who has voted | Whoever keeps the meeting |
+| The count, before the chair has said it | Whoever keeps the meeting, once it is closed |
+| The count after that | Everybody |
+| That somebody votes from home | They do. Whoever keeps the meeting sees that there are some, and not how many or who |
+
+### What somebody who runs the server could find out
+
+The app keeps no record of who voted for what. Somebody who has the server and its database,
+and sets out to find out, still has ways to:
+
+- **While a ballot is open**, both rows of a vote are written by one transaction, and Postgres
+  has the number of that on each. So they can see who was the last to vote for each choice.
+  Somebody who looks after every single vote sees all of them.
+- **Afterwards** the tables don't have that any more. A database that keeps a log of
+  everything written to it, for backups, has it for as long as it keeps that log.
+- **A ballot from home** can be read with the secret of the server until it is declared.
+- **They can change the app** itself.
+
+The same goes for a count that tells on people: if everybody votes alike, everybody knows
+how everybody voted. Where a group can't leave it to whoever runs its server, it votes on
+paper.

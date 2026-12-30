@@ -1,0 +1,20 @@
+/* What belongs to one answer alone is there once that is the answer: in CSS, so that nothing waits for a script, or moves as one arrives. */
+form:not(:has(input[name='kind'][value='special']:checked)) .special {
+  display: none;
+}
+
+form:has(input[name='when']):not(:has(input[name='when'][value='other']:checked)) .other {
+  display: none;
+}
+
+form:has(input[name='kind'][value='special']:checked) .usual {
+  display: none;
+}
+
+.elsewhere {
+  display: contents;
+}
+
+form:not(:has(input[name='where'][value='other']:checked)) .elsewhere {
+  display: none;
+}

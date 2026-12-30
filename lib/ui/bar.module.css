@@ -1,0 +1,7 @@
+/*
+ * The line over the bar is drawn in its ground's second color, which on paper is
+ * green. Here it is the brown in this service's logo.
+ */
+.bar {
+  --secondary9: var(--brown9);
+}

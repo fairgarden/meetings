@@ -1,0 +1,5 @@
+/* A label keeps its words whole however long what it says is, which takes more lines instead. Only a label that is a whole question takes more lines too, so that there is room for the answer. */
+.facts dt {
+  flex-shrink: 0;
+  max-inline-size: 65%;
+}

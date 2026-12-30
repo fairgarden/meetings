@@ -1,0 +1,28 @@
+/* The box lies over the same words, of which only the lines under the names are seen. */
+.box {
+  position: relative;
+}
+
+.behind {
+  position: absolute;
+  /* Where the box has its text: within its edge and its padding. */
+  inset: calc(var(--size-px-2-5) + var(--border-size-1));
+  overflow: hidden;
+  color: transparent;
+  line-height: var(--fgd-leading-compact);
+  overflow-wrap: break-word;
+  pointer-events: none;
+  white-space: pre-wrap;
+}
+
+.name {
+  text-decoration: underline wavy var(--border-size-1-5) var(--role-danger-text);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.2em;
+}
+
+@media (forced-colors: active) {
+  .behind {
+    forced-color-adjust: none;
+  }
+}

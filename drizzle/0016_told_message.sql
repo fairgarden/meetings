@@ -1,0 +1,1 @@
+ALTER TABLE "meetings_tellings" ADD COLUMN "message" text;

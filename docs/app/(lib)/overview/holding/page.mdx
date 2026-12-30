@@ -1,0 +1,250 @@
+# Holding a meeting
+
+A meeting is held from three pages at once, which show the same thing:
+
+| | For | |
+| --- | --- | --- |
+| `/{code}/keep` | Whoever keeps the minutes, and the chair | Goes through the meeting, and writes down what comes of it |
+| `/{code}/live` | Everybody who is invited, on their phone | What the meeting is at, their hand, and what they want to move |
+| `/{code}/screen` | The room | [What is on the wall](/overview/screen) |
+
+From an hour before it starts, the meeting's own page has a button to each of the three
+for whoever may open it. For whoever keeps the meeting *Hold the Meeting* comes first, and for everybody else *Go to
+the Meeting*.
+
+If nobody opened a meeting on its day, its page says so. Whoever keeps it can hold it now, or give it another
+day.
+
+## Its steps
+
+*Open the Meeting* puts the welcome on the screen as people come in. From then on *Next*
+goes on, and is always in the same place. A step back is one press as well.
+
+| Step | On the screen | What there is to do |
+| --- | --- | --- |
+| Welcome | The organization, the meeting, when it begins, and where to follow it on a phone: the address, and a code to point its camera at | |
+| Call to order | Six short lines on how the meeting goes: raise your hand, one speaks at a time, to have the group decide something make a motion | |
+| Agenda | All of it | Add to it, move and take off, and *It Is Approved* |
+| Roll call | Every name, with who is here, and whether there is a quorum | *Here*, *Online*, *Excused*, or *Absent* for one name after the other |
+| Each section, each item | What it is about | [What is moved about it](/overview/votes) |
+| Adjourn | Whether there is anything else | [What nothing was decided about](#what-is-left-at-the-end), and *End the Meeting* |
+
+`stepsOf` in `lib/live/steps.ts` makes them from the agenda, so that something that is
+added has its step at once. Before the last of them is the next meeting, where the
+documents ask what that should be about.
+
+*A Motion Was Made* is at every step after the call to order, the adjournment too, since
+somebody can move something at any time.
+
+### The agenda
+
+Whatever was asked for after the agenda closed is on a list of its own, for the meeting to
+take up or not. Something new goes to the end, and can be moved from there. Everybody sees
+it move.
+
+### The roll
+
+Whoever is excused is called as well, since they may have come. Somebody who pressed *I'm
+Here* on their own page is only said to have: it counts once their name was called. Who
+comes late, or leaves, is marked at any step under *Who is here*, and so is a guest nobody
+had on a list.
+
+How many it takes is asked of [the documents](/overview/policy) as the meeting is opened,
+`quorum` for the members, `board-quorum` for the board, and `deciding` for a committee. Where
+they say nothing it is more than half of those who have a vote. It is said on every page
+whether there are enough, and what can still be done where there are not.
+
+### The minutes of the last meeting
+
+The screen has what was decided there, each as it was moved, and nothing else. Whoever has
+something to put right says so, and it is written beside what it is about.
+
+Each correction is settled by itself: *No Objection*, *Voted In*, or *Rejected*. The meeting
+can change what it should say first, and what it said before is kept. One that is rejected
+is not on the screen any more. What somebody [suggested beforehand](/overview/corrections) is
+there from when the meeting opens. One about what a decision was taken to mean takes as many votes as
+that decision did, or the chair rules that it is a new change.
+
+Then the minutes are approved, with *Approved as They Are* or *Approved as Corrected*.
+Nobody votes on that. It waits until every correction is settled.
+
+### Something the notice did not have
+
+A special meeting decides on what it was called for, and on nothing else. Whether something that was
+added after the notice belongs to that is not for a program to say. So before anybody votes on such a
+motion, a change to the documents, or an election, `/keep` has the purpose and asks: *Does this
+belong to it?* With a yes the meeting goes on, and the minutes say that it was taken to belong.
+With a no it is for the next meeting.
+
+### Photos
+
+Where photos are beside an item, they take turns on the screen. The secretary can show one of them
+for as long as people talk about it. On a phone everybody goes from one to the next by themselves.
+
+### A report
+
+An item with no motion is a report. It has who gives it, what they wrote, and what is
+attached. *Next* writes down that it was heard. Nobody moves to accept one, and there is no
+vote. If something comes of it, that is a motion of its own, which is on the agenda right
+after it from then on.
+
+## What became of each
+
+What became of an item is said beside it from then on, on all three pages and on the
+meeting's own. Whoever could not come finds it there.
+
+| | |
+| --- | --- |
+| Adopted, or not adopted | It was voted on. Minutes are approved |
+| Done | A report was heard |
+| Heard | The same, where [a committee has something left to do](/overview/committees#work-for-a-committee) |
+| Sent to [the committee it says](/overview/committees), put off, set aside, or dropped | [Another motion](/overview/votes#one-on-top-of-the-other) did that |
+| Nobody seconded it | It was moved, and not taken up |
+| Withdrawn | Whoever moved it would rather not any more |
+| Passed over | The meeting was at it and went on with nothing decided. It is on the next agenda |
+| Not reached | The meeting was over before it came up. It is on the next agenda too |
+| Let go | Nothing was decided, and it is on no other agenda |
+
+### What is left at the end
+
+An item that the meeting went on from with nothing decided is marked in the list of steps from
+then on. At *Adjourn*, whoever keeps the meeting has all of those together with what never
+came up. Each goes on the next agenda, unless they press *Let It Go*. Minutes that aren't
+approved, and a report that is given every time, are always on the next one.
+
+If somebody voted from home on something that nobody opened, it says so there, and *End the
+Meeting* asks about that first. A meeting doesn't end while people are voting.
+
+Once it is over, *Go to the Minutes* is there for whoever writes them or has to say that they are right.
+
+### What comes after it
+
+As a meeting ends, a few things follow by themselves:
+
+| | |
+| --- | --- |
+| The next agenda | Where the next meeting of the same body is scheduled already, it has these minutes and what was left, once, with its files |
+| Committees | What was sent to one is on [its agenda](/overview/committees#it-goes-on-their-agenda), and what a committee said is with whoever asked |
+| The other services | They are told [who was elected](/overview/told) and [what was decided](/overview/carried-out) |
+| The minutes | Whoever writes them is reminded, and so is whoever something is left to do for |
+
+The same follows once more where the record is put right, and where the next meeting approves the minutes with
+corrections.
+
+An item is known by where it first came from, however many agendas it was on. So a meeting that is
+put in between has what was left, the one after it doesn't have it twice, and what either deals
+with is gone from the other. A notice that waits to be sent, and would say something else
+now, is taken back for the secretary to look at.
+
+Each of these is by itself. What can't be done now, as a service is away, is tried again later, less and
+less often, and the rest is done all the same. If something still fails after some hours, the chair
+and the secretary have one email about it. `lib/after-meeting.ts` has them all, and `lib/next-agenda.ts` the
+first.
+
+## Notes
+
+Under each item is a box for the minutes, and it stays there while there is a motion about it. What is
+typed in it is kept as it is typed, and nothing that happens meanwhile takes the cursor out of it. Where
+the network is gone it is kept on the device, and the box says so, until it can be sent. Two
+people who write in one at once both have their words in it. `takeNotes` in
+`lib/live/holding.ts` puts them together.
+
+## Undo
+
+*Undo* undoes the last thing that was done, with everything that came with it: a vote, and
+what an adopted motion did. It says what that is. What others did in the meantime stays,
+and no word of anybody's notes is lost. A meeting that was ended by mistake can go
+on again for an hour.
+
+Marking somebody, and raising a hand, are not undone that way. They are pressed again.
+
+*Fix What Was Written Down* is for what was typed wrong. Its box goes on from "moved that", and has the whole
+sentence below it as it will read.
+
+What another app was told already is told to it again, as it is then. Where Procedure heard
+of a vote that was undone, it hears that there was none.
+
+## When nothing answers
+
+A button that was pressed says so at once: *It Was Moved…*. If there is no answer after twelve seconds, the page says that
+this is taking long, with *Load the Page Again*. What was typed is still there afterward. An answer that comes later than that is
+taken all the same, and the page goes on by itself.
+
+The press may have arrived all the same, with only its answer lost. So each has a number, which is written down with what
+it does. Sent once more with the same number and the same content, it isn't done twice. `lib/live/pressed.ts` has that, and
+`lib/ui/in-the-room.tsx` the time limit. No number is kept for a ballot.
+
+What is saved as it is typed goes [another way](/reference/api), so it waits for no press, and none waits for it.
+
+## Two who keep it
+
+The secretary and the chair can both have `/keep` open, each on a device of their own. What
+one does the other sees. Each press holds the meeting's row, so two at once come one after
+the other, and the second is told where there is nothing left to do. Either can hand their
+part to somebody else who is there.
+
+## What has to be so
+
+A page has the buttons that can be pressed as it was drawn. By the time somebody presses one, the
+other may have done something else, or the page may be from before that. So whatever has to be so is looked at once more
+while the meeting's row is held, by what is there then. `NEEDS` in `lib/live/needs.ts` is one table of that, with
+a line for everything that is done at a meeting:
+
+| | What has to be so |
+| --- | --- |
+| Go on to another step | Nothing is before the meeting, and nobody is voting |
+| Put something before it, second it, change it, or take it back | Nobody is voting |
+| Say what came of a vote | There is one, and enough people are here, or were for the vote |
+| Fill in a blank, elect somebody, or approve the agenda or the minutes | Nobody is voting, and enough people are here |
+| Change an agenda that was approved | Enough people are here |
+| Correct minutes | They are not approved |
+| End the meeting | Nobody is voting |
+
+A motion that can be decided on however few there are, as to end the meeting or to take a break, is not held
+up by that. What isn't so has a sentence at the button, and nothing is done.
+
+What the documents say is asked beforehand, since nobody should wait for that while holding the meeting. Where
+what they were asked about has changed by then, whoever pressed sees what is there now, and presses again.
+
+## Everybody's own page
+
+`/live` has what there is for them to do, with what is on the screen below it, in words for a
+phone:
+
+- *I'm Here*, in the room or on the call.
+- *Raise Your Hand*. The secretary sees the hands in the order they went up. How many hands and motions wait is said
+  at the foot of `/keep` at every step, with a link to them.
+- *Write a Motion*, from [a template](/overview/templates) or in one's own words. The page
+  says what such a motion takes, and whether it can be made now. The secretary reads it, and
+  can put it on the floor without typing it again. The room sees no word of it before that,
+  only that somebody has one.
+- What they wrote, for as long as it waits, with the words to say aloud once the chair calls
+  on them. For a change to the words of a motion those are the words that change: “I move to
+  change ‘two benches’ to ‘three benches’.”
+
+Under the screen is what became of their motions, with why one was out of order, and the
+agenda, with what there is to read about each item.
+
+Somebody who has no vote sees that they have none.
+
+## Without JavaScript
+
+Every button is a form, so all of this works without a script. The pages load themselves
+again every ten seconds then, but for one with a box to write in, which has a button for
+that.
+
+## What is kept
+
+| | |
+| --- | --- |
+| `meetings` | The step, what is over it (a result, or a break), how many it takes to decide, and a `revision` that goes up by one with each thing that is done |
+| `attendees` | What each was marked as, by whom, and when |
+| `items` | What came of each, its notes, and each correction with what became of it |
+| `motions`, `votes` | [What was moved](/overview/votes#what-is-kept) |
+| `hands` | Whose hand is up, and since when. They are gone once the meeting is over |
+| `undoes` | What was, before each thing that can be undone |
+| `presses` | The number of each press, for a day. Whose it was isn't there |
+
+`lib/live/doing.ts` has everything that can be done at a meeting, and knows nothing of a
+database: each takes the meeting as it is, and gives it back as it is then. `hold` in
+`lib/live/holding.ts` reads it, writes what is other, and keeps how that was.

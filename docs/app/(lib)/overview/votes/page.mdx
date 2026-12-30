@@ -1,0 +1,160 @@
+# Motions and votes
+
+To have the group decide something, somebody moves it. What can be moved, when, and what it
+takes is in `lib/order/`, as Robert's Rules of Order have it. Where the organization's
+documents say something else, they are right.
+
+## On the floor
+
+*It Was Moved* puts the motion that is on the agenda before the meeting. *A Motion Was Made*
+is for one that is not. It has [the templates](/overview/templates) first, then *Something
+else* with an empty box, and then what can be moved about the motion that is there already.
+Any of its blanks can wait, so that it is on the screen at once.
+
+From then on it reads "Eva S. moved that the organization…". Before that, on the agenda, it
+is "moves". What somebody types is kept [without the start of the sentence](/overview/motions#in-ones-own-words),
+and the line under the box shows how it will read.
+
+One that needs a second waits for it: *Somebody Seconds It*, or *Nobody Does*, and then it is
+not taken up. It can be moved once more, by somebody who finds a second. A small board, and what a committee recommends, need none.
+*They Withdraw It* is for somebody who would rather not any more.
+
+## One on top of the other
+
+What is moved about a motion is dealt with before the motion itself. The screen has the one
+on top large, and says over it what that is about.
+
+| In plain words | In the book | If it is adopted |
+| --- | --- | --- |
+| Change the words | Amend | The motion under it reads that way |
+| Send it to a committee | Commit, or refer | It is over for today, on [the committee's own agenda](/overview/committees), and back with what the committee says of it |
+| Put it off | Postpone to a certain time | It is on the next agenda, or comes up later today. Only later today, where the next meeting is [more than a quarter of a year away](/overview/year#a-long-time-without-a-meeting) |
+| Drop it | Postpone indefinitely | It is over with |
+| Stop discussing it, and vote | Previous question | It can only be voted on |
+| Set it aside for something urgent | Lay on the table | It stays there until somebody moves to take it up |
+| Take a break | Recess | The screen says when the meeting goes on |
+| End the meeting | Adjourn | It is over, and what was not reached is for the next one |
+| Decide on it once more | Reconsider | It is before the meeting again |
+
+There are more, under *Everything else somebody can move*. One that is out of order can't be
+picked, and has the reason beside it: `notNow` in `lib/order/` has that. `does` in `lib/live/doing.ts` has
+what each does.
+
+## A blank in one
+
+A [motion with a blank](/overview/motions) can't be voted on before it is filled in. Anybody
+says something for it, and nobody has to second that. The secretary writes each down. They
+are voted on one by one, and the first that gets a majority is in: the largest amount first,
+the latest day first, and anything else in the order it was said. The chair can turn that
+round. With only one, and nobody against it, *No Objection* fills it in.
+
+A document that is missing is no such blank. It is added, or the motion goes to a committee.
+Once people vote on the motion, its document is a part of what they vote on and can't be added any more.
+
+## A vote
+
+*Put It to a Vote* asks how. What is usual for that motion is chosen already.
+
+| How | What is written down |
+| --- | --- |
+| Nobody objects | That it was adopted |
+| By voice, by raised hands, or standing | What the chair said |
+| Counted | How many for, and how many against |
+| By name | What each answered, one after the other, the chair last |
+| [By ballot](/overview/ballots) | How many for, how many against, and how many blank |
+
+While they vote by name, the screen has whoever is called now, how many are for it and
+against it so far, and beside that every name with its answer.
+
+With a count, what comes of it is worked out and said before anything is saved. It can't be
+written down as something else. Where it is a tie, or one vote short, it says that the chair
+may vote. Where somebody doubts what was heard, *Somebody Doubts It: Vote Again, Standing*
+is there right after.
+
+What it takes is asked of [the documents](/overview/policy): `deciding` for the members and
+for a committee, `board-decisions` for the board, and `supermajority` where it takes
+two-thirds. `asksOf` in `lib/live/rules.ts` finds out what they want by asking them about a
+vote that would just do by the book, and the page has their words. `comesOf` asks them about
+the count itself. Which of the two a motion takes is `takesOf` in `lib/live/held.ts`, for every page and for the count.
+
+### What would change the documents
+
+Two-thirds, by the book, and nobody can hear that. So the members vote on it counted, by name, or by ballot, and by no
+other way. That goes for a change to the documents, for a motion that is tied to something
+in the bylaws, and for one that the secretary has marked with *It Would Change Our Bylaws*. The mark
+stays for as long as the motion is tied to such a thing.
+
+What a committee recommends takes a majority, and so does what the board thinks of a change that
+the members adopt: it changes nothing yet. It needn't be counted, and nobody has to have had the
+words beforehand. Where [the documents](/overview/policy) ask for more of that body, it takes that. A board
+that adopts the documents by itself, as there are no other members, votes on them as the members do.
+
+## What is only voted on as it was sent
+
+The bylaws are voted on in the words that everybody had beforehand. So [with each item](/overview/database)
+the app keeps what of it went out with the notice: the words of a motion, or the `version`
+of a draft in Procedure. `notSentOf` in `lib/live/held.ts` looks at that before anything is
+put to a vote:
+
+- **A change to the documents** is voted on at exactly the `version` that was sent. The
+  draft is read again as it is put to a vote. That is for one whose words everybody has to have had, as Procedure
+  [says of each](/overview/services#a-change-to-the-documents). Any other is voted on as it reads by then. Where
+  those are others than the notice had, `/keep`, the screen, and everybody's phone say so, and it can be
+  voted on all the same. Where Procedure doesn't answer as it is put before the meeting, nothing is said of it.
+- **A motion that would change the bylaws** has to read as it was sent, so one that is moved
+  at the meeting can't be voted on there. Of a motion in somebody's own words the secretary
+  says so, with *It Would Change Our Bylaws*.
+
+The page and the screen say why before anybody votes. *Bring It to the Next Meeting* puts it
+on the next agenda as it reads now, with who moved it. Nobody can move to change its words.
+
+The chair can still let it be voted on, under *The Chair Rules Otherwise*. That asks for the
+reason, which is on the screen and is kept with the motion. Whether such a vote counts is
+for Procedure to say. Where a draft was changed after it was sent, what the documents say of
+that decides first:
+
+- They have it voted on as it was sent. Then no ruling lets it through.
+- They let its words be changed for less than what was sent. *It Goes No Further* says that it
+  is so, and it can be voted on: dues that were to go up by $10 go up by $5.
+
+## A change to the documents
+
+A vote on [a draft in Procedure](/overview/services#a-change-to-the-documents) is counted or
+by name, since Procedure keeps how many were for it. It is told as soon as the vote is
+taken, while everybody is still there:
+
+- **It counts**: the page says so, and what the change still needs, in Procedure's words.
+- **The draft was changed** since the meeting saw it. The page says that the vote was on
+  other words, so the meeting can vote again.
+- **It can't be reached.** The vote stands here, and it is told as soon as it can be.
+
+Each vote is told with the meeting it was at, by its code and by when it was called to order. It is told again, with a
+higher `revision`, where it is taken again. Where it is undone, Procedure is told that there was none.
+If the change is in force there already, that vote stays, and the page says so.
+
+Where a later meeting votes on the same draft, the later vote is the one that counts. The page of
+the first one says on which day the other was.
+
+`tellVotes` in `lib/live/telling.ts` does all of that. Only the members' votes are told. What a board or a
+committee thinks of a draft stays here.
+
+## What is kept
+
+One row in `motions` for each:
+
+| | |
+| --- | --- |
+| `kind`, `on`, `item` | What it is, which one it is about, and on which item |
+| `template` | The template it was made from. Empty for one in somebody's own words |
+| `words`, `filled`, `words_first` | How it reads, its blanks with what is in each, and how it was first put where it was amended |
+| `words_adopted` | How it read as it was adopted |
+| `mover`, `from_committee`, `seconded` | Whose it is |
+| `state` | `written` by a member, `pending`, `voting`, `decided`, `withdrawn`, or `declined` |
+| `takes`, `asks` | The vote it takes and why, where the documents want another one than the book |
+| `method`, `for`, `against`, `abstained` | How it was voted on |
+| `outcome`, `ruling`, `why` | What came of it, what the chair said, and why nobody could vote on it, where that was so |
+| `bylaws`, `let_through` | That it would change the bylaws, and why the chair let it be voted on all the same |
+| `procedure` | What Procedure was told, and what it said |
+
+A vote by name has each answer in `votes`. No other vote is kept by name. `votes_told` has what Procedure
+was last told of each draft at each meeting, also where the vote is gone.

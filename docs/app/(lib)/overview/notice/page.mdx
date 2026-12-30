@@ -1,0 +1,201 @@
+# The notice
+
+The notice tells everybody who is on the list when and where a meeting is, and what is on
+its agenda. Whoever keeps the meeting reads it at `/{code}/notice`, as it will be, and
+has it go from there: on a day, or now.
+
+It doesn't go while nobody knows where the meeting is, while [its place](/overview/place)
+isn't booked or [nobody gets in there](/overview/place#nobody-gets-in), or while a special meeting doesn't say what it is called for. The page says
+whose job the booking is, and since when a place has been asked. There is no way around
+it, and a correction waits in the same way. With nothing on the agenda, nobody to
+chair, or [a blank](/overview/motions#filling-it-in) in a motion that the notice has to have
+in full, the page says so and lets it go. So it does with work that [no committee has yet](/overview/year#work-for-the-committees),
+and with something that comes up every year and [nobody has written](/overview/year#a-motion-without-words): that is there to be
+talked about from then on. What is [not in it](/overview/committees#a-draft-that-a-committee-approves-first), as a committee hasn't
+approved it yet, is named over the button and once more before it is sent. One that is late by the documents can still go.
+The page says that somebody may object to what is decided. Where no document says how early it has to be, none is late.
+
+## When it goes
+
+It goes on a day, at a time on the clock where the organization is. Three days from now at
+nine in the morning is filled in, or the last day that the documents give, if that is
+sooner. On that last day and after it *Now* is chosen, and the page says why.
+
+Those days are for letters. Some people get the notice on paper, as they have it at
+Delivery, and somebody has to print and mail those. They are to be mailed by the day the
+notice goes out, never later than the emails.
+
+How early the notice is, is asked of the documents with the day it goes out, and not with
+the day it was scheduled: `notice` for the members, `board-notice` for the board, which is by the
+hour. So a board that is to be told 48 hours before can be told on Monday at six of a meeting on Wednesday at six,
+and no later, and the page says that hour. A day that is too late is refused, with the last one there is. Where it is late
+already, any day before the meeting will do. Nothing waits for more than 40 days.
+
+### Until it goes
+
+Delivery has the notice from when it is scheduled, with every word as it will be. So what
+is in a letter is what is in the email. For that it has to be complete by then, its place
+too, and the agenda closes. What is asked for afterwards waits for the meeting. Everybody
+who looks at the meeting sees that the agenda is closed, and when the notice comes.
+
+The page of the meeting says to whoever keeps it when it goes, and how many letters there
+are to print and mail, with a link to them in Delivery. *Mail the letters* is a step of its
+own there, done once none is left. Whoever has no account gets nothing from Delivery, so
+the page says how many those are, with *Print the notice* for them.
+
+At `/{code}/notice` there is until then:
+
+| | |
+| --- | --- |
+| Change When | The same words at another time. The letters stay good |
+| Send It Now | The emails go at once. The letters that are left are still to be mailed |
+| Take It Back | It doesn't go, and the agenda is open again |
+
+The meeting counts as told of from when the notice goes, and not before. No clock turns it
+over: whoever looks from then on reads it so.
+
+### Somebody joins meanwhile
+
+Delivery was told whom the notice goes to as it was scheduled. Who is on the body is looked up
+again as people look at the meeting, at most every quarter of an hour. Whoever is new then gets
+a notice of their own: the same words, the same agenda, and the same time. It goes wherever the
+notice goes, so it is moved with it, sent with it, and taken back with it, and its letters are
+counted with the others. Where Delivery can't be reached it is tried again. Somebody who leaves
+meanwhile still gets theirs.
+
+Once the notice went, nothing goes by itself. `/{code}/notice` says who is not on it, with *Send It
+to Them*. Whoever that is reads on the first page that they joined after it went, and that the
+page of the meeting has all of it. Whoever got a correction since has everything, and needs no more.
+
+Where the documents have a last day for the notice, the page says that theirs came after it. That
+doesn't make the notice of the meeting late: they weren't a member when it was due.
+
+Of a meeting that began without a notice, or whose time went by, the page says that nobody was sent
+one, for whoever keeps the meeting. For everybody else it isn't there.
+
+Whom each went to is kept with it, so nobody is handed in twice. `lib/joined-since.ts` has all of
+that.
+
+### What takes it back
+
+A change to anything the notice says: the day, the time, the place, the link to the call,
+the name, the purpose, or the agenda. The page says so before anybody saves, with how many
+letters there are and how many were mailed. A place that falls through, or that is called
+something else on [the list](/overview/place), does the same. So does that [nobody who can
+open the place](/overview/place#nobody-gets-in) is coming.
+
+| What is changed | Does it take the notice back |
+| --- | --- |
+| Who runs the meeting, who is on the list, who comes | No, unless nobody gets in then |
+| What there is to know of a place besides its name and its address | No |
+| A place is kept for the regular meetings no more | No. What was booked stays booked |
+| Something is asked for, or changed, by a member who doesn't keep the meeting | No, as after the notice |
+
+Saving leads to the notice, to schedule it again. The time it had is filled in, if that is
+still ahead. Until that is done it is the first thing
+under *Before the meeting* and in *Waiting for you*, and it is due like any other: the
+chair and the secretary are reminded. Where somebody else took it back, the secretary gets
+an email at once.
+
+While it waits, the agenda at `/{code}/agenda` is only there to read, so that nobody takes
+the notice back with a slip of the hand. *Take It Back* there opens it.
+
+Some may have a letter of the old one by then. Nobody here is told whose, so the new notice
+says to everybody to use it instead, and what is different. Where nothing is, the letters are
+still right, and it says nothing of them. A meeting that is
+cancelled while its notice waits is told of to nobody, unless a letter was mailed: then
+everybody is told.
+
+## What goes with it
+
+The agenda, printed as a PDF, and the PDFs beside its items while there is room: 2.9 MB in
+all, and ten files. Everything else is a link away. Printing takes a minute or so. One that
+is scheduled is printed before the page answers. One that goes now waits up to a minute and
+a half for it, and after that goes without.
+
+Each email has the meeting for the reader's calendar, and a link to its page. It is the
+same email for everybody, so nothing in it is about one person. Only the reminder is in two
+parts, where some of them can open the place.
+
+## What each email is
+
+To everybody who is on the list and has an account:
+
+| Email | When | Can it be turned off |
+| --- | --- | --- |
+| The notice | At the time it was given, or as it is sent | No |
+| A correction | As it is sent, after the time, the place, or the link has changed. It says what is different, and what it was | No |
+| That it is cancelled | At once, where the notice had gone, or a letter of it was mailed | No |
+| A reminder | A day before, but not to whoever said that they can't come. Whoever can open the place reads that in theirs | Yes, at `/reminders` or in the mail program |
+
+To one person:
+
+| Email | To | When |
+| --- | --- | --- |
+| The notice is due | The chair and the secretary | At nine in the morning, three days and one day before the last day for it, unless it is scheduled |
+| The notice was taken back | The secretary, or the chair where there is none, unless they did it | At once |
+| Something was asked for | The chair and the secretary | Ten minutes after the first, with whatever came by then |
+| Something was set aside | Whoever asked for it | At once, with what was written about it |
+| A committee [was sent something](/overview/committees#the-committee-is-told) | Everybody on it | Ten minutes after the meeting that sent it is over. For a draft that it is to approve, at once |
+| A committee has yet to say what it recommends | Whoever heads it | Once, three days before the notice of the meeting that waits for it is due |
+| A committee isn't there, or nobody heads it | Whoever chaired the meeting that sent it something | Once |
+| A draft wasn't approved in time | Whoever added it | As the agenda closes |
+
+Whoever books the place, and the secretary, get [emails about that](/overview/place#who-is-told).
+
+### What is different
+
+A correction says what is other in words, each with what it was: "It now begins at 7:00 PM, not 6:30 PM."
+Everybody hears of the day and the time, the place, the link, the name, and what a special meeting is
+called for. A draft of the documents whose words are others now is in it too.
+
+Two of those the documents may have a last day for, since everybody has to know of them as early as of the meeting itself:
+
+- **Another day or an earlier time.** Where it is too late to tell everybody of that day, the page has the first one there is
+  time for. It asks once more, and lets whoever keeps the meeting go on.
+- **Another purpose of a special meeting.** Where it is too late for that, it can't be changed, as nobody could
+  come prepared. What it doesn't cover goes on another meeting's agenda.
+
+To Delivery, those that nobody can turn off are `Required`: every member has to have them.
+The others are `AtOnce`, so that none is kept for a digest.
+
+`lib/mailings-written.tsx` writes the first four, and `lib/emails-written.tsx` the rest. Each
+says how things are as it goes, and not as they were when it was asked for. One that is not
+so any more, as a reminder of a meeting that was cancelled, is not sent.
+
+## Once, whatever happens
+
+A mailing is written down with the change that brings it about. Pressing the button twice
+sends one. How it gets there, and what if it does not, is under
+[Email](/overview/services#email). It is tried until the meeting begins.
+
+The page says when it went and to how many, and whom it can't reach. Whoever has no account
+is given it on paper, and is there by name where the meeting's list has them.
+
+### Until Delivery has it
+
+Nothing counts as sent before Delivery has taken it. Until then the page of the meeting says *Waiting to be
+sent* in place of *Notice sent*, for a notice, a correction, and a cancellation alike, and since when. It is the first
+thing under *Waiting for you* for whoever keeps the meeting. *Try Again* there does it at once.
+
+Where Delivery said no, it isn't tried by itself any more, and the page says that nobody has it. If a notice doesn't go by its last day,
+it is printed and handed out. `lib/unsent.ts` has what is waiting.
+
+A notice that waits is in two places, here and at Delivery, and the two can't be changed in
+one go. `lib/waiting-notice.ts` sees to that:
+
+- What is to be done at Delivery is written down first, in the change that brings it about.
+- Where Delivery can't be reached as a notice is scheduled, it is not scheduled, and the page says
+  so. It may have been taken all the same, with only the answer lost. So it is handed in
+  again by the same key, which is the same notice, and taken back.
+- Where Delivery can't be reached as a notice is taken back, the change is made all the same,
+  and taking it back is tried again until it is done. No other notice goes until then.
+- If its time comes meanwhile and it goes, everybody was told, and a correction can follow.
+- Somebody who looks after Delivery can stop a notice there, or have it go at another time.
+  It is so here from the next time somebody looks, and at the latest once its time comes.
+
+## Where nothing sends email
+
+Without a delivery service there is nothing to schedule. The notice is printed and given to
+everybody. Whoever keeps the meeting says so on the page, and the agenda closes as it would
+have. Nobody is reminded then.

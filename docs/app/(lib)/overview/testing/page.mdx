@@ -1,0 +1,77 @@
+# Testing
+
+```bash
+pnpm test                               # unit tests (vitest)
+pnpm exec playwright install chromium   # once: both kinds of tests need it
+pnpm test:e2e                           # browser tests (Playwright)
+```
+
+Nothing outside this repository is needed, not even the id service.
+
+The unit tests use a Postgres in memory, migrated with the real migrations. That has one
+session, so nobody in it ever waits for anybody else. To see that the locks do as they
+should, give the tests a server, where each file has a database of its own that is gone
+again afterwards:
+
+```bash
+FG_MEETINGS_TEST_DATABASE_URL=postgres://postgres:postgres@localhost/postgres pnpm test
+```
+
+On GitHub the unit tests run both ways, at the same time. The service is built once, by
+`pnpm test:e2e:build`, and the browser tests run in two parts, each with that build and
+`E2E_SKIP_BUILD=1`.
+
+## Anybody presses anything
+
+`test/anything.test.ts` holds one meeting after another in which several people press whatever there is, in any
+order and, on a server, at the same time. After each step it looks at what has to be so whatever they do:
+
+- the meeting can go on or end, from wherever it is;
+- nothing is adopted, lost, or elected but by a vote that was on, in the words it began with, by a count that
+  gives that, and with enough people there;
+- minutes that were approved never change, and say what the record says;
+- what the other services were told last is what the record says in the end.
+
+Which button comes next goes by a number, so whatever is found can be done again:
+
+| | |
+| --- | --- |
+| `FG_MEETINGS_TEST_MANY` | How many meetings. Eight, where nothing is said |
+| `FG_MEETINGS_TEST_FIRST` | The number of the first. A test that fails has it in its name |
+
+## The stand-ins
+
+`e2e/neighbors.ts` answers as Members, Procedure and Delivery do, over HTTP. It checks
+each signature by the keys this service publishes, and keeps what it was sent. Both kinds
+of tests use it, and a test can have one of them be slow, be away, say something odd, or do
+as it is asked and lose the answer. As Delivery it has letters, which a test can mail.
+
+`e2e/mock-id.ts` is the id service for the browser tests, with those three beside it. Any
+password will do, and the login says who somebody is:
+
+| Login | |
+| --- | --- |
+| `ana` | President |
+| `vera` | Vice President, who books the places |
+| `ben` | Secretary |
+| `cleo` | Treasurer |
+| `dan` | Head of the Tool Committee |
+| `eva`, `finn` | Members |
+| anything else, as `guest` | No member |
+
+`ana-2` is Ana with another account, for a test that changes something about it.
+
+## The documents
+
+`test/documents` has the bylaws of a garden that is not real, Maple Street Community
+Garden: when its members meet, how early they are told, in which order they go through
+things, its quorum, its officers, and its committees, one of which has a day it meets on. It
+has what they say about spending, projects, and events too. The
+tests build and sign them as a deployment would, which takes the `opa` command; `fg-policy` fetches it
+where it is missing. The browser tests run a production build that goes by them.
+
+## Ports
+
+The browser tests use 3160 for this service, 3161 for the stand-ins, and 54450 and 54451
+for a database and an S3 of their own in `e2e/.data`, which each run begins anew. So they
+can run beside `pnpm dev`.

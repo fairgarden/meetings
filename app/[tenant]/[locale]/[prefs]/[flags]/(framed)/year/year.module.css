@@ -1,0 +1,20 @@
+/* What is under a meeting: only how the pieces are set out. */
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  margin: 0;
+  padding-inline-start: 1.5em;
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  margin-block-start: var(--size-px-2);
+}
+
+.by,
+.none {
+  color: var(--role-muted);
+}

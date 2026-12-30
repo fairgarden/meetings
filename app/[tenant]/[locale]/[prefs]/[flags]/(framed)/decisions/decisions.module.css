@@ -1,0 +1,45 @@
+/* The box and its button on one line, as long as there is room. */
+.find {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--size-px-3);
+}
+
+.box {
+  flex: 1 1 16rem;
+}
+
+.narrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+}
+
+/* What was adopted and what it does, beside each other where there is room for both. */
+.both {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: var(--size-px-5) var(--size-px-6);
+}
+
+.one {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-2);
+  min-inline-size: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  margin: 0;
+  padding-inline-start: 1.5em;
+}

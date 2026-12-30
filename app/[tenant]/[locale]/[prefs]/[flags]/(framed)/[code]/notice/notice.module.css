@@ -1,0 +1,9 @@
+/* What belongs to one answer alone is there once that is the answer: in CSS, so that nothing waits for a script, or moves as one arrives. */
+.onADay {
+  display: contents;
+}
+
+form:has(input[name='when'][value='now']:checked) :is(.onADay, .ifDay),
+form:not(:has(input[name='when'][value='now']:checked)) .ifNow {
+  display: none;
+}

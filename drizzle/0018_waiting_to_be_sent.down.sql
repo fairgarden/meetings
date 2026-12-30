@@ -1,0 +1,1 @@
+ALTER TABLE "meetings_mailings" DROP COLUMN "written_at";

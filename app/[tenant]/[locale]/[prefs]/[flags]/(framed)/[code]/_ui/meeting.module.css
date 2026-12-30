@@ -1,0 +1,31 @@
+/* A menu opens with JavaScript alone. */
+@media (scripting: none) {
+  .scripted {
+    display: none;
+  }
+}
+
+/* An icon and the words it stands before are on one line. */
+.together {
+  white-space: nowrap;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+}
+
+/* Whose they are stands closer to its lines than to those before. */
+.whose {
+  padding-block-start: var(--size-px-2);
+}
+
+/* What each of several is to do, one under the other. */
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  margin: 0;
+  padding-inline-start: 1.5em;
+}

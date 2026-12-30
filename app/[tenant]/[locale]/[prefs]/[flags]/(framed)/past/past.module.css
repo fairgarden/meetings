@@ -1,0 +1,11 @@
+/* The box and its button on one line, as long as there is room. */
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--size-px-3);
+}
+
+.box {
+  flex: 1 1 16rem;
+}

@@ -1,0 +1,22 @@
+# API
+
+Kubernetes-style resources at `/api/v1alpha1`. The OpenAPI document is at
+`/api/openapi/v3`. An error is a `Status`, with a `code` and a `reason`.
+
+| | |
+| --- | --- |
+| `GET /meetings/{code}/screen` | What is [on the screen of a meeting](/overview/screen), for whoever is signed in and may see it. With `If-None-Match`, 304 where nothing was done since |
+| `PUT /meetings/{code}/items/{item}/{words}` | What whoever keeps the meeting types about an item: its `notes`, or the `summary` in the minutes. What two people type at once is [put together](/overview/holding#notes) |
+| `GET /meetings/{code}/motions/{motion}/counts` | What a count of a vote comes to, before it is written down |
+| `POST /policydeliveries` | Procedure saying that [other documents are in force](/overview/policy#which-documents) |
+| `POST /securityevents` | Members or the id service saying that [something about somebody has changed](/overview/signing-in#when-something-changes) |
+| `POST /keyrotations` | Replace [the keys it signs with](/overview/signing-in#its-keys), with `FG_OPERATOR_TOKEN` |
+
+Beside it, for what is no FairGarden service:
+
+| | |
+| --- | --- |
+| `/api/webhooks/due` | A schedule, or anything at all, every few minutes: it has [what is due](/overview/services#email) sent |
+| `/api/webhooks/reminders` | A mail program's own button for [no more reminders](/overview/notice#what-each-email-is) |
+
+The first answers 202 before it does anything, and tells whoever calls it nothing.

@@ -1,0 +1,58 @@
+# Files and PDFs
+
+Documents and photos are put beside an item on an agenda, for people to read before the
+meeting. The agenda itself is printed as a PDF to go with [the notice](/overview/notice).
+
+## What is taken
+
+PDFs and images (JPEG, PNG, WebP, or GIF), since everybody can open those on whatever they
+have. A Word, Excel, or Google file is to be saved as a PDF first, and the form says how.
+What a file is goes by what is in it as well as by its name.
+
+Each can be up to 4 MB, and an item can have twelve. A larger photo is made smaller in the
+browser before it is sent. `/files` takes one in each request, from a page of this site
+alone, and `/files/{id}` has it for whoever may see the item.
+
+A PDF can be protected. Many of those open all the same, so it is kept, and whoever added
+it is told: if it asks for a password, nobody else can open it.
+
+## Where a file is kept
+
+Through [files-sdk](https://www.npmjs.com/package/files-sdk): Vercel Blob where the
+project has a store, else a bucket on S3 or anything that speaks it, else an S3 of its own
+in `.data/meetings/s3` while it is being worked on. All of it is private. A browser gets a
+file from this service, and never from the store.
+
+A key is `meetings/{site}/{what it belongs to}/{id}`. It is never made from what somebody
+called their file.
+
+## Photos
+
+A phone writes where somebody stood into every photo, and when, and which phone it was.
+`photoFrom` makes each anew, with nothing left but the picture:
+
+- turned the right way up;
+- 2,400 px at its longest side, or smaller where it was smaller;
+- a JPEG, or a PNG where some of it can be seen through.
+
+It reads JPEG, PNG, WebP, HEIF, GIF, and TIFF, by what is in the file and not by its name.
+An SVG is refused, since it can have a program in it, and so is a picture of more than 120
+million pixels.
+
+## PDFs
+
+A PDF is a page of this service, printed by Chromium. So it is what everybody reads on
+that page, with the design system's print styles, and there is no second design to keep.
+
+The page is opened as whoever asked, with their own cookies. Nothing on it runs, and
+nothing is fetched from anywhere but this site. One is printed at a time. The address of a
+PDF ends in `.pdf`.
+
+| Where | Which Chromium |
+| --- | --- |
+| Anywhere | The one `FG_MEETINGS_CHROMIUM` names |
+| On Vercel | The one the build puts in `.chromium`, which goes only with addresses that end in `.pdf`, and with the page that sends the notice |
+| On a computer | The one Playwright has installed |
+
+Where there is none, `NoPrinterError` says so, and the page can still be printed from the
+browser it is open in.

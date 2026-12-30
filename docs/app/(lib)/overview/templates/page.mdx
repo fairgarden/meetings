@@ -1,0 +1,78 @@
+# Templates
+
+A template is a motion that is written already, with blanks for what is different each time.
+Somebody who [adds a motion](/overview/motions#making-one) picks from them.
+
+## The ones that come with the app
+
+| Template | Its motion | What can wait |
+| --- | --- | --- |
+| Buy something | …the organization allocate [how much] to the purchase of [what]. | How much |
+| Take on a project | …the organization take on the project “[name]”, with an overall budget of [how much], as its document has it. | The budget, and the project document |
+| Hold an event | …the organization hold [what] on [the date]. | The date |
+
+A project that costs nothing has 0 for its budget, and reads "at no cost". There is nothing
+to decide about buying something for nothing, so *Buy something* takes no 0.
+
+Two more are for a meeting of a committee, and are offered at no other:
+
+| Template | Its motion |
+| --- | --- |
+| Add somebody to a committee | …[who] join the Tool Committee. |
+| Somebody leaves a committee | …[who] leave the Tool Committee. |
+
+They have a name in them, typed or picked from the members, and nothing that can wait. Whoever is taken in
+needs not be at the meeting. Once such a motion is adopted, [Members is told](/overview/told) who joined or left.
+
+They are translated with the app, so nobody changes them. They can be left out of what is
+offered, and put back. Their words are in `[flags]/_locales`, and what each blank is in
+`lib/templates.ts`.
+
+## An organization's own
+
+`/templates` is for whoever chairs a body or keeps its minutes, and for every officer. All
+the bodies of an organization have the one list. An organization adds as many as it likes.
+
+First come its name and its words. A blank is a name between square brackets, and the words
+go on from "Ben O. moves that":
+
+> the organization give [how much] to [whom].
+
+*Next* has a row for each blank it found: [what goes in it](/overview/motions#making-one), a
+word of help that is under the box, and whether it can be left open until the meeting. After
+those comes whether a document goes with the motion, and what that is called. Beside it all
+is what a member will fill in. Until this was saved once, nobody is offered the template.
+
+*Start From This One* begins another with the words, the blanks, and the document of one that
+is there.
+
+### What is wrong with the brackets
+
+It is said at the box, and what was typed stays: a bracket that isn't closed, or that was
+never opened, one with nothing in it, a name that is too long, two blanks with the same
+name, and more than 12 blanks. The wide brackets of a Chinese or a Japanese keyboard are as
+good. A motion without any blank is allowed, and the page says that every motion made from
+it says the same. `readBlanks` in `lib/blanks.ts` finds them.
+
+A blank keeps what was said of it when its name is typed anew.
+
+### What it changes
+
+*What it changes once it is adopted* says it for every motion that is made from the template:
+a setting in the documents, something that an app does, that a policy is to be written, or
+that it is kept in its own words. Each value is the same every time, or comes from a blank.
+What an app asks for can be left for each motion to say. One that comes with the app can
+have it too. [What carries a decision out](/overview/carried-out) goes on from there.
+
+### In order, and away
+
+They are dragged into the order they are offered in, or moved with the arrows. Without
+JavaScript each has *Move Up* and *Move Down* on its own page. One that is taken away is
+gone. A motion that was made from it [stays as it was](/overview/motions#what-is-kept).
+
+## What is kept
+
+`meetings_templates` has a row for each of an organization's own, and one for each of those
+that come with the app that was moved or left out. The words of those are never in it. `position` is where it
+is in the list, `ready` that its blanks were looked at, and `changes` what a motion like it
+[changes](#what-it-changes) once it is adopted.

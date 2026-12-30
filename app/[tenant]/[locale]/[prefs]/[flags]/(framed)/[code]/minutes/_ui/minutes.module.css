@@ -1,0 +1,92 @@
+/* The minutes, on a page and on paper: one thing under another, and as much between them as they have to do with each other. */
+.minutes,
+.part,
+.entries,
+.entry,
+.said {
+  display: flex;
+  flex-direction: column;
+}
+
+.minutes {
+  gap: var(--size-px-7);
+}
+
+.part {
+  gap: var(--size-px-5);
+}
+
+.entries {
+  gap: var(--size-px-6);
+}
+
+.entry {
+  gap: var(--size-px-2-5);
+}
+
+.said {
+  gap: var(--size-px-2);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-1);
+  margin: 0;
+  padding-inline-start: 1.5em;
+}
+
+/* Who signs, and when, beside each other where there is room. */
+.signs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: var(--size-px-7) var(--size-px-6);
+}
+
+/* As high as somebody signs. */
+.line {
+  block-size: 3rem;
+  margin-block-end: var(--size-px-1);
+  border-block-end: var(--border-size-1) solid currentcolor;
+}
+
+/* Only what is signed on paper has a line for that. */
+.onPaper {
+  display: none;
+}
+
+@media print {
+  .onPaper {
+    display: block;
+  }
+
+  .minutes,
+  .entries {
+    gap: var(--size-px-4);
+  }
+
+  .part {
+    gap: var(--size-px-2-5);
+  }
+
+  .entry {
+    gap: var(--size-px-1);
+  }
+
+  /* What was done is never parted from what became of it, and a title never from what it is over. */
+  .said,
+  .signs {
+    break-inside: avoid;
+  }
+
+  .part > h2,
+  .part > h2 + p,
+  .entry > h3 {
+    break-after: avoid;
+  }
+
+  /* What goes with it is said on the page that it ends on. */
+  .attached {
+    break-before: avoid;
+  }
+}

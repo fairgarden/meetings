@@ -1,0 +1,83 @@
+# Reading and correcting
+
+What somebody makes of a decision is a reading of it. Everybody who was there can look at
+that before it is final, and say what of it isn't so.
+
+## How it was written down
+
+`/{code}/changes/{item}` has all of one decision:
+
+- the motion as it was adopted, with who moved it and how the vote was;
+- what it was taken to mean, in plain words, also where that is "It changes nothing in the
+  apps";
+- the whole text of each policy it changes, with what is new in it;
+- what the apps go by from then on: each rule in words, as it was and as it is, or will be, with
+  what it answers in a few cases, and the Rego under it for whoever reads that;
+- how it stands, and until when somebody can suggest a correction.
+
+The rules in words, and what they answer, are Procedure's: it works them out from the rule
+itself, and nobody writes them. This app asks for them as somebody opens the page, and keeps
+none of it. Until Procedure was told of a value it has the texts alone.
+
+The minutes link to it beside each decision, and so does the decision's own page. A change to the
+documents that is to be voted on has the same at `/{code}/items/{item}/change`, from when it
+is on the agenda, and the printed agenda has the rules in words under its text.
+
+## Suggesting a correction
+
+*Suggest a Correction*, on the minutes, asks what in them isn't right: a motion, an election,
+what a decision was taken to mean, who was there, or something else. For the first three it asks
+one question before any other.
+
+> What is not right about it?
+
+- **It isn't what we decided.** The form has what is there, to be changed to what it
+  should be, and asks why.
+- **We decided it, but I would like it to be different.** That is a new motion, and the page leads to the
+  agenda of the next meeting.
+
+Everybody who can read the minutes sees each suggestion, with the name of whoever made it.
+Everybody on the body that met can suggest one, and so can whoever keeps its meetings. Somebody
+who was invited to that one meeting has no account here, and says it to the secretary. It can be
+taken back until the meeting opens that approves the minutes. Nothing can be suggested after
+that: it is said there.
+
+Nobody can suggest a correction of the bylaws, or of anything else that everybody had to have
+the exact words of. It was voted on in those words. What the minutes have of it, as the count,
+can still be wrong.
+
+## What the chair and the secretary can do
+
+- **Put it right now.** The minutes and what is made of the decision are changed, and the two look
+  at both again. The meeting still hears of it, and [can reject it](/overview/approving#at-that-meeting).
+- **Change its words**, so that the meeting votes on something exact. What was said at first
+  stays with it, and so do the names. For a policy they pick the draft in Procedure that has it
+  right.
+- **Put two together** that say the same. One stays, with both names.
+
+They can't turn one down. That is the meeting's to do.
+
+## At the meeting
+
+The agenda has every suggestion under the minutes it is about, and so do the notice and the
+printed agenda. As the meeting opens they are at `/{code}/keep`, with those that somebody says
+there. Each is settled by itself:
+
+| | |
+| --- | --- |
+| No objection | Everybody agrees |
+| Voted in | It takes as many as the change itself took: two-thirds, where that was two-thirds |
+| Rejected | It stays as it was written down |
+| Changed first | The meeting has other words for it, and then agrees to those |
+| It is a new change | The chair rules that this isn't what was decided. Somebody can appeal |
+
+What is ruled a new change goes on the next agenda as a topic, with its words and the name of
+whoever suggested it.
+
+With the approval of the minutes, [whoever carries it out](/overview/carried-out#once-the-minutes-are-approved)
+is told what is right, with the vote on it. Procedure has the correction beside the version that
+it corrects.
+
+`suggestions` has them until that meeting opens. From then on they are corrections like any
+other, on the item that has the minutes. `lib/minutes/suggesting.ts` is what somebody can do
+with one, and `lib/decisions/whole.ts` what a change says as a whole.

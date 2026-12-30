@@ -1,0 +1,62 @@
+# Who sits on what
+
+A body is who meets. There are four kinds, by the names Procedure has for them:
+
+| | |
+| --- | --- |
+| `membership` | Everybody |
+| `board` | The board |
+| `executive` | The executive committee, which is not the board |
+| `committee:<id>` | A committee, by its id in Procedure |
+
+`seatsOf` in `lib/bodies.ts` says which bodies somebody is on, which they preside over,
+whose minutes they keep, and whether they are an officer. It goes by their roles, which
+the id service passes on from Members as they sign in. No setting here says any of it.
+
+## Where the documents say
+
+They are asked `authorities.fairgarden.org/policies/seats`, with the fact `roles`. The
+answer has three lists of bodies in its terms:
+
+| Term | |
+| --- | --- |
+| `bodies` | Those they are on. `officers` in it means that they are an officer |
+| `chairs` | Those they preside over |
+| `keeps-minutes` | Those whose minutes they keep |
+
+An organization that calls its president a coordinator says so there, and the names
+below then mean nothing. Whatever is in a list and is no body is left out. Whoever
+presides over a body, or keeps its minutes, is on it.
+
+## Where they do not
+
+Then the roles are read by their names, as the members service reads them, so that the
+two never disagree about anybody. Capitals, accents and a "The" before the name make no
+difference.
+
+| Role | On | Presides over | Keeps the minutes of |
+| --- | --- | --- | --- |
+| President, Chair, Chairperson | The executive committee | The membership, the executive committee, and the board if they are on it | |
+| Secretary, Recording Secretary | The executive committee | | The same three |
+| Treasurer, a vice-president, `officers` | The executive committee | | |
+| `board`, Board Member, Director, Trustee | The board | | |
+| Chair of the Board, Board Secretary | The board | The board, as its chair | The board, as its secretary |
+| `executive`, Executive Committee | The executive committee | | |
+| Tool Committee, Member of the Tool Committee | That committee | | |
+| Tool Committee Head, Chair of the Tool Committee | That committee | That committee | |
+| Tool Committee Secretary | That committee | | That committee |
+
+The first three rows are officers. Any other title, as *Head Gardener* is, puts nobody on
+anything by itself. A *Membership Secretary* keeps the list of members, and no minutes.
+
+A committee goes by the id the documents have for it (`authorities/bodies`). One that no
+document has goes by its name without that word: the *Tool Committee* is `committee:tool`.
+Should a document come to call it `committee:tools`, it is still the same committee.
+
+## Where they could not be read
+
+Somebody is on the membership alone. The documents may say something else than the names
+do, so nobody is taken for the chair by a guess.
+
+Every member is on the membership in all three cases, and nobody but a member is on
+anything.

@@ -1,0 +1,159 @@
+# The place
+
+A meeting is at a place, on a call, or both. Somebody books the place, and
+[the notice](/overview/notice) waits until it is booked.
+
+## The list
+
+`/places` has the places an organization meets at, in the order they are asked in. Only the
+name of one has to be there.
+
+| Known of a place | Who sees it |
+| --- | --- |
+| What it is called, its address, how to find the door, whether it is wheelchair accessible, whether there is a restroom, and a line about that | Everybody at a meeting there: on its page, in the notice, on paper |
+| How many it holds, whom to ask with their phone and email, and a note | Whoever may book one |
+| *We don't have to book it*, for the group's own garden or somebody's porch | Whoever schedules a meeting or may book a place |
+| Which meetings it is for | The same |
+| Who can open it | Whoever books it, chairs, or keeps the minutes, and those people themselves |
+
+The wheelchair and the restroom start as not known yet. That is said as it is, and never as
+a no. `FOR_ALL` in `lib/placing.ts` has what everybody may see, and a page or an email
+about a meeting is given nothing else.
+
+*What is it for?* starts as any meeting. Or it is only for some: general meetings, the annual
+meeting, special ones, those of the board or the executive committee, and those of every
+committee or of some by name. A place for both general meetings and the annual one has both ticked.
+A special meeting is at one that is for special meetings, or for whoever meets.
+
+*Who can open it?* starts as anybody. Or it is only these people, picked from the members by
+their names. It is about them and not about an office, as it is their key or their home.
+
+Whoever may book a place changes the list. Whoever chairs a body or keeps its minutes can
+read it. A place that is taken off stays with the meetings that are there.
+
+## Where a meeting is
+
+Whoever schedules one picks a place from the list, with what it lacks under its name. They
+can also type another, which can be kept on the list, or say that it is only a call. A place
+that is left empty is for whoever books it to find.
+
+| `placeIs` | |
+| --- | --- |
+| `proposed` | Nobody there has said yes yet. Every page says "Not booked yet" |
+| `booked` | They said yes |
+| `ours` | It needs no booking |
+| `sought` | Nobody knows yet where it is |
+| none | It is only a call |
+
+### Where it can be
+
+`usable` in `lib/usable.ts` says whether a meeting can be at a place, and every page and every
+change goes by it.
+
+| Answer | |
+| --- | --- |
+| `yes` | It is for this meeting, and anybody can open it, or somebody who can is coming |
+| `not-for-this` | It is only for other meetings |
+| `nobody-to-open-it` | Nobody who can open it is invited, or each of them can't come |
+| `not-checked` | Members could not say who is invited |
+
+Whoever is on the list of the meeting and hasn't said that they can't come counts as coming.
+Members is asked again before a place is booked, so `not-checked` rules nothing out. Somebody
+who is on the body no more doesn't count, unless they say that they come all the same.
+
+Only what is an option is there to pick. The others are in a fold under it, each with why:
+"The tool shed: only Dan W. can open it, and Dan W. isn't invited." Which places are for a
+meeting can hang on its kind, which is picked on the same form. Such a place stays on the
+list, and can't be picked until the kind is one it is for. Without JavaScript the server says
+so, and keeps what was filled in.
+
+## Whose job it is
+
+`place-keepers` says it, as positions by their titles, and whether the head of a committee
+does it for that committee. Where no document says, it is the vice president. Where nobody
+is that, it is the secretary of the meeting. [The id service](/overview/services#who-holds-a-position)
+knows who holds a position.
+
+`booking-the-place` says who else may. Where it says nothing, those whose job it is may, and
+so may the chair, the secretary, and any officer. Somebody else on the body sees only where
+the meeting is.
+
+## Booking it
+
+`/{code}/place` starts with what the place will want to know, to read out on the phone: the
+day, the hours, and how many people. Below are the places in order. Each has whom to ask,
+with a link that calls and one that starts an email with its words filled in. That email is
+sent from their own mail program, and not by this service.
+
+What isn't known of a place is asked on the way, and is kept with the place.
+
+| Pressed | What comes of it |
+| --- | --- |
+| I Asked | It waits for an answer, and says since when |
+| They Said Yes | It is booked, with who wrote that down and when |
+| They Said No | It is crossed out, and the next place on the list is proposed |
+| It Fell Through | The same, for one that had said yes |
+
+A place that needs no booking is never proposed by itself: somebody has to pick it. One where
+the meeting can't be is passed over, and is under the others with why. Where two people book
+different places at the same time, the second is told that the meeting has one.
+
+An answer is for the day, the time, and the length that were asked for. A meeting that is
+moved is asked for again, and is booked as before if it is moved back.
+
+A notice that waits for its time names the place. It
+[is taken back](/overview/notice#what-takes-it-back) as the place falls through or has to be
+asked again, and as its name or its address is changed on the list. Both pages say so first.
+
+## Nobody gets in
+
+Somebody who can open a booked place says that they can't come, or leaves the committee, and
+nobody else who can is coming. The booking stays, since somebody else can have the key by then.
+But the notice doesn't go. One that waits for its time is taken back at once.
+
+Whoever books the place, and the secretary, are told by email and on `/`: "Nobody who can open
+the tool shed is coming." There are two ways on, both at `/{code}/place`:
+
+- *Say Who Else Can Open It* leads to the place on the list.
+- *It Fell Through* passes on to the next place. For one that needs no booking the button is
+  *It Can't Be There*.
+
+Once it is settled the notice can be [scheduled again](/overview/notice#what-takes-it-back),
+with the time it had. After it has gone, somebody has to say that the place fell through, and
+everybody gets a correction once there is another. If somebody who can open it comes after all,
+all of this is gone, and only whoever was told is told that.
+
+A place where nobody has said yes yet isn't proposed any more then, and the next one is.
+
+Those who can open the place read that on the page of the meeting, and in their reminder:
+"You are the only one who can open the tool shed. If you can't come, say so as early as you can."
+
+`lib/opening.ts` looks at it again with every change that has to do with it, and
+`meetings.nobody_opens` has the place and who was told. Members tells this service when
+something about somebody has changed, and it is looked up [right after that](/overview/signing-in#when-something-changes).
+
+## Kept for the regular meetings
+
+Where the documents have [a day on which a body meets](/overview/planning#which-day), the place
+can be kept for all of those until a day. A regular meeting that is scheduled there until then
+is booked at once, if it is on that day, at that time, and no longer than the first. It stays
+booked if the place is kept for a shorter time after that. `/places/{id}` shows who it is kept
+for, and ends it. A place that isn't for those meetings can't be kept for them. On a date
+when nobody gets in, that one meeting is as under [Nobody gets in](#nobody-gets-in).
+
+## Who is told
+
+| Email | To | When |
+| --- | --- | --- |
+| Book a place | Whose job it is | As the meeting is scheduled or moved, and as a place falls through |
+| The notice waits for a place | The same | At nine in the morning, three days before the last day for the notice |
+| Tell the place | The same | As a meeting is cancelled that a place was booked or asked for |
+| It is booked | The secretary | As somebody writes down a yes |
+| No place yet | The secretary | As the last place says no that the meeting can be at |
+| It fell through | The secretary | As somebody writes that down |
+| Nobody who can open it is coming | Whose job it is, and the secretary | At once, and at nine in the morning on the day before the last day for the notice |
+| Somebody is coming after all | Whoever was told that | At once |
+
+Nobody is told of what they did themselves. What is left to do is on `/` too, under *Waiting
+for you*. A place that has a meeting down that isn't there any more stays there until
+somebody ticks off that they told it.

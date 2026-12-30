@@ -1,0 +1,80 @@
+# What the other apps are told
+
+A meeting can change who does what: it elects a secretary, somebody steps down, or a new
+committee begins. Other apps keep that. The id service knows who holds a position, and
+Members who is on a committee, so both are told.
+
+Everything else that is adopted, such as a rule or somebody's membership, is
+[carried out](/overview/carried-out) from its own page under *Decisions*.
+
+## Somebody looks it over first
+
+Once the meeting is over, `/{code}/keep` has *Who does what from now on*:
+each change in a sentence, as "Dan W. takes office on January 12, 2027." The secretary or
+the chair reads it, and presses *Tell the Other Apps*. If anything was changed since the page
+was opened, it says so and tells nobody.
+
+It is told by itself in two cases only, since nobody has anything left to look over:
+
+- What was told once and is other by now, as where the record was put right.
+- Whatever nobody has told by the time the minutes of the meeting are approved and the meeting that approved
+  them is over. `/keep` says so there before they approve them. Where the id service can't be asked who holds a
+  position now, that one waits for the button.
+
+| What the meeting decided | Who is told | |
+| --- | --- | --- |
+| Somebody was elected | The id service | Who takes office, from when, and until when. And whose term is over by that |
+| Somebody fills a position | The id service | Who, and until when |
+| Somebody stepped down, or was removed | The id service | Who, and which of the two |
+| A committee begins | Members | What it is called, and who is on it |
+| Somebody joins a committee, or leaves it | Members | Who |
+
+Each is told by account. The other app is told nothing of the vote: not how many voted, and
+not who else stood. It has the address of the minutes instead.
+
+### Whose term is over
+
+Where one person holds a position, whoever had it leaves as the next one takes office. Where
+several do, those leave whose term is over by a month after the new one begins. If the id
+service can't be asked who holds it, the page says so, and nobody's term ends by it.
+
+### Somebody with no account
+
+Whoever was elected can be somebody who has never signed in. The page says so, with a link to
+invite them. Nobody can be told of them until a member is called that. Where there is one seat,
+whoever had it keeps it until then.
+
+## How it goes there
+
+As [every request to another service](/overview/services#how-a-request-is-signed) does.
+
+| | A position | A committee |
+| --- | --- | --- |
+| Asked at | `POST /electionresults` of the id service | `POST /committeeresults` of Members |
+| `typ` | `fg-election+jwt` | `fg-committee+jwt` |
+
+Each has a `uid`, which is that of the item on the agenda, and a `revision`. So one that is sent
+twice does nothing the second time.
+
+It is in `tellings` from when the button is pressed, and goes as soon as whoever pressed
+it has their answer. The page says where each is:
+
+| | |
+| --- | --- |
+| On its way | The other app is away, or has not answered. It is [tried again](/overview/services#email), less and less often, for as long as it takes |
+| Told | It was taken. Whoever is not a member there is named, as they are not on the committee. Where Members has something to say about it, as that nobody is left who can let people in, its sentence is there too |
+| Not taken | The other app says no, as where somebody has no account there. *Tell the Other Apps* tries it once more |
+| Changed since it was told | Something was put right here afterwards |
+
+Where an organization doesn't use one of the two, the page says what to write down by hand.
+
+## Putting it right
+
+What is put right at the meeting, by [undoing it](/overview/holding#undo) and doing it
+again, is told once more. It goes with the next `revision`, and has everything as
+it should have been from the start. A decision that is gone goes with nobody in it, which takes it
+back. The meeting that approves the minutes can put something right as well, and that goes in the same way.
+
+Once the minutes are approved, that is over. What they say stands.
+
+`lib/ballots/telling.ts` has all of this.

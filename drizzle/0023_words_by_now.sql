@@ -1,0 +1,1 @@
+ALTER TABLE "meetings_items" ADD COLUMN "version" text;

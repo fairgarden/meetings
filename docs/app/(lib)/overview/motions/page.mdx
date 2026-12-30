@@ -1,0 +1,112 @@
+# Motions with blanks
+
+What a motion is about is often known before how much it costs, or on which day it is. So a
+motion can be on the agenda with a blank in it, and the group fills that in at the meeting:
+
+> Dan W. moves that the organization allocate ______ (how much) to the purchase of two
+> hoses.
+
+Only a motion that is made from [a template](/overview/templates) has blanks. One in
+somebody's own words is kept as it was typed.
+
+## Making one
+
+`/{code}/add` asks *What is it for?*, and has the templates in their order. *Something else*
+is the form for a motion in one's own words. Each has an address, `/{code}/add/{template}`
+and `/{code}/add/motion`.
+
+The form asks for the blanks in the order they come in. Under them is the whole motion as
+it will read, which goes along with what is typed. What the documents say about a motion
+like it is there too, asked again as an amount or a day is filled in.
+
+### In one's own words
+
+Somebody writes what should be done, and a line under the box shows the whole sentence. Many begin with the
+start of it all the same, so it is taken off, for whatever comes before what is to be done:
+
+| Typed | It reads |
+| --- | --- |
+| I move that the organization buy a bell. | Eva S. moves that the organization buy a bell. |
+| Eva S. moved that the organization buy a bell | The same |
+| to thank Dan for the benches | Eva S. moves to thank Dan for the benches. |
+
+`motionFrom` in `lib/motion-words.ts` does that, by the words that the language of the page has for it. It looks
+for them only at the very beginning, so a motion about somebody who moved is left as it is.
+
+| A blank is | It takes |
+| --- | --- |
+| Words | A line of them |
+| An amount of money | `40`, `12.50`, or `1,250.50`. It keeps the currency it was filled in with |
+| A date | A day. For *Hold an event* it can't be before the meeting |
+| A number | `12`, or as numbers are written in the language of the page |
+| Somebody on the meeting's list | A name that one person who is invited has |
+| A committee | One the documents have |
+
+## I don't know yet
+
+A template says which of its blanks can wait. Beside the box of such a one is *I don't know
+yet*, and then who finds out:
+
+- **The group fills it in at the meeting.**
+- **Have a committee work it out**, and which one. This is what the mover suggests: "Eva S.
+  suggests that the Tool Committee works out how much." Sending it there is for the meeting
+  to decide.
+
+A document that goes with the motion can wait by itself, whether or not the blanks do. It is
+brought to the meeting, or a committee writes it.
+
+A blank shows as a line to write on, on every page and on paper, where there is room over it
+for a hand. A screen reader and the plain text of an email have words for it: "______ (how
+much: to be filled in at the meeting)". Under the motion is what is still to be filled in,
+or who might find out. `piecesOf` in `lib/blanks.ts` has the motion in pieces, and
+`itemInWords` in `lib/in-words.ts` has the words around them.
+
+## Filling it in
+
+On the page of the item, until the meeting starts. Whoever moved it may do that, whoever
+keeps the meeting, and the head of the committee that the last meeting sent it to. The
+agenda being closed doesn't matter, nor that the notice went out. A notice that waits for
+its time is not taken back by it.
+
+Where the notice has to say what is to be decided, a motion with a blank says too little.
+That is so for a special meeting, and for others where the documents ask for it. The page
+of [the notice](/overview/notice) names the motion then, and lets the notice go all the same.
+
+## What the documents say
+
+It is only shown, and stops nobody. They are asked with what is known. What isn't is asked
+both ways or left out, and never guessed. Where they don't answer, nothing is there.
+`whatTheySay` in `lib/motion-rules.ts` asks:
+
+| For | It asks | It shows |
+| --- | --- | --- |
+| An amount, and the budget of a project | `finances/spending-approval`, with the amount, once in the budget and once not | Who can approve that much |
+| A project | `projects/proposals`, `projects/project-approval` | What its document has to say, and what the project needs before it starts |
+| An event | `events/event-approval`, with the days from the meeting to it | What it still needs |
+
+Only the three templates that come with the app are asked about. What another is for, nothing
+here knows.
+
+## What is kept
+
+`items.filled` has it all, as it was when the motion was made:
+
+| | |
+| --- | --- |
+| `from` | Which template it is from |
+| `words` | What comes after "that", with the names of the blanks in brackets |
+| `blanks` | Each with its name, its kind, what is in it, who filled it in and when, and who was to find out |
+| `document` | What the document is called, and which of the item's files it is |
+
+So an amount is an amount, and a date is a date, and nobody has to read them out of a
+sentence. A template that is changed or taken away afterwards changes nothing about it.
+
+## From one meeting to the next
+
+One that wasn't reached comes back as it is. One that was sent to a committee comes back
+at the next meeting, once, under the reports, with its mover and its blanks, and with
+[what the committee says of it](/overview/committees#back-before-the-group). The head of the
+committee puts files beside it, and can fill the blanks in, and it says so: "The Tool Committee
+says: $380." That is what the committee recommends, and the meeting can still change it. It needs
+nobody to second it. Where the meeting doesn't get to it, or the committee isn't done and it is
+put off, it comes back with what the committee has written so far.

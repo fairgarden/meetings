@@ -1,0 +1,43 @@
+.apart {
+  container-type: inline-size;
+}
+
+/* What is made is beside the boxes it is made with once there is room for both, and after them where there is not. */
+.beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-px-7);
+  align-items: start;
+}
+
+@container (min-width: 52rem) {
+  .beside {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* A piece of another page, so it has an edge around it. */
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+  padding: var(--size-px-5);
+  border: var(--border-size-1) solid var(--role-edge);
+}
+
+.member {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-7);
+}
+
+.document {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+}
+
+/* What it is called is only asked of a document that there is. */
+.document:not(:has(input[name='document']:checked)) .called {
+  display: none;
+}

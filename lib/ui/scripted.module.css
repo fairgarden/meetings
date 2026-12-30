@@ -1,0 +1,12 @@
+/* What only works with JavaScript, and what stands in for it: both are there from the start, and one of them is seen, so that nothing moves as the page's script arrives. */
+@media (scripting: none) {
+  .scripted {
+    display: none;
+  }
+}
+
+@media (scripting: enabled) {
+  .unscripted {
+    display: none;
+  }
+}

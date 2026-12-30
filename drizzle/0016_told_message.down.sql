@@ -1,0 +1,1 @@
+ALTER TABLE "meetings_tellings" DROP COLUMN "message";

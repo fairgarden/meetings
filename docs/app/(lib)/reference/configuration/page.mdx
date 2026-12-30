@@ -1,0 +1,59 @@
+# Configuration
+
+Every environment variable the service reads. In each address, `{tenant}` stands
+for a site's hostname, where one deployment serves many.
+
+## The site
+
+| Variable | |
+| --- | --- |
+| `FG_TENANT` | Serve this one site on every host; read when building. Without it, many. |
+| `FG_MEETINGS_URL` | The public URL. Default: the Vercel deployment's domain, else `http://localhost:3060`. A tenant in the path is served there, on Vercel's own addresses, and on `localhost`, and at no other host. |
+| `FG_MEETINGS_ID_URL` | The id service's issuer. Mounted beside it in a monolith, worked out. Otherwise required anywhere but localhost, and when building too. |
+| `FG_MEETINGS_CLIENT_ID` | As enrolled at the id service. Default `meetings`. |
+| `FG_MEETINGS_SECRET` | Encrypts the session cookie, and this service's keys. Required anywhere but localhost. Rotated, it is `FG_MEETINGS_SECRET_A` to `_C`, with `FG_MEETINGS_ROTATION` naming the one that encrypts. |
+| `FG_OPERATOR_TOKEN` | Has the service replace its keys, once, for whoever sends it. |
+| `FG_BRAND_DIR`, `FG_ID_NAME` | Read when building: the site's logos and name, as for the other apps. |
+
+## The other services
+
+Mounted beside this one in a monolith, each is known already. This service works without
+any of them.
+
+| Variable | |
+| --- | --- |
+| `FG_MEETINGS_MEMBERS_URL` | [Who is on what](/overview/services#who-is-on-a-body), when people are free, and where somebody joins. |
+| `FG_MEETINGS_PROCEDURE_URL` | [Where the documents are](/overview/policy#which-documents), and who may say that others are in force. |
+| `FG_MEETINGS_DELIVERY_URL` | [What sends email](/overview/services#email). Without it none is sent. |
+
+Each of them has to be told of this one, too, where it is not in the same monolith:
+
+```bash
+FG_MEMBERS_SERVICE_MEETINGS_URL=https://meetings.example.org
+FG_PROCEDURE_SERVICE_MEETINGS_URL=https://meetings.example.org
+FG_DELIVERY_SERVICE_MEETINGS_URL=https://meetings.example.org
+```
+
+## Keeping things
+
+| Variable | |
+| --- | --- |
+| `FG_MEETINGS_DATABASE_URL` | Any Postgres; `DATABASE_URL`, then `POSTGRES_URL`, when not set. |
+| `FG_MEETINGS_DATABASE_POOL_SIZE` | Connections to a real Postgres. Default 5. |
+| `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` | Set by Vercel when a Blob store is connected: files are kept there. |
+| `FG_MEETINGS_S3_BUCKET` | Otherwise, a bucket for them. |
+| `FG_MEETINGS_S3_REGION` | Default `AWS_REGION`, else `us-east-1`. |
+| `FG_MEETINGS_S3_ACCESS_KEY_ID`, `FG_MEETINGS_S3_SECRET_ACCESS_KEY` | Default AWS's own variables. |
+| `FG_MEETINGS_S3_ENDPOINT` | For anything that speaks S3 and is not AWS. |
+| `FG_MEETINGS_DATA_DIR` | The embedded database and storage. Default `.data/meetings`. |
+| `FG_MEETINGS_EMBEDDED_DATABASE_PORT` | Default 54350. |
+| `FG_MEETINGS_EMBEDDED_S3_PORT` | Default 54351. |
+
+## The rest
+
+| Variable | |
+| --- | --- |
+| `FG_MEETINGS_CHROMIUM` | [What prints a PDF](/overview/files#pdfs), by its path. |
+| `FG_POLICY_BUNDLE` | The organization's documents, when they are not the ones the build has. The policy package's docs have this and the others that begin with `FG_POLICY_`. |
+| `FG_MEETINGS_POLICY_LOG_RETENTION_DAYS` | How long [what somebody did by them](/overview/policy#what-is-written-down) is kept. Default 400. |
+| `FG_MEETINGS_POLICY_LOG_STDOUT` | `true` writes it to standard output as well. |

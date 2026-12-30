@@ -1,0 +1,2 @@
+ALTER TABLE "meetings_items" ADD COLUMN "year" jsonb;--> statement-breakpoint
+CREATE INDEX "meetings_items_year" ON "meetings_items" USING btree ("tenant","meeting") WHERE "meetings_items"."year" is not null;

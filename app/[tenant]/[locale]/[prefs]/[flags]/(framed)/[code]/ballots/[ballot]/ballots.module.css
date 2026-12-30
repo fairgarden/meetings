@@ -1,0 +1,84 @@
+.controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--size-px-4);
+}
+
+/* One under another, and on paper two in a row where they are short. The lines between them are to cut along. */
+.sheet {
+  display: grid;
+  /* The lines on the far side are half over it. */
+  padding-inline-end: 1px;
+}
+
+.slip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  padding: var(--size-px-5);
+  border: 1px dashed var(--role-hairline);
+  margin-block-end: -1px;
+  margin-inline-end: -1px;
+  break-inside: avoid;
+}
+
+.picks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: var(--size-px-3);
+}
+
+/* Somebody marks it with a pen. */
+.square {
+  flex: none;
+  inline-size: 1.125em;
+  block-size: 1.125em;
+  border: 1.5px solid currentcolor;
+}
+
+/* As high as somebody writes. */
+.line {
+  flex: 1;
+  block-size: 1.75em;
+  border-block-end: 1px solid currentcolor;
+}
+
+.read {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+}
+
+@media (width >= 48rem) {
+  .halves {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (scripting: none) {
+  .button {
+    display: none;
+  }
+}
+
+@media print {
+  .controls {
+    display: none;
+  }
+
+  .halves {
+    grid-template-columns: 1fr 1fr;
+  }
+}

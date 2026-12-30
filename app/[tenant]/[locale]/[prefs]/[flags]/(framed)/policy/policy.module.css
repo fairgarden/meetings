@@ -1,0 +1,35 @@
+/* A rule in words has its parts on lines of their own. */
+.words {
+  margin: 0;
+  max-inline-size: var(--fgd-measure-reading);
+  white-space: pre-line;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--fgd-space-stack) / 2);
+}
+
+/* A file's path has nowhere to break of its own, and is wider than a phone. */
+.path {
+  overflow-wrap: anywhere;
+}
+
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--fgd-space-stack) / 2);
+}
+
+.code pre {
+  margin: 0;
+  white-space: pre;
+}
+
+/* Paper has the rules in words, and not what a program reads them as: folds are open there. */
+@media print {
+  .rego {
+    display: none;
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "metadata": {
+    "organization": "Maple Street Community Garden",
+    "source": "https://example.org/garden/policies"
+  },
+  "roots": [
+    "handbook/maple-street-community-garden"
+  ]
+}

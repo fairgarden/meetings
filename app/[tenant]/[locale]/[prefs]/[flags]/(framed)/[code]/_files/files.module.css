@@ -1,0 +1,46 @@
+/* A form with the files picked in it, one under the other. */
+.stack,
+.scripted {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-5);
+}
+
+/* What a script picks and sends files with is there from the start wherever there will be one, so that nothing moves as it arrives. */
+@media (scripting: none) {
+  .scripted {
+    display: none;
+  }
+}
+
+/* The button that sends a file where no script does. */
+@media (scripting: enabled) {
+  .unscripted {
+    display: none;
+  }
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  align-items: start;
+  gap: var(--size-px-5);
+}
+
+/* A figure's twelve tracks keep the gaps of a whole page between them, which is wider than one of these. */
+.photos > figure {
+  column-gap: 0;
+}
+
+.photos img {
+  inline-size: 100%;
+  block-size: auto;
+}
+
+/* In print a figure makes its photo gray with a filter, and in a PDF the browser leaves out what a photo with a filter is said to show. A tall one is no higher than a page allows, and stays whole. */
+@media print {
+  .photos img {
+    filter: none;
+    object-fit: contain;
+  }
+}
