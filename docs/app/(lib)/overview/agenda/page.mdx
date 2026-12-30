@@ -19,10 +19,13 @@ remember what was left. `carriedOver` in `lib/carry-over.ts` has it:
 | Adopted, lost, dropped, or let go | Nothing |
 
 After one that was called off, the new agenda has all of that one, as nobody dealt with any of it.
+Another meeting that is planned already, sooner or later, has it as soon as that one is called off.
+[What the year had put there](/overview/year#when-a-meeting-falls-through) is on whichever agenda it is for by then.
 
 A meeting that was scheduled before the last one was held has what was left
 [as that one ends](/overview/holding#what-comes-after-it). So has one that is put in between, and what
-that one deals with is gone from the one after it.
+that one deals with is gone from every one after it. Where meetings are moved past each other, each has what
+the one before it by then has left.
 
 Where the next meeting is [more than a quarter of a year later](/overview/year#a-long-time-without-a-meeting),
 what was left ends with the last one, and whoever keeps the agenda can put it there again.
@@ -57,6 +60,19 @@ A motion can say what else it changes once it is adopted: who holds a position, 
 on a committee. Only whoever keeps the meeting adds that, a change to the documents, or an
 election. A vote on a change to the documents adopts it where the members meet. Anywhere
 else it says what that body thinks of it.
+
+### A change to the bylaws
+
+The documents have everybody see such a change word for word some days before the vote, and
+those are more, as a rule, than for the notice of a meeting. A vote that comes sooner
+[doesn't count yet](/overview/votes#a-vote-that-doesnt-count-yet). So whoever puts a draft on the agenda
+reads by which day it has to go out, or that it is too late for this meeting. The same is under the item
+on the agenda, on its page, and on the page of the notice, for whoever keeps the meeting.
+
+Procedure sends the words of a draft itself, once it is up for review there, and says on which day
+it did. From then on the page says from which day a vote on it counts. For a motion that would change the bylaws
+by a value alone, the notice of the meeting is what sends its words, so for that the day is the day of the notice.
+`lib/when-it-counts.ts` works it out, by asking the documents about a vote with more and more days before it.
 
 ## How a motion reads
 

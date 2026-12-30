@@ -4,10 +4,11 @@ import { act, NotTaken } from '@fairgarden/meetings/lib/acting'
 import { amendmentAt } from '@fairgarden/meetings/lib/amendments'
 import { orNothing } from '@fairgarden/meetings/lib/asking'
 import { wordsIn } from '@fairgarden/meetings/lib/form-fields'
-import type { Place } from '@fairgarden/meetings/lib/href'
+import { languageOf, type Place } from '@fairgarden/meetings/lib/href'
 import { MOST } from '@fairgarden/meetings/lib/item-forms'
 import type { Answer } from '@fairgarden/meetings/lib/kept-form'
 import { heldAt } from '@fairgarden/meetings/lib/live/holding'
+import { sureIn } from '@fairgarden/meetings/lib/minutes/right-forms'
 import { correctionIn, wayAt, wayOf } from '@fairgarden/meetings/lib/minutes/saying'
 import { putTogether, suggest, takeBack, takeIn, wordFor } from '@fairgarden/meetings/lib/minutes/suggesting'
 import type { Site } from '@fairgarden/meetings/lib/site'
@@ -42,9 +43,9 @@ export async function takeItBack(place: Place, code: string, from: From, id: str
   return act(place, pageOf(code, from), form, ({ site, who }) => takeBack(site, who, code, id))
 }
 
-/** What there is no box for, they have put right by hand, and only say so. */
+/** What there is no box for, they have put right by hand, and only say so. What comes of the rest they read before it is in the record. */
 export async function putItRight(place: Place, code: string, from: From, id: string, _before: Answer, form: FormData): Promise<Answer> {
-  return act(place, pageOf(code, from), form, ({ site, who }) => takeIn(site, who, code, id))
+  return act(place, pageOf(code, from), form, ({ site, who }) => takeIn(site, who, code, id, { locale: languageOf(place), is: sureIn(form) }))
 }
 
 export async function together(place: Place, code: string, from: From, id: string, _before: Answer, form: FormData): Promise<Answer> {

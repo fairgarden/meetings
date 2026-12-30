@@ -289,11 +289,21 @@ unsent-not = { $what ->
     [correction] What has changed was not sent.
    *[cancellation] Nobody was told that it is cancelled.
   }
-unsent-printing = The agenda is being printed to go with it. That takes a minute or two.
+# Variables:
+#   $what (String) - The notice, what has changed since, or that it is cancelled.
+unsent-printing = { $what ->
+    [cancellation] It goes in a moment.
+   *[notice] The agenda is being printed to go with it. That takes a minute or two.
+  }
 # Variables:
 #   $since (Date) - When somebody sent it.
-unsent-waits = Nobody has it yet: the service that sends email can’t be reached. It has been waiting since { DATETIME($since, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit") }, and is tried again by itself until it goes.
+unsent-waits = Nobody has it yet: the service that sends email can’t be reached. It has been waiting since { DATETIME($since, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit") }, and is tried again by itself until it goes or the meeting begins.
+# Beside the button that does.
+unsent-again = Try Again does no harm: nobody gets it twice.
 unsent-over = The service that sends email did not take it, so nobody has it. Try again. If it still isn’t sent, somebody who looks after this site can see why.
+# The meeting was cancelled while its notice waited for its time, and the service that delivers it doesn't know yet.
+unsent-back-title = The notice could still go out.
+unsent-back = The service that delivers it can’t be reached, so it could not be told yet that the meeting is cancelled. That is tried again by itself. If the notice goes out first, everybody who gets it is sent word that the meeting is cancelled.
 # What to do where that takes too long.
 # Variables:
 #   $by (Date) - The last day on which everybody can be told in time.
@@ -525,6 +535,34 @@ draft-approved-first = { $who } { $count ->
     [one] approves
    *[other] approve
   } it first, before it goes on the agenda.
+
+## From when on a vote on a change to the documents counts, where they want everybody to have had its words for some days
+
+# On a meeting where not even everybody would be enough to decide anything, after why that is.
+never-means = Reports can be heard there. Nothing that is decided counts. Ask an officer about it before the meeting: either more people need a vote, or that rule has to change.
+# Before anybody has them. "Its" is the change's.
+# Variables:
+#   $day (Date) - The last day for that.
+#   $days (Number) - How many days before the meeting that is.
+counts-by = For a vote on it to count, everybody has to have its words by { DATETIME($day, month: "long", day: "numeric") }, { $days ->
+    [one] a day
+   *[other] { $days } days
+  } before the meeting. Procedure sends them once the draft goes to review there.
+# The same where its words are in the notice of the meeting.
+counts-by-notice = For a vote on it to count, the notice has to go by { DATETIME($day, month: "long", day: "numeric") }, { $days ->
+    [one] a day
+   *[other] { $days } days
+  } before the meeting.
+# That day is over.
+counts-late = A vote on it doesn’t count at this meeting. Everybody had to have its words by { DATETIME($day, month: "long", day: "numeric") }, { $days ->
+    [one] a day
+   *[other] { $days } days
+  } before it.
+# They have them, but not for long enough by then.
+# Variables:
+#   $day (Date) - The first day on which it counts, which is after the meeting.
+counts-from = A vote on it doesn’t count at this meeting. It does from { DATETIME($day, month: "long", day: "numeric") } on, when everybody has had its words for long enough.
+
 draft-other = Another, by its address
 draft-other-note = Where a committee approves it first, its page here says so once it is sent.
 address = Its address in Procedure
@@ -681,6 +719,7 @@ document-named = { $what }: { $name }
 ## What the organization's documents say about a motion like it
 
 they-say = What your documents say
+they-say-unread = Your documents can’t be read just now, so something may be missing here. Try again in a few minutes.
 # Variables:
 #   $who (String) - Who approves it, in the words of the documents: "the treasurer".
 #   $amount (String) - "$40"
@@ -760,6 +799,9 @@ election-stood-down = Stood down
 election-may-not-serve = May not serve in this position.
 election-may-not-seen = Only you see this. They are not on the ballot.
 election-may-serve-unknown = The documents don’t tell whether they may serve. Look into it before the meeting.
+# Variables:
+#   $why (String) - What the documents ask, in their words: a sentence, or several.
+election-may-serve-asks = The documents ask something that nobody here knows of them. { $why } Look into it before the meeting.
 election-stand-down = Stand Down
 election-you-stand = You stand in this election.
 election-you-were-elected = You were elected.
@@ -837,6 +879,17 @@ decided-left = { $count ->
     [one] One decision is not carried out yet.
    *[other] { $count } decisions are not carried out yet.
   }
+# Under it, each has a link to where that is done.
+# Variables:
+#   $count (Number) - How many changes.
+decided-not-in-force = { $count ->
+    [one] One change to your documents was adopted, and isn’t in force yet. An officer puts it into force in Procedure.
+   *[other] { $count } changes to your documents were adopted, and aren’t in force yet. An officer puts them into force in Procedure.
+  }
+# A link.
+# Variables:
+#   $title (String) - "How the bylaws are changed"
+decided-in-procedure = “{ $title }” in Procedure
 decided-finished = This meeting is finished: its minutes are out, and nothing it decided is left open.
 decided-none-left = Nothing it decided is left open. The meeting is finished once its minutes are out.
 decided-see = See What It Decided
@@ -848,7 +901,7 @@ decided-rest-note = What somebody does by hand stays on their list until they sa
 decided-nothing = It decided nothing
 decided-nothing-note = Everything that a meeting adopts shows here.
 decided-not-over = What it adopts shows here once it is over.
-changes-nothing = If this motion changes something in your documents, or something that a service keeps, you can say so now. The meeting then votes on the exact change, and there is nothing left to do afterwards.
+changes-nothing = If this motion changes something in your documents, or something that a service keeps, you can say so now. The meeting then votes on the exact change. Once that is adopted, an officer puts a change to your documents into force in Procedure, and a service does its part by itself.
 # Buttons.
 changes-say = Say What It Changes
 changes-add = Say What Else It Changes
@@ -909,6 +962,11 @@ suggested-why = Why: { $why }
 # Variables:
 #   $words (String) - What somebody wrote at first.
 suggested-first = At first: { $words }
+# Variables:
+#   $says (String) - What would come of it, as sentences: "It was lost, and not adopted."
+suggested-comes = What comes of it: { $says }
+suggested-came-otherwise = By the votes and our documents something else came of it. Change what this says first.
+suggested-needs-may = By these votes somebody who was written in is elected. Say first whether they may serve, where you change its words.
 suggested-waits = The meeting that approves the minutes settles it.
 # Variables:
 #   $name (String) - Who put it right.

@@ -16,10 +16,12 @@ import type { Screen } from '@fairgarden/meetings/lib/live/screen-shape'
 import { useThemeOnPage } from '@fairgarden/meetings/lib/theme'
 import bar from '@fairgarden/meetings/lib/ui/bar.module.css'
 import { BrandMark } from '@fairgarden/meetings/lib/ui/BrandMark'
+import { useAnewOnceBack, WhileTheirs, WhyGone } from '../../../_live/Gone'
 import { whatIsOn } from '../../../_live/News'
 import { OpenScreen } from '../../../_live/OpenScreen'
 import { Shown } from '../../../_live/Shown'
 import { useShown, useWhileItLasts, type Showing } from '../../../_live/useShown'
+import { Locale as LocaleLive } from '../../../_locales'
 import { LocaleKeep as Locale } from '../_locales'
 import styles from './keep.module.css'
 
@@ -39,7 +41,7 @@ function OnTheScreen({ showing, code, beside }: { showing: Showing; code: string
         <div className={styles['small-row']}>
           {beside}
           <OpenScreen code={code}>
-            <Locale.OpenScreen />
+            <LocaleLive.OpenScreen />
           </OpenScreen>
         </div>
       </div>
@@ -61,10 +63,12 @@ function OnTheScreen({ showing, code, beside }: { showing: Showing; code: string
  * place, the way on. What somebody else does on another device is here a
  * moment later, and nothing that was typed is lost by that.
  */
-export function KeepFrame({ brand, first, path, steps, page, beside, foot, children }: { brand: Brand | undefined; first: Screen; path: string; steps: readonly SidebarNavItem[]; /** Of the step that is looked at. */ page: string; /** At what the room sees: who is in it. */ beside?: ReactNode; foot: ReactNode; children: ReactNode }) {
+export function KeepFrame({ brand, first, path, steps, page, returnTo, beside, foot, children }: { brand: Brand | undefined; first: Screen; path: string; steps: readonly SidebarNavItem[]; /** Of the step that is looked at. */ page: string; /** This page, to come back to. */ returnTo: string; /** At what the room sees: who is in it. */ beside?: ReactNode; foot: ReactNode; children: ReactNode }) {
   useThemeOnPage()
   const router = useRouter()
   const showing = useShown(first, path, { speaks: true })
+  const { gone } = showing
+  useAnewOnceBack(gone)
   const { revision } = showing.screen
   const drawn = useRef(first.revision)
   useEffect(() => {
@@ -72,10 +76,14 @@ export function KeepFrame({ brand, first, path, steps, page, beside, foot, child
     drawn.current = revision
     router.refresh()
   }, [revision, first.revision, router])
-  // A button that is gone once it was pressed leaves nobody at the top of the page: they go on from what is there now.
+  // A button that is gone once it was pressed leaves nobody at the top of the page: they go on from what came of it, or from what is there now, and see it from its heading on where that is above what they see. The screen in small has a heading of its own, and nobody can be there.
   const main = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (document.activeElement === document.body) main.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
+    if (document.activeElement !== document.body) return
+    const [came, head] = ['[data-came]', 'h1[tabindex="-1"]'].map((one) => main.current?.querySelector<HTMLElement>(one))
+    if (came) return came.focus()
+    head?.focus({ preventScroll: true })
+    if (head && head.getBoundingClientRect().top < 0) head.scrollIntoView({ block: 'start' })
   }, [first.revision])
 
   const meetings = useText(LocalePages.Meetings)
@@ -94,13 +102,14 @@ export function KeepFrame({ brand, first, path, steps, page, beside, foot, child
         sidebar={<SidebarNav label={menu} items={steps} currentPath={page} renderLink={renderLink} />}
       >
         <div ref={main} className={styles.keep}>
-          <OnTheScreen showing={showing} code={first.meeting} beside={beside} />
-          {showing.isReached ? null : (
-            <Alert status="warning" statusLabel={<LocalePages.StatusWarning />} title={<Locale.Lost />} />
-          )}
-          {children}
+          {gone ? <WhyGone gone={gone} page={returnTo} isTypedOn /> : null}
+          <WhileTheirs gone={gone}>
+            <OnTheScreen showing={showing} code={first.meeting} beside={beside} />
+            {showing.isReached ? null : <Alert status="warning" statusLabel={<LocalePages.StatusWarning />} title={<Locale.Lost />} />}
+            {children}
+          </WhileTheirs>
         </div>
-        {foot}
+        <WhileTheirs gone={gone}>{foot}</WhileTheirs>
       </AppLayout>
     </ToastProvider>
   )

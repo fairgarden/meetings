@@ -1,10 +1,11 @@
 import { Button } from '@fairgarden/design/actions/button'
 import { Link as TextLink } from '@fairgarden/design/actions/link'
 import type from '@fairgarden/design/utils/type.module.css'
+import { isFilledAlready } from '@fairgarden/meetings/lib/ballots/filled'
 import { Link } from '@fairgarden/meetings/lib/link'
 import { TAKEN_BACK, type TakenBack } from '@fairgarden/meetings/lib/live/deeds'
 import { undeclared } from '@fairgarden/meetings/lib/live/electing'
-import { calledOf, fromPhones, pileOf, type Held } from '@fairgarden/meetings/lib/live/held'
+import { calledOf, fromPhones, pileOf } from '@fairgarden/meetings/lib/live/held'
 import { besideIn, itemOf } from '@fairgarden/meetings/lib/live/steps'
 import { isToCome } from '@fairgarden/meetings/lib/kinds'
 import { LocaleKeep as Locale } from '../_locales'
@@ -15,12 +16,13 @@ import { LAST } from './words'
 import styles from './keep.module.css'
 
 /** Whether there is something to do at a step before the meeting goes on. It can go on all the same. */
-const isToDo = (held: Held): boolean => {
-  const { meeting, items } = held
+const isToDo = ({ held, here }: Kept): boolean => {
+  const { meeting, items, elections } = held
   if (meeting.over?.what === 'recess') return true
   if (meeting.step === 'roll') return calledOf(held) !== undefined
   if (meeting.step === 'agenda') return meeting.agendaApprovedAt === null
   const item = items.find(({ id }) => id === itemOf(meeting.step))
+  if (elections.some((one) => one.id === item?.id && isFilledAlready(one, here.whole.filled))) return false
   return item !== undefined && item.outcome === null && (item.kind === 'minutes' || item.kind === 'amendment' || item.kind === 'motion' || item.kind === 'election')
 }
 
@@ -41,7 +43,7 @@ export async function Foot({ kept, names, isElsewhere, handsAt }: { kept: Kept; 
       <div className={styles.over}>
         <p className={`${type.typeCaption} ${styles.then}`}>
           {isElsewhere ? '\u00A0' : looking !== at ? (
-            <Locale.Looking />
+            isOver || !isWaiting ? <Locale.Looking /> : isVoting ? <Locale.LookingWaitsBallot /> : <Locale.LookingWaits />
           ) : (
             <>
               {what && !isVoting ? <Locale.UndoWhat what={what} /> : isWaiting || after ? null : '\u00A0'}
@@ -73,7 +75,7 @@ export async function Foot({ kept, names, isElsewhere, handsAt }: { kept: Kept; 
               </Press>
             ) : null}
             {after ? (
-              <Press does="step" about={{ step: after }} variant={isToDo(held) ? 'outline' : 'solid'} disabled={isWaiting}>
+              <Press does="step" about={{ step: after }} variant={isToDo(kept) ? 'outline' : 'solid'} disabled={isWaiting}>
                 <Locale.Next />
               </Press>
             ) : at === 'adjourn' ? (

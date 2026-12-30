@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Permission, Question } from '@fairgarden/meetings/lib/policy'
+import type { Permission } from '@fairgarden/meetings/lib/policy'
+import type { Question } from '@fairgarden/meetings/lib/standards'
 import { addItem } from '@fairgarden/meetings/lib/agenda'
 import { written } from '@fairgarden/meetings/lib/mailings-written'
 import { changeDetails, changedSince, scheduleMeeting, wholeMeeting, type Details } from '@fairgarden/meetings/lib/meetings'

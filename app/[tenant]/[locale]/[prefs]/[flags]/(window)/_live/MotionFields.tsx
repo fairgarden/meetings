@@ -7,7 +7,7 @@ import type { LanguageTag } from '@fairgarden/meetings/lib/languages'
 import { LATER } from '@fairgarden/meetings/lib/live/doing'
 import { farAwayNext } from '@fairgarden/meetings/lib/live/gap'
 import { asText } from '@fairgarden/meetings/lib/live/rewording'
-import { isMain, topOf, type Held } from '@fairgarden/meetings/lib/live/held'
+import { canReconsider, isMain, topOf, type Held } from '@fairgarden/meetings/lib/live/held'
 import type { Screen } from '@fairgarden/meetings/lib/live/screen-shape'
 import { tableAt } from '@fairgarden/meetings/lib/live/table'
 import { startsIn } from '@fairgarden/meetings/lib/motion-sentences'
@@ -109,7 +109,7 @@ export async function KindFields({ kind, site, held, screen, known, locale, time
     case 'recess':
       return <TextField name="lasts" label={<Locale.BreakMinutes />} numeric chars={6} most={3} defaultValue={10} />
     case 'reconsider': {
-      const decided = held.motions.filter(({ state, outcome }) => state === 'decided' && (outcome === 'adopted' || outcome === 'lost'))
+      const decided = held.motions.filter(canReconsider)
       const items = decided.map((one) => ({ value: one.id, label: screen.items.find(({ id }) => one.isItems && id === one.item)?.title ?? one.title ?? asText(one, locale) })).filter(({ label }) => label)
       return items.length > 0 ? <RadioField name="on" label={<Locale.WhichDecided />} canBeRefused defaultValue={items.at(-1)!.value} items={items} /> : null
     }

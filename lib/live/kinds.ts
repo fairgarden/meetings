@@ -1,5 +1,6 @@
 import type { Value } from '../blanks.ts'
 import type { Does, WaySays } from '../decisions/kinds.ts'
+import type { NotHad } from '../elsewhere.ts'
 import type { Outcome } from '../kinds.ts'
 import type { NotNow } from '../order/pending.ts'
 import type { Method } from '../order/votes.ts'
@@ -16,7 +17,8 @@ import type { Method } from '../order/votes.ts'
  */
 export type MotionState = 'written' | 'pending' | 'voting' | 'decided' | 'withdrawn' | 'declined'
 
-export type RollAnswer = 'yes' | 'no' | 'abstain'
+export const ROLL_ANSWERS = ['yes', 'no', 'abstain'] as const
+export type RollAnswer = (typeof ROLL_ANSWERS)[number]
 
 /**
  * What is over the step the meeting is at. Times are ISO ones.
@@ -30,15 +32,56 @@ export type Over = { what: 'result'; motion: string; until: string } | { what: '
 export interface QuorumSeen {
   /** How many could vote, whom it was worked out from. */
   voters: number
-  /** How many of the officers have to be among them, where the documents ask for that. */
+  /** How many of the officers have to be among them, where the documents ask for that; or, of the members' meetings, of the executive committee. */
   officers?: number
+  /** The positions that make somebody one of those, as the list of the meeting has them. Without it, whoever has any position is one: a meeting that was opened before that was known. */
+  sits?: string[]
+  /** What the documents ask besides, for a quorum, in their words. */
+  besides?: string[]
+  /** Not even everybody is enough for them, and more people wouldn't be either. */
+  never?: true
   inDocuments: boolean
+  /** They ask something of who is there that nobody here knows. */
+  unknown?: true
+  /** What that is, by the names that the documents' standards have for it. */
+  untold?: string[]
+  /** How many are on the board where every seat has somebody in it, as the documents have it. */
+  seats?: number
   /** They could not be read then. */
   unread?: true
+  /** Among those who could vote are members who made no account, and the documents have a vote hang on what nobody knows of them. How many it takes if none of them has one, where that is fewer. */
+  fewest?: number
   /** There were as many once: the minutes say so. */
   had?: boolean
   /** The documents have a board, or a committee, with few people go by the same rules as any other. */
   notSmall?: true
+  /** The documents don't have anybody take part from elsewhere, or not at a meeting that is at a place. */
+  elsewhere?: NotHad
+}
+
+/** What it takes for a motion to be adopted, worked out as it was put to a vote. */
+export interface Needs {
+  /** The fewest who have to be for it, where everybody else who is there is against it. Null where no number of them would do. */
+  votes: number | null
+  /** How many were there. Null where nobody had written that down. */
+  of: number | null
+  /** What the documents ask besides, which no number of votes can mend: until that is so, a vote on it doesn't count. */
+  unmet?: string[]
+  /** What they ask that nobody here has said. */
+  unsaid?: string[]
+  /** It is that many however many of them vote. */
+  always?: true
+  /** The share that this is of, where one sentence says all of it. */
+  by?: ByShare
+}
+/** Whose share a vote can take: of all the members, of whoever has a vote there, here or not, of every seat of a board, also the empty ones, or of whoever is here. */
+export const WHOSE = ['members', 'voters', 'seats', 'here'] as const
+export const SHARES = ['more-than-half', 'half', 'two-thirds', 'three-quarters', 'everybody'] as const
+export interface ByShare {
+  whose: (typeof WHOSE)[number]
+  share: (typeof SHARES)[number]
+  /** How many those are in all. */
+  all: number
 }
 
 export interface Shown {
@@ -73,17 +116,43 @@ export type Heard = (typeof HEARD)[number]
 export type Taken = Extract<Corrected, 'agreed' | 'voted'>
 export const isTaken = (end: Corrected | null | undefined): end is Taken => end === 'agreed' || end === 'voted'
 
+/** Somebody who is on no list. `id` is the row they get, so that two who say the same say it of one person. */
+export interface Unlisted {
+  name: string
+  votes: boolean
+  /** Of somebody by that name who is on the list. */
+  isAnother?: boolean
+  id?: string
+}
+
 /**
- * What was written down there and is something else, once the minutes are
- * approved with that: whatever is not other is left out, so that two about one
- * motion don't undo each other.
+ * What was written down there and is something else: only what somebody saw.
+ * Each of it is one thing by itself, and whatever is not other is left out, so
+ * that two about one motion don't undo each other. What comes of it, as who had
+ * the votes, is nowhere in it: that follows from all that is right, and is
+ * worked out once all of that is in the record. See `minutes/in-record.ts`.
  */
 export type InRecord =
-  | { of: 'motion'; mover?: { mover: string | null; moverName: string | null }; /** As it reads, whole. */ text?: string; outcome?: Outcome; count?: { for: number; against: number }; /** How they voted, where nobody had written that down. */ method?: Method }
-  /** Who was elected, by the candidates' rows, and how many voted for each. */
-  | { of: 'election'; who?: readonly string[]; votes?: Readonly<Record<string, number>> }
+  | {
+      of: 'motion'
+      mover?: { mover: string | null; moverName: string | null }
+      /** As it reads, whole. */
+      text?: string
+      /** How many there were, for it or against it: each that is other. */
+      count?: { for?: number; against?: number }
+      /** Of a roll call: who gave another answer than was written down, by the rows of the list; null for whoever gave none. */
+      answers?: Readonly<Record<string, RollAnswer | null>>
+      /** How they voted, where nobody had written that down. */
+      method?: Method
+      /** What the chair heard. Only where nobody counted: else it follows from the count. */
+      outcome?: Outcome
+      /** How many members were suspended as they voted, where the documents ask for some of all the members. */
+      suspended?: number
+    }
+  /** How many voted for each, and which of those who were written in may serve. Where nobody voted: who was elected and who wasn't, by the candidates' rows. */
+  | { of: 'election'; votes?: Readonly<Record<string, number>>; may?: Readonly<Record<string, boolean>>; elected?: Readonly<Record<string, boolean>> }
   /** Who was there and who was not, by the rows of the list; and whoever is on no list. */
-  | { of: 'people'; here: readonly string[]; gone: readonly string[]; besides: readonly { name: string; votes: boolean; isAnother?: boolean }[] }
+  | { of: 'people'; here: readonly string[]; gone: readonly string[]; besides: readonly Unlisted[] }
 
 /**
  * What was made of a decision there is not what was decided: `way` is what
@@ -128,7 +197,14 @@ export interface Correction {
   count?: { for: number; against: number }
   /** Where they voted on it without one: how. */
   method?: Heard
+  /** What came of it, and of all that was agreed to by then, as whoever said it at the meeting read that: whether it is asked again goes by this, and nothing else does. */
+  read?: readonly string[]
+  /** What came of all of them together, as the meeting read it when it approved the minutes: it stands beside the words from then on. */
+  came?: string
 }
+
+/** What one says, with what came of them all, once the minutes are approved with it. */
+export const withWhatCame = ({ words, came }: Pick<Correction, 'words' | 'came'>): string => (came ? `${words} ${came}` : words)
 
 /**
  * Why something can't be put to a vote, as everybody has to have had the very
@@ -151,7 +227,7 @@ export type NotSent = (typeof NOT_SENT)[number]
 export const BECAUSE = [...NOT_SENT, 'purpose', 'no-second'] as const
 export type Because = (typeof BECAUSE)[number]
 /** The same of what somebody wrote and nobody took up: it can be that it is out of order, or that the meeting was over before that. */
-export type WhyNot = Because | NotNow | 'words-stand' | 'was-asked' | 'is-work' | 'over'
+export type WhyNot = Because | NotNow | 'never-enough' | 'words-stand' | 'was-asked' | 'is-work' | 'over'
 export const isBecause = (why: WhyNot | null): why is Because => (BECAUSE as readonly (string | null)[]).includes(why)
 
 /** Another meeting's vote on the same change, which is the one that counts. */
@@ -200,8 +276,8 @@ export interface Before {
 /** How the record of a meeting was before it was put right as its minutes were approved. */
 export interface RecordBefore extends Omit<Before, 'records'> {
   attendees?: RowsBefore
-  /** The votes of each choice on a ballot that has others since. */
-  counts?: Record<string, number>
+  /** The votes of each choice on a ballot that has others since: null where nobody had written down any. */
+  counts?: Record<string, number | null>
 }
 
 /** Where a meeting is. */

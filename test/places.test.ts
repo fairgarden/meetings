@@ -10,7 +10,7 @@ import { addPlace, changePlace, keepNoMore, keptAtPlace, movePlace, placeOf, pla
 import { toTell, type PlaceSaid, type Where } from '@fairgarden/meetings/lib/placing'
 import type { PlaceKeepers } from '@fairgarden/meetings/lib/planning-rules'
 import { resolveSite, type Site } from '@fairgarden/meetings/lib/site'
-import { addDays, wallAt, weekdayOf, type Regular } from '@fairgarden/meetings/lib/times'
+import { addDays, instantAt, wallAt, weekdayOf, type Regular } from '@fairgarden/meetings/lib/times'
 import { useDatabase } from './helpers/database'
 import { TENANT, useNeighbors, withVera } from './helpers/neighbors'
 import { ana, ben, dan, finn, vera } from './helpers/people'
@@ -457,6 +457,18 @@ describe('kept for the regular meetings', () => {
     expect(await next({ at: { day: addDays(first, 7), time: '18:30' }, lasts: 180, title: 'A long one' })).toBe('proposed')
     expect(await next({ at: { day: addDays(first, 7), time: '18:30' }, kind: 'special', purpose: 'To decide on the lot.' })).toBe('proposed')
     expect((await is(await scheduleMeeting(site, dan, { ...MONTHLY, body: 'committee:tool', at: { day: addDays(first, 7), time: '18:30' }, where: at(library) })))[0]).toBe('proposed')
+  })
+
+  it('are kept to the end of the last day where the garden is, and not where the computer is', async () => {
+    const last = addDays(first, 14)
+    const { library } = await kept(last)
+    const those = async (when: { day: string; time: string }) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: instantAt(when, ZONE) })
+      return keptAtPlace(TENANT, library).finally(() => vi.useRealTimers())
+    }
+    // It is the next day by UTC from seven or eight in the evening.
+    expect(await those({ day: last, time: '23:30' })).toHaveLength(1)
+    expect(await those({ day: addDays(last, 1), time: '00:01' })).toEqual([])
   })
 
   it('are booked with it where they were planned before, and are not once it is kept no more', async () => {

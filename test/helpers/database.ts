@@ -5,6 +5,7 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import pg from 'pg'
 import { afterAll, beforeAll } from 'vitest'
 import { declaredMigrations, migrate } from '@fairgarden/distribution/migrations'
+import { aheadBy } from './clock.ts'
 
 export const ROOT = path.resolve(import.meta.dirname, '..', '..')
 
@@ -38,10 +39,20 @@ export const useDatabase = ({ migrated = true } = {}) => {
     await client.query(said).finally(() => client.end())
   }
 
+  /** A server goes by a clock of its own, and an embedded one by this process's: what asks it for the time is given the test's. */
+  const setClock = async (url: string) => {
+    if (aheadBy() === 0) return
+    const client = new pg.Client({ connectionString: url })
+    await client.connect()
+    const told = ['now', 'clock_timestamp'].map((which) => `create function public.${which}() returns timestamptz language sql as $$ select pg_catalog.${which}() + interval '${aheadBy()} milliseconds' $$;`)
+    await client.query(`${told.join('\n')} alter database ${name} set search_path = public, pg_catalog`).finally(() => client.end())
+  }
+
   beforeAll(async () => {
     if (SERVER) {
       await onServer(`create database ${name}`)
       database.url = Object.assign(new URL(SERVER), { pathname: `/${name}` }).href
+      await setClock(database.url)
     } else {
       pglite = await PGlite.create()
       server = new PGLiteSocketServer({ db: pglite, port: 0, host: '127.0.0.1', maxConnections: 8 })

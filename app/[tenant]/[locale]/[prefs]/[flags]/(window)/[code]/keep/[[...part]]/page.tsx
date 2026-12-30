@@ -210,6 +210,7 @@ export default async function KeepPage(props: Props) {
       path={href(`/api/v1alpha1/meetings/${code}/screen`, place)}
       steps={await listOfSteps(kept, names)}
       page={page}
+      returnTo={on.page}
       beside={
         isHeld && first !== 'people' && looking !== 'roll' ? (
           <Button size="sm" nativeButton={false} render={<Link href={`/${code}/keep/people`} />}>
@@ -225,7 +226,7 @@ export default async function KeepPage(props: Props) {
     >
       <Keeping press={press.bind(null, place, code, below)} on={on} says={await saysHere()}>
         {hasNoBox ? <AnewWithoutScript /> : null}
-        {isHeld && !saysHowMany ? <TooFew held={held} /> : null}
+        {isHeld && !saysHowMany ? <TooFew kept={kept} /> : null}
         {await body()}
         {noted ? <ItemNotes kept={kept} item={noted} /> : null}
         {hasQueue ? <Queue kept={kept} /> : null}

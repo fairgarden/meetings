@@ -7,8 +7,10 @@ import type { BlankAsked, DocumentAsked, Filled } from './blanks.ts'
 import type { CorrectedAt, Does, Ended, Further, Replaced, Settled, Tie, WaySays, WayState } from './decisions/kinds.ts'
 import type { About } from './emails.ts'
 import type { AfterStep, Approval, AskedOf, Attendance, Belongs, Booker, BookingState, Effect, ItemKind, ItemState, MailingKind, MeetingKind, MeetingState, NobodyOpens, NoticeSaid, Opener, Outcome, PlaceIs, PlaceUse, Recommending, Recommends, Reported, Restroom, Said, Task, Told, Wheelchair, WorkFor } from './kinds.ts'
-import type { Before, Correction, InRecord, InWay, MotionState, Over, QuorumSeen, RollAnswer, SaidBy, Shown, Suggested, ToldOfVote, WhyNot } from './live/kinds.ts'
+import type { Before, Correction, InRecord, InWay, MotionState, Needs, Over, QuorumSeen, RollAnswer, SaidBy, Shown, Suggested, ToldOfVote, WhyNot } from './live/kinds.ts'
+import type { Worded } from './live/rewording.ts'
 import type { Approved, Changes, EditionKind, Minutes, Right, SinceSent } from './minutes/kinds.ts'
+import type { HeldTo } from './matters.ts'
 import type { MotionKind, Takes } from './order/motions.ts'
 import type { Method } from './order/votes.ts'
 import type { RevocationKind } from './revocations.ts'
@@ -181,6 +183,8 @@ export const meetings = pgTable(
     rosterAt: at('roster_at'),
     /** How many of them have no account, so that nothing can be sent to them and they are not among the attendees. */
     withoutAccount: integer('without_account').notNull().default(0),
+    /** How many members are suspended, who are on no list here: only how many. Null where nobody has said that. */
+    suspended: integer('suspended'),
     /** How many have to be there, by what the documents said as it began, or else by the book. */
     quorum: integer('quorum'),
     /** What that was worked out from, and whether there ever were as many. */
@@ -352,6 +356,8 @@ export const items = pgTable(
     /** Whose approval that takes before it is on this agenda, as procedure last said; and whether everybody has to have had its exact words before the meeting. Null where it has not said. */
     approvals: jsonb('approvals').$type<Approval[]>(),
     wordForWord: boolean('word_for_word'),
+    /** What a vote on it is held to, and from which day it counts. Null where procedure has not said. */
+    heldTo: jsonb('held_to').$type<HeldTo>(),
     /** The meeting whose minutes these are, by its code. */
     minutesOf: text('minutes_of'),
     /** The item of an earlier meeting it was carried over from. */
@@ -559,6 +565,8 @@ export const motions = pgTable(
     wordsFirst: text('words_first'),
     /** How it read as it was adopted: what is made of it later changes nothing in this. */
     wordsAdopted: text('words_adopted'),
+    /** What was voted on, once the words are put right after the meeting: the documents are asked about that. Null for as long as they are what they were. */
+    wordsVotedOn: jsonb('words_voted_on').$type<Worded>(),
     /** What was said for the blanks in it. */
     suggested: jsonb('suggested').$type<Suggested[]>().notNull().default([]),
     /** The blanks whose suggestions are voted on the other way round. */
@@ -574,6 +582,8 @@ export const motions = pgTable(
     /** What it takes, where the documents ask for another vote than the book, and in what words of theirs. */
     takes: text('takes').$type<Takes>(),
     asks: text('asks'),
+    /** How many votes that is, of those who are there, and what the documents ask besides: from when it is put to a vote. */
+    needs: jsonb('needs').$type<Needs>(),
     /** Everybody was told beforehand that it would be proposed. */
     told: boolean('told').notNull().default(false),
     /** It would change the bylaws, which takes that everybody had these very words. */
@@ -585,7 +595,11 @@ export const motions = pgTable(
     for: integer('for'),
     against: integer('against'),
     abstained: integer('abstained'),
+    /** How many who may vote took part in it: whoever was there, and whoever voted from home. Null where nobody had written down who was there. */
+    takingPart: integer('taking_part'),
     outcome: text('outcome').$type<Outcome>(),
+    /** Enough voted for it, and it doesn't count: why, in the documents' words. */
+    unmet: jsonb('unmet').$type<string[]>(),
     /** What the chair said of it, in their words: how a point of order was decided. */
     ruling: text('ruling'),
     /** Why it came to nothing here, where nobody said that in words. */
@@ -957,7 +971,7 @@ export const ways = pgTable(
     /** The meeting that said, as it approved the minutes, that this is not what was decided: and whether it said what is, so that nobody has to look at it once more. */
     corrected: jsonb('corrected').$type<CorrectedAt>(),
     further: jsonb('further').$type<Further>(),
-    /** Who said that something decided later took its place. */
+    /** Something decided later took its place. */
     replaced: jsonb('replaced').$type<Replaced>(),
   },
   (table) => [

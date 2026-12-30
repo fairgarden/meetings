@@ -8,7 +8,7 @@ import { db } from './db.ts'
 import { decisionsAfter, sendDecisions } from './decisions/telling.ts'
 import { sendAfter, sendEmails } from './emails.ts'
 import { logError } from './log.ts'
-import { mailAfter, sendMailings } from './mailings.ts'
+import { keepMailing, mailAfter, sendMailings } from './mailings.ts'
 import { now } from './outbox.ts'
 import { referralsAfter, seeToReferrals } from './referrals/telling.ts'
 import { emails, mailings, referrals, steps, tellings, ways } from './schema.ts'
@@ -17,8 +17,10 @@ import { resolveSite, siteToDo, type Site } from './site.ts'
 /** Once whoever came by has their answer, what is to be sent goes: see `outbox.ts`. */
 export const afterwards = (site: Site): void => {
   after(async () => {
+    // Whoever finds that some of it can't be sent goes on with what can't wait, beside all the rest.
+    const isLeft = await mailAfter(site)
+    if (isLeft) after(() => keepMailing(site))
     await sendAfter(site)
-    await mailAfter(site)
     await tellAfter(site)
     await stepsAfter(site)
     await decisionsAfter(site)
@@ -29,7 +31,7 @@ export const afterwards = (site: Site): void => {
 }
 
 /** Each by itself: that one can't be sent keeps nothing from the others. */
-const each = (what: () => Promise<void>) => what().catch((error: unknown) => logError('[meetings] what was due could not be done', error))
+const each = (what: () => Promise<unknown>): Promise<unknown> => what().catch((error: unknown) => logError('[meetings] what was due could not be done', error))
 
 /** The same on every site there is, as far as anything is due there. */
 export const doAllThatIsDue = async (at: Site | undefined): Promise<void> => {
@@ -59,7 +61,7 @@ export const doAllThatIsDue = async (at: Site | undefined): Promise<void> => {
 }
 
 /**
- * `/api/webhooks/due`: that, for a schedule to call every few minutes, so that
+ * `/api/webhooks/due`: that, for a schedule to call now and then, so that
  * nothing waits for somebody to come by. Who asks is nothing to it: it is told
  * nothing, and nothing is done sooner than its time.
  */

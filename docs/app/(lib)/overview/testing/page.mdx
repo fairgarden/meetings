@@ -21,6 +21,19 @@ On GitHub the unit tests run both ways, at the same time. The service is built o
 `pnpm test:e2e:build`, and the browser tests run in two parts, each with that build and
 `E2E_SKIP_BUILD=1`.
 
+## What day it is
+
+A meeting is on a day where the garden is, and the computer can be anywhere: on a server it is mostly
+on UTC, where the next day begins in the garden's evening. So the test files that go by days, which
+`vitest.config.ts` lists, never run on today's date. They run on each day in `test/helpers/clock.ts`, with the time
+zone the computer has there: the end of a year, the night the clocks change, and a computer that is a day ahead.
+
+To have every test on a day of your own:
+
+```bash
+TEST_NOW=2028-02-29T17:00:00Z TZ=Pacific/Auckland pnpm test
+```
+
 ## Anybody presses anything
 
 `test/anything.test.ts` holds one meeting after another in which several people press whatever there is, in any
@@ -38,6 +51,29 @@ Which button comes next goes by a number, so whatever is found can be done again
 | --- | --- |
 | `FG_MEETINGS_TEST_MANY` | How many meetings. Eight, where nothing is said |
 | `FG_MEETINGS_TEST_FIRST` | The number of the first. A test that fails has it in its name |
+
+## Anything put right, in any order
+
+`test/corrections-together.test.ts` has one made-up meeting after another whose minutes have up to four things
+wrong in them: an answer to a roll call, a count, the votes for somebody, who was there, how many were
+suspended, a name, or an amount. Each is put right by the secretary, as a suggestion, or at the meeting
+that approves the minutes, in any order. Some are rejected first, opened again, put back, or said
+twice, and now and then nobody can read the documents.
+
+In the end the record and the minutes are the same as those of that meeting where all of it was
+written down right from the start. If there is something that can be neither agreed to nor said again,
+the test fails too.
+
+| | |
+| --- | --- |
+| `FG_MEETINGS_TEST_TOGETHER` | How many meetings. 48, where nothing is said |
+| `FG_MEETINGS_TEST_FIRST` | The number of the first |
+
+## What is drawn where
+
+What is only there in a browser, as `useLocale` or `useState`, fails on the server, and one that shows rarely isn't in
+any browser test. So `test/hooks-on-the-server.test.ts` begins with each page, goes through all that it
+imports up to where a file says `'use client'`, and names the line that calls such a thing before that.
 
 ## The stand-ins
 
@@ -69,6 +105,18 @@ things, its quorum, its officers, and its committees, one of which has a day it 
 has what they say about spending, projects, and events too. The
 tests build and sign them as a deployment would, which takes the `opa` command; `fg-policy` fetches it
 where it is missing. The browser tests run a production build that goes by them.
+
+### What other organizations' documents say
+
+`test/organizations` has seventeen more organizations, made by Procedure's own questions: more than half,
+two-thirds, or three-quarters, of the votes, of those there, or of everybody; and a quorum in one place, in
+another, in both, or in none. `documents.br` is what each of them says as a policy, and `answers.json` what Procedure
+says of the same votes. `test/live-rules.test.ts` and `test/counts-or-not.test.ts` hold this app to that, at the edge of each and one short of
+it, and what a page says that a vote takes to what comes of it. To make them again from a checkout of Procedure:
+
+```bash
+node test/organizations/make.ts ../procedure
+```
 
 ## Ports
 

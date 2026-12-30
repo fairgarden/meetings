@@ -5,11 +5,11 @@ import type { Filled, Value } from '@fairgarden/meetings/lib/blanks'
 import { db } from '@fairgarden/meetings/lib/db'
 import { actionsOf } from '@fairgarden/meetings/lib/decisions/actions'
 import { canTakeItsPlace, NONE_OF_THEM, replaceWith, tookItsPlace } from '@fairgarden/meetings/lib/decisions/later'
-import { agree, archive, askAgain, choose, digestOfWay, end, giveTo, goFurther, leave, settleAgainst, takeItsPlace } from '@fairgarden/meetings/lib/decisions/carrying'
+import { agree, archive, askAgain, choose, digestOfWay, end, giveTo, goFurther, leave, settle, settleAgainst, takeItsPlace } from '@fairgarden/meetings/lib/decisions/carrying'
 import { chosenBefore } from '@fairgarden/meetings/lib/decisions/choosing'
 import { findDecisions, type Looked } from '@fairgarden/meetings/lib/decisions/finding'
 import type { Does, ServiceAction, Setting, Tie } from '@fairgarden/meetings/lib/decisions/kinds'
-import { leftBefore, leftInWords, waitingFor } from '@fairgarden/meetings/lib/decisions/left'
+import { isLeft, leftBefore, leftInWords, leftOf, notInForceOf, waitingFor } from '@fairgarden/meetings/lib/decisions/left'
 import { lookAt } from '@fairgarden/meetings/lib/decisions/looking'
 import { meaningOf } from '@fairgarden/meetings/lib/decisions/meaning'
 import { decisionsIn, type Decision, type Way } from '@fairgarden/meetings/lib/decisions/reading'
@@ -176,12 +176,47 @@ describe('what is there by itself', () => {
       ['people', 'untold', ['Dan W.'], 0],
       ['documents', 'officer', [], 1],
     ])
+    // Nobody who kept the meeting has anything to do about it, and it isn't in force: an officer puts it there, in procedure.
+    const change = async () => (await all(its.code)).filter(({ id }) => id === its.ids[1])
+    expect((await change()).map(isLeft)).toEqual([false])
+    expect((await change()).flatMap(notInForceOf)).toEqual([{ decision: its.ids[1], title: expect.any(String), url: expect.stringMatching(/^https?:.*\/drafts\/plot-sizes$/), isReady: true }])
+    // The two who kept the meeting are asked to see to it, on their first page and once a week.
+    const waits = async (who: Who) => (await waitingFor(site, who, [], 'en')).forOfficer.map(({ meeting, count }) => [meeting.code, count])
+    expect([await waits(ana), await waits(ben), await waits(finn)]).toEqual([[[its.code, 1]], [[its.code, 1]], []])
+    const weekly = () => emailFor(site, { sub: 'ana', about: { what: 'decisions-left', code: its.code } })
+    const both = (await weekly())!
+    // Who holds the position is still to be told: that has the subject, and the change is in it.
+    expect([both.subject, both.text.replace(/\s+/g, ' ').includes('A change to your documents was adopted, and waits for an officer to put it into force in Procedure.')]).toEqual([expect.stringMatching(/^One decision is not carried out yet: /), true])
     neighbors.drafts.get('plot-sizes')!.state = 'adopted'
     await lookAt(site, ben, its.ids[1], 'en')
+    expect((await change()).flatMap(notInForceOf)).toEqual([])
+    expect([await waits(ana), (await weekly())!.text.includes('waits for an officer')]).toEqual([[], false])
     // In force, and current until its minutes are approved.
     expect(await stands(its.ids[1])).toEqual(['in-force', null])
     await database.pool.query("insert into meetings_minutes (tenant, meeting, approved_at) values ($1, $2, now()) on conflict (tenant, meeting) do update set approved_at = now()", [TENANT, its.code])
     expect(await stands(its.ids[1])).toEqual(['in-force', 'in-force'])
+  })
+})
+
+describe('a change to the documents that was adopted', () => {
+  it('waits for an officer once it waits for nothing else, and the two hear of it though nothing else is left', async () => {
+    const its = await noticed({ kind: 'amendment', title: 'Smaller plots', motion: null, draft: 'plot-sizes', about: null, mover: 'dan' })
+    const [item] = its.ids
+    await counted(its, item, ['5', '1'])
+    await tellVotes(site, its.code)
+    await over(its)
+    const waits = async () => {
+      const [its_] = await all(its.code)
+      return [its_.stands, notInForceOf(its_).map(({ isReady }) => isReady), await leftOf(site, (await meetingAt(TENANT, its.code))!, 'en')]
+    }
+    const weekly = () => emailFor(site, { sub: 'ana', about: { what: 'decisions-left', code: its.code } })
+    expect(await waits()).toEqual(['officer', [true], { left: 0, forOfficer: 1 }])
+    expect((await weekly())!.subject).toMatch(/^A change to your documents is not in force yet: /)
+    // Somebody still has to approve it: it isn't in force, and there is nothing for an officer to do yet.
+    await database.pool.query(`update meetings_ways set says = jsonb_set(says, '{state}', '"waiting"') where item = $1`, [item])
+    expect(await waits()).toEqual(['waiting', [false], { left: 0, forOfficer: 0 }])
+    expect((await waitingFor(site, ben, [], 'en')).forOfficer).toEqual([])
+    expect(await weekly()).toBeUndefined()
   })
 })
 
@@ -254,7 +289,8 @@ describe('a value in the documents', () => {
         noticedOn: TODAY(),
         motion: { title: 'Dues', text: 'That the dues be $30 a year.', movedBy: 'Dan W.' },
         minutes: `${SITE_URL}/${its.code}/minutes`,
-        vote: { method: 'counted', adopted: true, present: 6, entitled: 6, inFavor: 5, against: 1 },
+        // Two are members and have made no account: they count among those who could vote.
+        vote: { method: 'counted', adopted: true, present: 6, entitled: 8, inFavor: 5, against: 1 },
         applies: { kind: 'setting', setting: 'dues/amount', value: 30 },
       },
     ])
@@ -275,6 +311,62 @@ describe('a value in the documents', () => {
     neighbors.decides.today = () => day
     await lookAt(site, ben, its.ids[0], 'en')
     expect(await stands(its.ids[0])).toEqual(['officer', null])
+  })
+
+  it('is told in the order it was decided in, and not in that of the agenda, though the first of them did not get there', async () => {
+    const its = await begun(...(await Promise.all([30, 35, 40].map(async (money) => own(`the dues be $${money} a year.`, { changes: [await tied({ value: to(money) })] })))))
+    for (const nth of [2, 0, 1]) await adopts(its, its.ids[nth])
+    let isLost = false
+    neighbors.instead = ({ body }) => {
+      if (isLost || body?.spec?.applies?.value !== 40) return undefined
+      isLost = true
+      return { status: 503 }
+    }
+    await over(its)
+    // Those that wait for it are asked for now and then.
+    for (let nth = 0; nth < 3; nth += 1) await again()
+    expect([isLost, told().map(({ applies }) => applies.value)]).toEqual([true, [40, 30, 35]])
+  })
+
+  /** What nothing gets through for, however often it is tried. */
+  const isLost = (lost: (spec: Record<string, any>) => boolean) => {
+    const its = { is: true, tried: 0 }
+    neighbors.instead = ({ body }) => {
+      if (!its.is || !body?.spec || !lost(body.spec)) return undefined
+      its.tried += 1
+      return { status: 503 }
+    }
+    return its
+  }
+
+  it('is not told any more once the later one was, where the first of them did not get there for long: the later one is what holds, and the page says so', async () => {
+    const its = await begun(...(await Promise.all([30, 35].map(async (money) => own(`the dues be $${money} a year.`, { changes: [await tied({ value: to(money) })] })))))
+    for (const id of its.ids) await adopts(its, id)
+    const lost = isLost(({ applies }) => applies?.value === 30)
+    await over(its)
+    for (let nth = 0; nth < 3; nth += 1) await again()
+    expect((await wayOf(its.ids[1])).toldAt).toBeNull()
+    for (let nth = 0; nth < 8; nth += 1) await again()
+    lost.is = false
+    neighbors.kept.length = 0
+    await again()
+    await again()
+    // It was told before that, and nobody hears of the first one after it.
+    expect(told()).toEqual([])
+    expect((await wayOf(its.ids[1])).toldAt).not.toBeNull()
+    expect((await stands(its.ids[0]))[0]).toBe('replaced')
+    expect(await tookItsPlace(site, ben, (await meetingAt(TENANT, its.code))!, await wayOf(its.ids[0]), 'en')).toMatchObject({ id: its.ids[1] })
+  })
+
+  it('goes at once where the first of them is from another day on: then both hold, each from its own', async () => {
+    const its = await begun(own('the dues be $30 a year from then on.', { changes: [await tied({ begins: { is: IN(40), says: 'then' } })] }), own('the dues be $35 a year.', { changes: [await tied({ value: to(35) })] }))
+    for (const id of its.ids) await adopts(its, id)
+    const lost = isLost(({ applies }) => applies?.value === 30)
+    await over(its)
+    expect((await wayOf(its.ids[1])).toldAt).not.toBeNull()
+    lost.is = false
+    await again()
+    expect([(await wayOf(its.ids[0])).toldAt, (await wayOf(its.ids[0])).replaced]).toEqual([expect.any(Date), null])
   })
 
   it('goes by the blank it was tied to, as that was filled in at the meeting', async () => {
@@ -403,12 +495,12 @@ describe('a value in the documents', () => {
   it('that nobody objected to says who was there, and waits where that was too few', async () => {
     const its = await begun(own('the dues be $30 a year.', { changes: [await tied()] }))
     const { attendees } = await now(its.code)
-    for (const { id, account } of attendees) if (account && ['eva', 'finn'].includes(account)) await its.press('mark', { person: id, as: 'absent' })
-    neighbors.decides.quorum = 5
+    for (const { id, account } of attendees) if (account === 'eva') await its.press('mark', { person: id, as: 'absent' })
+    neighbors.decides.quorum = 6
     await adopts(its, its.ids[0], 'consent')
     await over(its)
-    expect(told()[0].vote).toEqual({ method: 'consent', adopted: true, present: 4, entitled: 6 })
-    expect([await stands(its.ids[0]), (await wayOf(its.ids[0])).says!.missing]).toEqual([['waiting', null], ['Nobody objected, and 4 of 6 was there.']])
+    expect(told()[0].vote).toEqual({ method: 'consent', adopted: true, present: 5, entitled: 8 })
+    expect([await stands(its.ids[0]), (await wayOf(its.ids[0])).says!.missing]).toEqual([['waiting', null], ['Nobody objected, and 5 of 8 was there.']])
   })
 
   it('is somebody else’s to put back where something else is in force by now, and is never told again', async () => {
@@ -558,7 +650,7 @@ describe('what a service does', () => {
     await over(its)
     await choose(site, ben, its.ids[0], await suspends())
     await both(its.code, its.ids[0])
-    expect(asked()[0].vote).toEqual({ for: 4, against: 1, present: 6, entitled: 6 })
+    expect(asked()[0].vote).toEqual({ for: 4, against: 1, present: 6, entitled: 8 })
   })
 
   it('that it doesn’t do says why, in its own words, and is asked for again only by somebody', async () => {
@@ -576,6 +668,89 @@ describe('what a service does', () => {
     expect(await stands(id)).toEqual(['done', null])
     // What is new since is a telling of its own, as it looks at one that it has refused again.
     expect(asked().map(({ revision }) => revision)).toEqual([1, 2])
+  })
+
+  const suspension = async (member: string, more: Partial<Extract<Tie, { what: 'service' }>> = {}): Promise<Tie[]> => [{ what: 'service', action: await action('put-on-hold'), values: { member: { is: member, says: member }, because: { is: 'As agreed.', says: 'As agreed.' } }, ...more }]
+  const lift = async (member: string) => suspension(member, { action: { ...(await action('put-on-hold')), id: 'take-off-hold', title: 'End a suspension' } })
+  /** Two of them about somebody, and the first doesn't get there for longer than the second waits. */
+  const outOfOrder = async (first: Tie[], second: Tie[]) => {
+    const { membership } = neighbors.does.actions
+    neighbors.does.actions = { membership: [...membership, { ...membership.find(({ id }) => id === 'put-on-hold')!, id: 'take-off-hold', title: 'End a suspension' }] }
+    const its = await begun(own('the first be so.', { changes: first }), own('the second be so.', { changes: second }))
+    for (const id of its.ids) await adopts(its, id)
+    let isGone = true
+    neighbors.instead = ({ body }) => (isGone && body?.spec?.action === 'put-on-hold' && body.spec.values.member === 'finn' && body.spec.values.because === 'As agreed.' ? { status: 503 } : undefined)
+    await over(its)
+    for (const id of its.ids) await both(its.code, id)
+    const sooner = (await wayOf(its.ids[1])).toldAt !== null
+    for (let nth = 0; nth < 10; nth += 1) await again()
+    isGone = false
+    await again()
+    await again()
+    return { ...its, sooner }
+  }
+
+  it('about one person doesn’t wait for what it does about another', async () => {
+    const { ids, sooner } = await outOfOrder(await suspension('finn'), await suspension('eva'))
+    expect(sooner).toBe(true)
+    expect(await Promise.all(ids.map((id) => stands(id)))).toEqual([['done', null], ['done', null]])
+  })
+
+  it('about the same person has somebody say whether the first still holds, where the second went before it and isn’t all of it', async () => {
+    const { ids, code } = await outOfOrder(await suspension('finn'), await lift('finn'))
+    expect([asked().map(({ action: does }) => does), await Promise.all(ids.map((id) => stands(id)))]).toEqual([['take-off-hold'], [['refused', null], ['done', null]]])
+    const [first] = await waysOf(ids[0])
+    expect(first).toMatchObject({ problem: 'LaterFirst', toldAt: null, replaced: null })
+    expect(await tookItsPlace(site, ben, (await meetingAt(TENANT, code))!, first, 'en')).toMatchObject({ id: ids[1] })
+    // Nothing more comes of it where whoever kept the meeting says that the second took its place: no app hears of it, however often it is looked at.
+    await expect(replaceWith(site, finn, ids[0], first.id, null, 'en')).rejects.toThrow(why('not-yours'))
+    await replaceWith(site, ben, ids[0], first.id, null, 'en')
+    await sendDecisions(site)
+    await settle(site, code)
+    await again()
+    expect([asked().length, await stands(ids[0]), (await wayOf(ids[0])).replaced]).toEqual([1, ['replaced', 'replaced'], { by: 'ben', at: expect.any(String), later: ids[1] }])
+    expect((await all(code)).map(({ each }) => each)).toEqual([['replaced'], ['done']])
+  })
+
+  it('about the same person is told in place of the second where somebody asks for it again', async () => {
+    const { ids } = await outOfOrder(await suspension('finn'), await lift('finn'))
+    await askAgain(site, ben, ids[0], (await wayOf(ids[0])).id)
+    await sendDecisions(site)
+    expect([asked().map(({ action: does }) => does), (await stands(ids[0]))[0]]).toEqual([['take-off-hold', 'put-on-hold'], 'done'])
+  })
+
+  it.each([['isn’t all of it', 'lift'], ['is all of it', 'anew']])('about the same person is told after all where the second %s, and is put right as lost', async (_, which) => {
+    const { ids, code } = await outOfOrder(await suspension('finn'), which === 'lift' ? await lift('finn') : await suspension('finn', { values: { member: { is: 'finn', says: 'Finn L.' }, because: { is: 'As they asked.', says: 'As they asked.' } } }))
+    expect((await stands(ids[0]))[0]).toBe(which === 'lift' ? 'refused' : 'replaced')
+    await database.pool.query("update meetings_items set outcome = 'lost' where id = $1", [ids[1]])
+    await database.pool.query("update meetings_motions set outcome = 'lost' where item = $1", [ids[1]])
+    await settle(site, code)
+    await sendDecisions(site)
+    await again()
+    expect(asked().at(-1)).toMatchObject({ action: 'put-on-hold', values: { because: 'As agreed.' } })
+    expect([(await stands(ids[0]))[0], (await wayOf(ids[0])).says?.later]).toEqual(['done', undefined])
+  })
+
+  it('about the same person is over where the second does all of it anew, and waits for somebody where it had more in it', async () => {
+    const [member, because, until] = [{ is: 'finn', says: 'Finn L.' }, { is: 'As they asked.', says: 'As they asked.' }, { is: IN(40), says: 'then' }]
+    const second = await suspension('finn', { values: { member, because } })
+    const { ids } = await outOfOrder(await suspension('finn'), second)
+    expect([(await stands(ids[0]))[0], (await stands(ids[1]))[0]]).toEqual(['replaced', 'done'])
+    const more = await outOfOrder(await suspension('finn', { values: { member, because: { is: 'As agreed.', says: 'As agreed.' }, until } }), second)
+    expect([(await stands(more.ids[0]))[0], (await stands(more.ids[1]))[0]]).toEqual(['refused', 'done'])
+  })
+
+  it('about the same person is told again where it was refused for want of the first', async () => {
+    let isSuspended = false
+    neighbors.does.refuses = ({ action: does }) => {
+      if (does === 'take-off-hold' && !isSuspended) return { reason: 'NotSuspended', message: 'Nobody has suspended them.' }
+      isSuspended = does === 'put-on-hold'
+      return undefined
+    }
+    const { ids, sooner } = await outOfOrder(await suspension('finn'), await lift('finn'))
+    expect(sooner).toBe(false)
+    expect([isSuspended, await Promise.all(ids.map((id) => stands(id)))]).toEqual([false, [['done', null], ['done', null]]])
+    expect(asked().filter(({ action: does }) => does === 'take-off-hold').map(({ revision }) => revision)).toEqual([1, 2])
   })
 
   it('that can’t be undone waits for the minutes, and is told with a higher number then', async () => {
@@ -746,9 +921,11 @@ describe('once the minutes are approved', () => {
         await next.anHourLater()
         await sendDecisions(site)
       }
-      return { ...its, id, uid, putRight, vote: { heldOn: TODAY(), meeting: { id: next.code, startedAt: expect.stringMatching(/Z$/) }, minutes: `${SITE_URL}/${next.code}/minutes`, vote: { method: 'consent', adopted: true, present: 6, entitled: 6 } } }
+      return { ...its, id, uid, putRight, vote: { heldOn: TODAY(), meeting: { id: next.code, startedAt: expect.stringMatching(/Z$/) }, minutes: `${SITE_URL}/${next.code}/minutes`, vote: { method: 'consent', adopted: true, present: 6, entitled: 8 } } }
     }
-    const inBlanks = async () => ({ mover: 'dan', filled: filled('dues', 'the dues be [how much] a year from [date] on.', { 'how much': usd(30), date: { date: '2027-03-01' } }, { changes: [{ what: 'setting', setting: await dues(), value: { blank: 'how much' }, begins: { blank: 'date' } }] }) })
+    /** March of next year: a day that is over by then is none to begin on. */
+    const YEAR = Number(TODAY().slice(0, 4)) + 1
+    const inBlanks = async () => ({ mover: 'dan', filled: filled('dues', 'the dues be [how much] a year from [date] on.', { 'how much': usd(30), date: { date: `${YEAR}-03-01` } }, { changes: [{ what: 'setting', setting: await dues(), value: { blank: 'how much' }, begins: { blank: 'date' } }] }) })
     const values = () => told().map(({ revision, applies, effectiveOn }) => [revision, applies.value, effectiveOn])
 
     it('has the two look again where the words are the meeting’s own, and it goes with the vote on that once it is in force', async () => {
@@ -767,8 +944,8 @@ describe('once the minutes are approved', () => {
 
     it('goes by itself where only the amount is another', async () => {
       const { id, putRight, vote } = await voted(await inBlanks(), true)
-      await putRight('the dues be $35 a year from March 1, 2027 on.')
-      expect([values(), told()[1].corrected]).toEqual([[[1, 30, '2027-03-01'], [2, 35, '2027-03-01']], vote])
+      await putRight(`the dues be $35 a year from March 1, ${YEAR} on.`)
+      expect([values(), told()[1].corrected]).toEqual([[[1, 30, `${YEAR}-03-01`], [2, 35, `${YEAR}-03-01`]], vote])
       expect(await stands(id)).toEqual(['in-force', null])
       await again()
       expect(told()).toHaveLength(2)
@@ -776,15 +953,15 @@ describe('once the minutes are approved', () => {
 
     it('changes nothing in the documents where only the day is another', async () => {
       const { id, putRight, vote } = await voted(await inBlanks(), true)
-      await putRight('the dues be $30 a year from March 15, 2027 on.')
-      expect([values(), told()[1].corrected]).toEqual([[[1, 30, '2027-03-01'], [2, 30, '2027-03-15']], vote])
+      await putRight(`the dues be $30 a year from March 15, ${YEAR} on.`)
+      expect([values(), told()[1].corrected]).toEqual([[[1, 30, `${YEAR}-03-01`], [2, 30, `${YEAR}-03-15`]], vote])
       expect(await stands(id)).toEqual(['in-force', 'in-force'])
     })
 
     it('is told as it is instead, as long as it is not in force', async () => {
       const { id, putRight } = await voted(await inBlanks(), false)
-      await putRight('the dues be $35 a year from March 15, 2027 on.')
-      expect([values(), told()[1].corrected]).toEqual([[[1, 30, '2027-03-01'], [2, 35, '2027-03-15']], undefined])
+      await putRight(`the dues be $35 a year from March 15, ${YEAR} on.`)
+      expect([values(), told()[1].corrected]).toEqual([[[1, 30, `${YEAR}-03-01`], [2, 35, `${YEAR}-03-15`]], undefined])
       expect([(await wayOf(id)).isApprovalTold, await stands(id)]).toEqual([true, ['waiting', null]])
     })
   })

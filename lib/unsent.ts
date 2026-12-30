@@ -56,7 +56,8 @@ export const tryAgain = async (site: Site, code: string, who: Who): Promise<void
   // One that is being printed waits for that, and one that was given a time is seen to by whoever schedules it.
   await database
     .update(mailings)
-    .set({ nextAt: now })
+    // From here on it is tried again as often as at first.
+    .set({ nextAt: now, attempts: 1 })
     .where(and(eq(mailings.tenant, tenant), eq(mailings.meeting, code), inArray(mailings.what, [...TOLD]), isNull(mailings.sentAt), isNull(mailings.takenBackAt), isNull(mailings.goesAt), gt(mailings.attempts, 0), or(isNull(mailings.sentTo), ne(mailings.sentTo, 0)), gt(mailings.expiresAt, now)))
   noteWritten()
   await sendMailings(site)

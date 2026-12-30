@@ -1,5 +1,6 @@
 import { rowText, type TextDiffRow, type TextDiffSegment } from '@fairgarden/design/content/text-diff'
 import { compareTexts } from '../compared.ts'
+import { withWhatCame } from './kinds.ts'
 import type { Pieces, Screen, ShownItem, ShownText } from './screen-shape.ts'
 
 /**
@@ -20,7 +21,7 @@ export type MinutesLine = { decided: string; id: string } | { correction: string
 
 /** The minutes as they are approved: what was decided, each with what was put right about it. */
 export const minutesPages = ({ decided, corrections: all }: Pick<Up, 'decided' | 'corrections'>): MinutesLine[][] => {
-  const corrections = takenIn(all)
+  const corrections = takenIn(all).map(({ about, words, comes }) => ({ about, words: withWhatCame({ words, came: comes ?? undefined }) }))
   const lines: MinutesLine[] = [
     ...(decided ?? []).flatMap(({ id, reads }): MinutesLine[] => [{ decided: reads, id }, ...corrections.filter(({ about }) => about === id).map(({ words }) => ({ correction: words, about: id }))]),
     ...corrections.filter(({ about }) => about === null || !decided?.some(({ id }) => id === about)).map(({ words }) => ({ correction: words, about: null })),
@@ -231,18 +232,27 @@ export const crowdOf = (lines: number): 'few' | 'some' | 'many' | 'most' => (lin
 /** How many lines of a list are as high as what is under a title, and how much of one each committee's name takes. */
 const HIGH = 9
 const A_NAME = 1.5
-/** The same for what committees are to do, where each has its name and columns of its own under that. */
-export const crowdOfWork = (work: readonly { tasks: readonly string[] }[]): ReturnType<typeof crowdOf> => {
+/** What is over that list, or under it: each a sentence of so many letters a line, with the room around it. */
+const LETTERS_BESIDE = 85
+const AROUND = 0.6
+/** Several things in one sentence. Where one of them has a comma of its own, as "raking the leaves, in January", a semicolon is what tells them apart. */
+export const oneByOne = (things: readonly string[], locale: string): string => (things.length > 1 && things.some((one) => one.includes(',')) ? things.join('; ') : new Intl.ListFormat(locale).format(things))
+/** How many lines what is said beside the work of committees takes: what was taken out of it, since when it is there, how it is voted on, what became of it, and what there is to read. */
+export const linesBesideWork = ({ apart, since, isAtOnce, item: { outcome, documents, photos } }: Pick<Up, 'apart' | 'since' | 'isAtOnce'> & { item: Pick<ShownItem, 'outcome' | 'documents' | 'photos'> }): number =>
+  [apart, since].reduce((sum, said) => sum + (said ? Math.ceil(said.length / LETTERS_BESIDE) + AROUND : 0), 0) + [isAtOnce && outcome === null, outcome !== null, documents + photos > 0].filter(Boolean).length * (1 + AROUND)
+/** How large a list is of what committees are to do, where each has its name and columns of its own under that. `beside` is how many lines there are besides. */
+export const crowdOfWork = (work: readonly { tasks: readonly string[] }[], beside = 0): ReturnType<typeof crowdOf> => {
+  const rest = HIGH - beside
   const high = (columns: number, letters: number) =>
     work.reduce((sum, { tasks }) => {
       const lines = tasks.map((task) => Math.ceil(task.length / letters))
       return sum + A_NAME + Math.max(...lines, Math.ceil(lines.reduce((all, one) => all + one, 0) / columns))
     }, 0)
-  return high(1, 80) <= HIGH ? 'few' : high(2, 40) <= HIGH ? 'some' : high(3, 36) <= HIGH + 2 ? 'many' : 'most'
+  return high(1, 80) <= rest ? 'few' : high(2, 40) <= rest ? 'some' : high(3, 36) <= rest + 2 ? 'many' : 'most'
 }
 
 /** How many names there is room for at most on one screen, and beside whoever is called in a vote. */
-export const NAMES = { roll: 45, vote: 33 } as const
+export const NAMES = { roll: 36, vote: 33 } as const
 /** A long list of names in parts: the one with whoever is called now, and the last once everybody was. */
 export const namesAt = <Name>(names: readonly Name[], called: number, most: number): { names: readonly Name[]; page: number; pages: number } => {
   const pages = Math.max(1, Math.ceil(names.length / most))
@@ -250,6 +260,9 @@ export const namesAt = <Name>(names: readonly Name[], called: number, most: numb
   const page = called < 0 ? pages - 1 : Math.floor(called / each)
   return { names: names.slice(page * each, (page + 1) * each), page, pages }
 }
+
+/** How large an agenda is with what waits for it under it: one list as large as the other. */
+export const crowdOfAgenda = ({ items, asked }: Pick<Screen, 'items' | 'asked'>): ReturnType<typeof crowdOf> => crowdOf(linesOf(items) + (asked.length > 0 ? 1 + linesOf(asked.map((one) => ({ ...one, section: null }))) : 0))
 
 const LETTERS_A_LINE = 44
 /** How many lines the agenda takes, with a line for each section. */

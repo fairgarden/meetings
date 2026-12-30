@@ -35,10 +35,34 @@
 
 ## What there is
 
-`/{code}/keep`, `/{code}/live`, and `/{code}/screen` are [a meeting while it is
-held](/overview/holding), and `/{code}/pass` is [the device that goes
-round](/overview/ballots#the-device-that-goes-round). They fill the window, with no bar and no
-sidebar, since one of them is on a wall and the others are on phones.
+| Page | |
+| --- | --- |
+| `/` | The meetings to come |
+| `/new` | [Schedule one](/overview/planning) |
+| `/{code}` | One meeting: when and where it is, its agenda, and whether you can come |
+| `/{code}/add` | Ask for [something on the agenda](/overview/agenda), by [what it is for](/overview/motions#making-one) |
+| `/{code}/items/{id}` | One item, with everything there is to read about it |
+| `/{code}/items/{id}/change` | [All that a draft would change](/overview/corrections#how-it-was-written-down), before the vote on it |
+| `/{code}/items/{id}/ballot` | [Vote from home](/overview/ballots#voting-from-home), where the documents let somebody |
+| `/{code}/ballots/{ballot}` | [The ballots on paper](/overview/ballots#on-paper), to print |
+| `/{code}/agenda` | Put the agenda in order |
+| `/{code}/place` | [Book the place](/overview/place) |
+| `/{code}/notice` | Read [the notice](/overview/notice), and schedule or send it |
+| `/{code}/print` | The notice and the agenda on paper |
+| `/{code}/minutes` | [The minutes](/overview/minutes), once it is over: the draft that everybody was sent, or what was approved |
+| `/{code}/minutes/edit` | Write them, look them over, and send them |
+| `/{code}/minutes/suggest` | [Suggest a correction](/overview/corrections#suggesting-a-correction) of them |
+| `/{code}/changes/{id}` | How one decision [was written down](/overview/corrections#how-it-was-written-down), with all that it changes |
+| `/{code}/change` | Change when and where it is and who runs it, or cancel it |
+| `/places` | The [places to meet](/overview/place#the-list), for whoever books them, chairs, or keeps minutes |
+| `/templates` | What [a motion is made from](/overview/templates), for whoever chairs, keeps minutes, or is an officer |
+| `/reminders` | Turn off the reminder of the day before |
+| `/year` | [The year ahead](/overview/year#the-year-ahead), for whoever plans the meetings, and the officers |
+| `/past` | The ones that are over, by year, with what was decided, and a box to [find something](/overview/approving#finding-something-again) |
+| `/{code}/decisions` | What is left to do about what one decided, for whoever keeps it |
+| `/decisions` | [What was adopted](/overview/decisions) at all of them, and what became of it |
+| `/decisions/{item}` | One decision, and [what carries it out](/overview/carried-out) |
+| `/policy` | [The organization's rules](/overview/policy) about its meetings, in its own words |
 
 <details>
 
@@ -65,6 +89,7 @@ else on that body sees one on `/` from then on, and is told of it by
 - Sections:
   - Which day
   - How early everybody is told
+  - From somewhere else
   - What kind it is
   - Who is at it
   - Who may do what
@@ -110,6 +135,7 @@ as the next one.
 - Sections:
   - Where it starts from
   - What can be on it
+    - A change to the bylaws
   - How a motion reads
   - Who can add to it
   - What is attached
@@ -133,9 +159,11 @@ organization's documents, so nobody has to remember them.
   - Meeting through a season
     - A long time without a meeting
   - What the year brings
+    - When a meeting falls through
     - Changing what it brought
     - A motion without words
   - Work for the committees
+    - Work that is late
   - What can't wait for the members
   - The year ahead
 
@@ -234,10 +262,12 @@ A meeting is held from three pages at once, which show the same thing:
   - Notes
   - Undo
   - When nothing answers
+    - Somebody is signed out
   - Two who keep it
   - What has to be so
   - Everybody's own page
   - Without JavaScript
+  - When a page fails
   - What is kept
 
 </details>
@@ -259,6 +289,9 @@ documents say something else, they are right.
   - One on top of the other
   - A blank in one
   - A vote
+    - What it takes
+    - A rule that goes by all the members
+    - A vote that doesn't count yet
     - What would change the documents
   - What is only voted on as it was sent
   - A change to the documents
@@ -336,6 +369,7 @@ known to [the id service](/overview/services#who-holds-a-position).
     - Several at once
     - Somebody who isn't there
   - Somebody steps down
+  - Somebody was elected after all
   - What is left
   - What is kept
 
@@ -414,6 +448,8 @@ that before it is final, and say what of it isn't so.
 - Sections:
   - How it was written down
   - Suggesting a correction
+    - What came of a vote
+    - Several at once
   - What the chair and the secretary can do
   - At the meeting
 
@@ -647,9 +683,13 @@ Nothing outside this repository is needed, not even the id service.
 <summary>Outline</summary>
 
 - Sections:
+  - What day it is
   - Anybody presses anything
+  - Anything put right, in any order
+  - What is drawn where
   - The stand-ins
   - The documents
+    - What other organizations' documents say
   - Ports
 
 </details>

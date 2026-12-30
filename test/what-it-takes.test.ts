@@ -1,7 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotTaken } from '@fairgarden/meetings/lib/acting'
 import type { BodyRef } from '@fairgarden/meetings/lib/bodies'
-import { mustCount, takesOf, topOf } from '@fairgarden/meetings/lib/live/held'
+import { takesNow } from '@fairgarden/meetings/lib/live/comes'
+import { takesOf, topOf } from '@fairgarden/meetings/lib/live/held'
+import { addWork } from '@fairgarden/meetings/lib/referrals/working'
 import type { Who } from '@fairgarden/meetings/lib/rights'
 import { sendNotice } from '@fairgarden/meetings/lib/notices'
 import type { Site } from '@fairgarden/meetings/lib/site'
@@ -35,8 +37,37 @@ const upAt = async (body: BodyRef, by: Who, what: typeof DRAFT | typeof TERMS) =
   if (what === TERMS) await one.press('bylaws', { motion, is: 'yes' })
   await one.press('second', { motion })
   const held = await now(one.code)
-  return { ...one, motion, held, takes: takesOf(held, topOf(held.motions)!), mustCount: mustCount(held, topOf(held.motions)!) }
+  return { ...one, motion, held, takes: takesOf(held, topOf(held.motions)!), mustCount: (await takesNow(site, held, topOf(held.motions)!))!.mustCount }
 }
+
+describe('work for committees, with nobody who objects', () => {
+  const asked = async () => {
+    const one = await plannedOf('membership', ben, { title: 'Benches', motion: 'the organization buy two benches.', mover: 'dan' })
+    const { id } = await addWork(site, one.code, ben, { committee: 'Tool Committee', tasks: [{ id: 'a', title: 'sharpening the shears', due: null }] }, 'en')
+    await inSession(one)
+    await one.press('step', { step: `item:${id}` })
+    return { ...one, id }
+  }
+
+  it('is asked of the documents too: that is everybody here for it, and they can ask for more', async () => {
+    const one = await asked()
+    let isEnough = false
+    documents['enough-votes'] = ({ 'votes-for': yes, 'entire-body': all }) => (isEnough || yes * 10 > all * 9 ? { answered: true, allow: true, reasons: {} } : { answered: true, allow: false, reasons: { few: 'Nine of ten of all of us.' } })
+    const { attendees } = await now(one.code)
+    await one.press('mark', { person: attendees[0].id, as: 'left' })
+    await expect(one.press('no-objection', { item: one.id })).rejects.toThrow(expect.objectContaining({ says: { error: 'few-for-all' } }) as never)
+    expect((await now(one.code)).motions).toEqual([])
+    isEnough = true
+    expect((await one.press('no-objection', { item: one.id })).motions).toMatchObject([{ method: 'consent', outcome: 'adopted', takingPart: attendees.length - 1 }])
+  })
+
+  it('has the votes and doesn’t count, where the documents ask for something else that isn’t so', async () => {
+    const one = await asked()
+    documents['enough-votes'] = () => ({ answered: true, allow: true, reasons: {}, also: { unmet: { notice: 'Everybody has to have had it a week before.' }, unsaid: {} } })
+    const { motions, items } = await one.press('no-objection', { item: one.id })
+    expect([motions[0].outcome, motions[0].unmet, items.find(({ id }) => id === one.id)!.outcome]).toEqual(['not-yet', ['Everybody has to have had it a week before.'], 'not-yet'])
+  })
+})
 
 describe.each([['a draft', DRAFT], ['a motion that would change the bylaws', TERMS]])('%s', (_, what) => {
   it.each([['a committee', 'committee:tool', dan], ['a board that only recommends', 'board', ben]] as const)('is recommended by %s with a majority, by voice as well', async (_, body, by) => {

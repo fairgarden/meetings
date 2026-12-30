@@ -1,0 +1,1 @@
+ALTER TABLE "meetings_meetings" ADD COLUMN "suspended" integer;

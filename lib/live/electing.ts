@@ -53,6 +53,8 @@ export const standing = (held: Pick<Held, 'candidates' | 'elections'>, election:
 }
 /** The same with whoever still wants a second. */
 export const stillIn = (held: Pick<Held, 'candidates'>, election: string): Candidate[] => candidatesOf(held, election).filter((one) => one.round === null && !one.withdrawn && !one.isOff && one.accepts !== 'no' && one.mayServe !== false)
+/** Everybody who was elected to it, also whoever said no since. */
+export const wereElected = (held: Pick<Held, 'candidates'>, election: string): Candidate[] => candidatesOf(held, election).filter(({ round }) => round !== null)
 /** Who was elected to it, and has not said no since. */
 export const elected = (held: Pick<Held, 'candidates'>, election: string): Candidate[] => candidatesOf(held, election).filter(({ round, takes }) => round !== null && takes !== 'no')
 /** How many are still to be elected. */
@@ -122,7 +124,7 @@ export const judgeAnew = (held: Held, may: ReadonlyMap<string, Pick<Candidate, '
   ...held,
   candidates: held.candidates.map((one) => {
     const is = one.round === null ? may.get(one.id) : undefined
-    return is && is.mayServe !== null ? { ...one, mayServe: is.mayServe, whyNot: is.whyNot } : one
+    return is && (is.mayServe !== null || one.mayServe === null) ? { ...one, mayServe: is.mayServe, whyNot: is.whyNot } : one
   }),
 })
 
@@ -173,6 +175,19 @@ export interface Counted extends Result {
   tally: { id: string; name: string; votes: number; isOut: boolean; candidate?: Candidate; person?: Attendee }[]
 }
 const NOBODY: ReadonlySet<string> = new Set([BLANK, NOT_COUNTED])
+type Line = Pick<Counted['tally'][number], 'name' | 'candidate' | 'person'>
+
+/** Who on the list a line of a count is, where they are on it: also somebody who was written in, and is there by now. */
+export const onListAs = (held: Pick<Held, 'candidates'>, election: string, line: Line): Candidate | undefined =>
+  line.candidate ? held.candidates.find(({ id }) => id === line.candidate!.id) : candidatesOf(held, election).find((each) => isSamePerson(each, { account: line.person?.account ?? null, name: line.name }))
+/** The same, and where nobody had nominated them they are on the list from here on, as they were written in. */
+export const putOnList = (held: Held, election: string, line: Line): { now: Held; one: Candidate } => {
+  const was = onListAs(held, election, line)
+  if (was) return { now: held, one: was }
+  const { state } = electionAt(held, election)
+  const now = withElection(nominate(withElection(held, election, { state: 'nominating' }), election, { account: line.person?.account ?? null, name: line.name }), election, { state })
+  return { now, one: now.candidates.at(-1)! }
+}
 
 /**
  * What a ballot's count comes to. `may` is what is known of each who was
@@ -213,12 +228,7 @@ export const declareElected = (held: Held, ballot: string, counted: Counted, doi
   const candidateFor = (now: Held, id: string): { now: Held; one: Candidate } => {
     const line = counted.tally.find((each) => each.id === id)
     if (!line) throw new NotDone('gone')
-    if (line.candidate) return { now, one: candidateAt(now, line.candidate.id) }
-    const was = candidatesOf(now, election).find((each) => isSamePerson(each, { account: line.person?.account ?? null, name: line.name }))
-    if (was) return { now, one: was }
-    // Nobody had nominated them: they are on the list from here on, as they were written in.
-    const withThem = nominate(withElection(now, election, { state: 'nominating' }), election, { account: line.person?.account ?? null, name: line.name })
-    return { now: withThem, one: withThem.candidates.at(-1)! }
+    return putOnList(now, election, line)
   }
   let now: Held = { ...held, ballots: patched(held.ballots, ballot, { state: 'declared', declaredAt: doing.now, needed: counted.needed }) }
   for (const id of counted.elected) {

@@ -13,8 +13,10 @@ import type { LanguageTag } from '@fairgarden/meetings/lib/languages'
 import { Link } from '@fairgarden/meetings/lib/link'
 import { inTheirWords, itemInWords, whoInSentence } from '@fairgarden/meetings/lib/in-words'
 import { canBePut, openCorrections } from '@fairgarden/meetings/lib/live/doing'
+import { farAwayNext } from '@fairgarden/meetings/lib/live/gap'
 import { isAwaited } from '@fairgarden/meetings/lib/live/held'
-import { HEARD, isTaken, type Corrected, type Correction } from '@fairgarden/meetings/lib/live/kinds'
+import { heldAt } from '@fairgarden/meetings/lib/live/holding'
+import { HEARD, isTaken, withWhatCame, type Corrected, type Correction } from '@fairgarden/meetings/lib/live/kinds'
 import { isToAsk } from '@fairgarden/meetings/lib/live/purpose'
 import { titlesFor, wasSentAsItIs } from '@fairgarden/meetings/lib/minutes/keeping'
 import { ofCorrection } from '@fairgarden/meetings/lib/minutes/saying'
@@ -22,13 +24,14 @@ import { meetingAt, type Item } from '@fairgarden/meetings/lib/meetings'
 import { ended } from '@fairgarden/meetings/lib/motion-words'
 import { sentToNobody } from '@fairgarden/meetings/lib/referrals/heads'
 import { recommendationInWords } from '@fairgarden/meetings/lib/referrals/in-words'
+import { asDate } from '@fairgarden/meetings/lib/times'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
-import { RadioField, TextField } from '@fairgarden/meetings/lib/ui/fields'
+import { RadioField, SureOf, TextField } from '@fairgarden/meetings/lib/ui/fields'
 import { Note, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
 import { Words } from '@fairgarden/meetings/lib/ui/Words'
 import { outcomeOf } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/_outcome/outcomes'
 import { Locale as LocaleBase } from '../../../../_locales'
-import { HOW } from '../../../../_record/Record'
+import { HOW, MayServeAsked } from '../../../../_record/Record'
 import { OtherWords } from '../../../../_referral/Says'
 import { NobodyHeads } from '../../../../_told/NobodyHeads'
 import { Locale as LocaleLive } from '../../../_locales'
@@ -74,10 +77,10 @@ async function SuggestedBy({ by, why, since, locale }: Pick<Correction, 'by' | '
 }
 
 /** What was put right before the meeting: the chair says so, and there is nothing to settle. */
-const CorrectionDone = ({ one: { words, by, why }, locale }: { one: Correction; locale: LanguageTag }) => (
+const CorrectionDone = ({ one: { words, came, by, why }, locale }: { one: Correction; locale: LanguageTag }) => (
   <li>
     <Stack tight>
-      <p>{words}</p>
+      <p>{withWhatCame({ words, came })}</p>
       <SuggestedBy by={by} why={why} locale={locale} />
       <WithGlyph status="success">
         <Locale.CorrectionIsDone />
@@ -87,17 +90,18 @@ const CorrectionDone = ({ one: { words, by, why }, locale }: { one: Correction; 
 )
 
 /** One thing that was not right, which is settled by itself: nobody objects, or they vote on it, in other words where the meeting would have those. */
-function CorrectionNow({ kept, item, title, one: { id, about, words, wordsFirst, end, right, by, why, count, since } }: { kept: Kept; item: Item; /** What it is about, where that is known. */ title: string | undefined; one: Correction }) {
+function CorrectionNow({ kept, item, title, one: { id, about, words, came, wordsFirst, end, right, by, why, count, since } }: { kept: Kept; item: Item; /** What it is about, where that is known. */ title: string | undefined; one: Correction }) {
   const its = { item: item.id, which: id }
   const isOpen = end === undefined && item.outcome === null
   // It changes what the apps go by, so that takes as many votes as the change did.
   const isOfWay = right?.of === 'way'
   const what = kept.screen.up?.decided?.find((one) => one.id === about)?.reads ?? title
+  const comes = came ?? kept.screen.up?.corrections?.find((one) => one.id === id)?.comes ?? undefined
   return (
     <li>
       <Stack tight>
         {what ? <Note>{what}</Note> : null}
-        <p>{words}</p>
+        <p>{withWhatCame({ words, came: comes })}</p>
         {wordsFirst ? (
           <Note>
             <Locale.CorrectionFirst words={wordsFirst} />
@@ -185,7 +189,8 @@ async function Minutes({ kept, item, isNow }: { kept: Kept; item: Item; isNow: b
   const isOver = outcome !== null
   const { site } = kept.here
   const isOpen = !isOver && item.minutesOf !== null
-  const [isSent, titles, untold] = await Promise.all([isOpen ? wasSentAsItIs(site, item.minutesOf!) : undefined, titlesFor(site.tenant, [item]), isOpen ? untoldOf(site, item.minutesOf!) : []])
+  const [isSent, titles, untold, theirs] = await Promise.all([isOpen ? wasSentAsItIs(site, item.minutesOf!) : undefined, titlesFor(site.tenant, [item]), isOpen ? untoldOf(site, item.minutesOf!) : [], isOpen && corrections.length > 0 ? heldAt(site.tenant, item.minutesOf!) : undefined])
+  const elections = theirs ? theirs.elections.map(({ id }) => id).filter((id) => corrections.some(({ about, end }) => about === id && isTaken(end))) : []
   return (
     <>
       {isSent === undefined ? null : corrections.some(({ since }) => since) ? (
@@ -216,9 +221,17 @@ async function Minutes({ kept, item, isNow }: { kept: Kept; item: Item; isNow: b
           <Locale.CorrectionsOpen />
         </Note>
       ) : (
-        <Press does="approve-minutes" about={{ item: item.id }} variant="solid" size="lg">
-          {corrections.filter(({ end }) => isTaken(end)).length > 0 ? <Locale.ApproveCorrected /> : <Locale.ApproveMinutes />}
-        </Press>
+        <Do does="approve-minutes" about={{ item: item.id }}>
+          {theirs ? <MayServeAsked held={theirs} elections={elections} /> : null}
+          <SureOf name="comes">
+            <Locale.ApproveComesSure />
+          </SureOf>
+          <Stack row>
+            <Answers solid size="lg">
+              {corrections.filter(({ end }) => isTaken(end)).length > 0 ? <Locale.ApproveCorrected /> : <Locale.ApproveMinutes />}
+            </Answers>
+          </Stack>
+        </Do>
       )}
       {corrections.length > 0 ? (
         <Section title={<Locale.Corrections />}>
@@ -280,6 +293,7 @@ export async function ItemStep({ kept, item, isNow }: { kept: Kept; item: Item; 
   const notOver = theirs && theirs.state !== 'adjourned' ? theirs.code : undefined
   // Once, as it is there to be sent, and as it was.
   const nobody = isNow ? await sentToNobody(here.site, held.meeting, item) : []
+  const next = item.year?.as === 'minutes' && outcome === null ? await farAwayNext(here.site, held.meeting) : undefined
   const lede: ReactNode = notOver ? null : kind === 'minutes' ? <Locale.MinutesNote /> : isTalk(item) ? <Locale.TalkNote /> : isReport && item.year?.as !== 'between' ? <Locale.ReportNote /> : null
   return (
     <>
@@ -287,6 +301,11 @@ export async function ItemStep({ kept, item, isNow }: { kept: Kept; item: Item; 
         {(shown && outcomeOf(shown)) ?? lede}
       </Head>
       {since ? <Note>{since}</Note> : null}
+      {next ? (
+        <Note>
+          <Locale.MinutesWhyOthers next={asDate(next)} />
+        </Note>
+      ) : null}
       {item.year?.from && !shown?.by && said?.from ? <Note>{said.from}</Note> : null}
       {said?.notes.map((one) => <Note key={one}>{one}</Note>)}
       {kind === 'minutes' || isReport ? null : <ChangeNow kept={kept} item={item} />}

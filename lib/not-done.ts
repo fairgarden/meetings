@@ -4,7 +4,7 @@ import type { WhyNot } from './usable.ts'
 /** Why something at a meeting was not done, besides what can be in the way of any change to one. */
 export type NotAtMeeting =
   /** It is out of order, and why: by the book, or as the words that are before the meeting were sent to everybody and stay as they are. */
-  | `not-now:${NotNow | 'words-stand' | 'was-asked' | 'is-work'}`
+  | `not-now:${NotNow | 'never-enough' | 'words-stand' | 'was-asked' | 'is-work'}`
   /** There is still something before the meeting. */
   | 'still-pending'
   /** It is not the one on top, or none of them. */
@@ -25,6 +25,8 @@ export type NotAtMeeting =
   | 'not-sent'
   /** Something that was not right in the minutes has yet to be settled. */
   | 'corrections-open'
+  /** Somebody settled one of them otherwise at the same moment. */
+  | 'corrections-changed'
   /** By the count something else came of it. */
   | 'differs'
   /** It is not open yet. */
@@ -49,6 +51,8 @@ export type NotAtMeeting =
   | 'nobody-votes'
   /** There are too few to decide anything. */
   | 'no-quorum'
+  /** And there would be too few though everybody came. */
+  | 'never-enough'
   | 'nobody-stands'
   /** Who was nominated is settled, or has yet to be. */
   | 'nominations-closed'
@@ -83,6 +87,20 @@ export type NotAtMeeting =
   | 'changed-since'
   /** What was written down is that already. */
   | 'nothing-other'
+  /** What came of it did something at the meeting, or was done by something else that was decided there: it is no longer only written down. */
+  | 'done-there'
+  /** Somebody who wasn't there, or has no vote, answered nothing as the roll was called. */
+  | 'not-on-roll'
+  /** What follows from what somebody put right is something else by now. */
+  | 'came-otherwise'
+  /** Somebody who was written in is elected by it, and nobody has said whether they may serve. */
+  | 'needs-may'
+  /** Two of what the meeting agreed to say something else of the same thing. */
+  | 'corrections-clash'
+  /** With all of them there would be more votes than people. */
+  | 'too-many-together'
+  /** The change that one of them is about was taken away since. */
+  | 'way-is-gone'
   /** One of the two, or both, have yet to say that they are right. */
   | 'not-right-yet'
   /** Everybody was told what a special meeting is called for, and it is too late to tell them of something else. */

@@ -36,6 +36,8 @@ export type ItemState = 'on' | 'asked' | 'waits' | 'aside' | 'withdrawn'
 export type Outcome =
   | 'adopted'
   | 'lost'
+  /** Enough voted for it, and it doesn't count: the documents ask something besides that is not so yet. */
+  | 'not-yet'
   | 'withdrawn'
   /** Moved, and nobody seconded it. */
   | 'unseconded'

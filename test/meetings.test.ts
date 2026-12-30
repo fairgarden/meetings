@@ -2,9 +2,14 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addFile, addItem, addSection, changeItem, describeFile, FileNotTaken, moveLine, openFile, putBack, removeFile, removeSection, renameSection, setAside, takeBack, takeUp, type Written } from '@fairgarden/meetings/lib/agenda'
 import { LARGEST_FILE } from '@fairgarden/meetings/lib/file-kinds'
 import { inSections } from '@fairgarden/meetings/lib/agenda-order'
+import { onTheTable } from '@fairgarden/meetings/lib/carry-over'
 import { isCode } from '@fairgarden/meetings/lib/code'
-import { addPerson, answerFor, changeDetails, changedSince, changesOf, datesOf, earlierOf, howManyWait, meetingsOver, meetingsToCome, NotDone, refreshRoster, removePerson, scheduleMeeting, timeZoneOf, wholeMeeting, type Details, type ToSchedule } from '@fairgarden/meetings/lib/meetings'
+import { tableAt } from '@fairgarden/meetings/lib/live/table'
+import { addPerson, answerFor, changeDetails, changedSince, changesOf, datesOf, earlierOf, howManyWait, meetingsOver, meetingsToCome, NotDone, previousOf, refreshRoster, removePerson, scheduleMeeting, timeZoneOf, wholeMeeting, type Details, type ToSchedule } from '@fairgarden/meetings/lib/meetings'
 import { db } from '@fairgarden/meetings/lib/db'
+import { carryOn } from '@fairgarden/meetings/lib/next-agenda'
+import { cancelMeeting } from '@fairgarden/meetings/lib/notices'
+import { everFrom } from '@fairgarden/meetings/lib/origins'
 import { resolveSite, type Site } from '@fairgarden/meetings/lib/site'
 import { addDays, wallAt } from '@fairgarden/meetings/lib/times'
 import { UNSAID } from '@fairgarden/meetings/lib/place-forms'
@@ -214,6 +219,27 @@ describe('who is on its list', () => {
     expect(await names(code)).toEqual(['Ana R.', 'Ben O.', 'Cleo M.', 'Eva S.', 'Finn L.', 'Gina T.', 'Rosa'])
   })
 
+  it('gives nobody a vote who left, whatever they said before, and gives it back once they are on it again', async () => {
+    const code = await schedule()
+    await answerFor(site, code, eva, { coming: true, reason: null }, null)
+    await addPerson(site, code, ben, { name: 'Rosa', votes: true })
+    const all = neighbors.people
+    const look = async () => {
+      await old()
+      await refreshRoster(site, (await whole(code)).meeting)
+      const { attendees } = await whole(code)
+      return [attendees.filter(({ votes }) => votes).map(({ name }) => name), attendees.find(({ account }) => account === 'eva')]
+    }
+    neighbors.people = all.filter(({ account }) => account !== 'eva')
+    const left = [['Ana R.', 'Ben O.', 'Cleo M.', 'Dan W.', 'Finn L.', 'Rosa'], { said: 'coming', onBody: false, votes: false }]
+    expect(await look()).toMatchObject(left)
+    // Written down so before there was this, they have none at the next look either.
+    await database.pool.query("update meetings_attendees set votes = true where account = 'eva'")
+    expect(await look()).toMatchObject(left)
+    neighbors.people = all
+    expect(await look()).toMatchObject([expect.arrayContaining(['Eva S.', 'Rosa']), { said: 'coming', onBody: true, votes: true }])
+  })
+
   it('stays as it is where nobody can say, and once the meeting has begun', async () => {
     const code = await schedule()
     await old()
@@ -285,6 +311,57 @@ describe('what is on its agenda', () => {
     await takeUp(site, code, ben, id, ORDER)
     await takeUp(site, code, ben, id, ORDER)
     expect((await whole(code)).items.filter(({ fromItem }) => fromItem === id)).toMatchObject([{ title: 'a gate', mover: 'finn', fromOutcome: 'tabled' }])
+  })
+
+  describe('lies on the table still', () => {
+    /** What whoever puts the agenda in order can take up, and whoever is at the meeting. */
+    const lying = async (code: string) => {
+      const { meeting, items, timeZone } = await whole(code)
+      const those = onTheTable(await previousOf(TENANT, meeting), await everFrom(await db(), TENANT, items), wallAt(meeting.startsAt, timeZone).day).map(({ title }) => title)
+      expect((await tableAt(site, { meeting, items })).map(({ title }) => title)).toEqual(those)
+      return those
+    }
+    const off = (code: string) => cancelMeeting(site, code, ben, null)
+    const inWeeks = (many: number) => schedule({ at: { day: inDays(20 + 7 * many), time: '18:30' } })
+    /** Somebody laid it there at the first of some that are planned for the weeks after. */
+    const from = async (...weeks: number[]) => {
+      const first = await schedule()
+      const { id } = await addItem(site, first, finn, motion('a gate', { mover: 'finn' }))
+      const codes: string[] = []
+      for (const week of weeks) codes.push(await inWeeks(week))
+      await hold(first, 10, { 'a gate': 'tabled' })
+      await carryOn(site, first, ben.sub)
+      return { id, codes }
+    }
+
+    it.each([['the next first', [0, 1]], ['the one after that first', [1, 0]]])('where the next two are called off, planned before or after: %s', async (_, order) => {
+      const { id, codes } = await from(1, 2, 3)
+      expect(await Promise.all(codes.map(lying))).toEqual([['a gate'], [], []])
+      await off(codes[order[0]])
+      expect(await lying(codes[order[0] === 0 ? 1 : 2])).toEqual(order[0] === 0 ? ['a gate'] : [])
+      await off(codes[order[1]])
+      const later = await inWeeks(4)
+      expect(await lying(codes[2])).toEqual(['a gate'])
+      expect(await lying(later)).toEqual([])
+      await takeUp(site, codes[2], ben, id, ORDER)
+      expect(await lying(codes[2])).toEqual([])
+    })
+    it('where the one it was laid there at was planned last', async () => {
+      const [later, next] = [await inWeeks(2), await inWeeks(1)]
+      await from()
+      expect(await Promise.all([next, later].map(lying))).toEqual([['a gate'], []])
+      await off(next)
+      expect(await lying(later)).toEqual(['a gate'])
+    })
+    it('but not beside itself, where somebody took it up at one that was called off', async () => {
+      const { id, codes: [next, later] } = await from(1, 2)
+      await takeUp(site, next, ben, id, ORDER)
+      await off(next)
+      expect((await whole(later)).items.map(({ title }) => title)).toContain('a gate')
+      expect(await lying(later)).toEqual([])
+      await expect(takeUp(site, later, ben, id, ORDER)).resolves.toBeUndefined()
+      expect((await whole(later)).items.filter(({ title }) => title === 'a gate')).toHaveLength(1)
+    })
   })
 
   it('has changes to the documents, elections and what they change from whoever keeps it alone', async () => {

@@ -8,7 +8,7 @@ import { noticeDueIs, noticeDueOn } from './planned-ahead.ts'
 import { noticeFor, regularDayOf, type Notice } from './planning-rules.ts'
 import type { Who } from './rights.ts'
 import type { Site } from './site.ts'
-import { addDays, instantAt, minutesIn, nextOn, nextRegular, timeOf, wallAt, type Day, type Regular, type Wall } from './times.ts'
+import { addDays, instantAt, isRegularDay, minutesIn, nextOn, nextRegular, timeOf, wallAt, type Day, type Regular, type Wall } from './times.ts'
 
 /** What a page has ready for somebody who schedules a meeting: whose they keep, on which days it could be, and when most of them are free. */
 
@@ -96,7 +96,8 @@ export interface Offers {
 /** `YYYY-MM-DDTHH:MM`, as a form posts one. */
 export const offerAs = ({ day, time }: Wall): string => `${day}T${time}`
 
-export const offersFor = async (site: Site, body: BodyRef, now = new Date()): Promise<Offers> => {
+/** With `on`, the day of the documents that somebody picked in the year ahead, in place of the next one. */
+export const offersFor = async (site: Site, body: BodyRef, now = new Date(), on?: string): Promise<Offers> => {
   const [timeZone, notice, regular, { last, lastRegular, toCome }] = await Promise.all([timeZoneOf(site.tenant), noticeFor(site, body, 'regular'), regularDayOf(site, body), latestOf(site.tenant, body)])
   const zone = timeZone ?? 'UTC'
   const today = wallAt(now, zone).day
@@ -109,15 +110,16 @@ export const offersFor = async (site: Site, body: BodyRef, now = new Date()): Pr
     return { ...wall, ...more, noticeBy: is === 'past-usual' ? null : noticeDueOn(its, zone), isLate: is === 'late' }
   }
   const before = lastRegular && wallAt(lastRegular.startsAt, zone)
-  const next = regular && nextRegular(regular, { now, timeZone: zone, ...(before && { last: before.day }) })
+  // Nobody is offered a day on which they meet already.
+  const taken = new Set(toCome.map((startsAt) => wallAt(startsAt, zone).day))
+  const picked = regular && on && on > today && !taken.has(on) && isRegularDay(on, regular) ? { day: on, time: regular.starts } : undefined
+  const next = picked ?? (regular && nextRegular(regular, { now, timeZone: zone, ...(before && { last: before.day }) }))
   // Where the documents say the day alone, it is at the hour of the last one.
   const time = next?.time ?? before?.time
   const byDocuments = next && time ? { day: next.day, time } : undefined
   // The first of each that everybody can still be told of in time.
   const soonest = addDays(today, notice.days + 1)
   const answered = 'answered' in week ? week.answered : 0
-  // Nobody is offered a day on which they meet already.
-  const taken = new Set(toCome.map((startsAt) => wallAt(startsAt, zone).day))
   const firstFree = (day: Day): string => {
     let on = nextOn(soonest, day)
     while (taken.has(on)) on = addDays(on, 7)

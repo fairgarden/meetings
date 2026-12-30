@@ -66,7 +66,7 @@ describe('how it was voted on is never made up', () => {
     await expect(right(its.code, motion, adopted)).rejects.toThrow(why('needs-how'))
     await right(its.code, motion, { ...adopted, method: 'hands' })
     await sendDecisions(site)
-    expect(told().map(({ vote }) => vote)).toEqual([{ method: 'hands', adopted: true, present: 6, entitled: 6 }])
+    expect(told().map(({ vote }) => vote)).toEqual([{ method: 'hands', adopted: true, present: 6, entitled: 8 }])
   })
 
   it('and until it is known nobody else is told, and the decision says what is missing', async () => {

@@ -78,7 +78,7 @@ describe('from when people come in', () => {
   it('calls the roll one by one, takes what somebody says themselves for no more than that, and knows when enough are there', () => {
     let now = goTo(open(garden(), { needed: 3, seen: { voters: 6, inDocuments: true } }), 'roll', doing)
     expect(calledOf(now)?.name).toBe('Ana R.')
-    expect(quorumOf(now)).toEqual({ present: 0, needed: 3, enough: null })
+    expect(quorumOf(now)).toEqual({ present: 0, needed: 3, enough: null, outOfReach: null })
     now = join(now, 'eva', 'online')
     expect(now.attendees.find(({ account }) => account === 'eva')).toMatchObject({ said: 'online', status: 'expected' })
     expect(quorumOf(now)?.present).toBe(0)
@@ -91,21 +91,20 @@ describe('from when people come in', () => {
     expect(calledOf(now)?.name).toBe('Ben O.')
     // Somebody with no vote is not one of them.
     now = mark(now, 'person-gia', 'here', doing)
-    expect([quorumOf(now), now.meeting.quorumSeen?.had]).toEqual([{ present: 2, needed: 3, enough: null }, undefined])
+    expect([quorumOf(now), now.meeting.quorumSeen?.had]).toEqual([{ present: 2, needed: 3, enough: null, outOfReach: null }, undefined])
     now = mark(now, 'person-ben', 'here', doing)
-    expect([quorumOf(now), now.meeting.quorumSeen?.had]).toEqual([{ present: 3, needed: 3, enough: true }, true])
+    expect([quorumOf(now), now.meeting.quorumSeen?.had]).toEqual([{ present: 3, needed: 3, enough: true, outOfReach: null }, true])
     for (const who of ['cleo', 'dan', 'finn']) now = mark(now, `person-${who}`, 'absent', doing)
     now = mark(now, 'person-eva', 'left', doing)
-    expect([quorumOf(now), now.meeting.quorumSeen?.had]).toEqual([{ present: 2, needed: 3, enough: false }, true])
+    expect([quorumOf(now), now.meeting.quorumSeen?.had]).toEqual([{ present: 2, needed: 3, enough: false, outOfReach: null }, true])
   })
 
   it('asks for some of the officers where the documents do', () => {
-    const isOfficer = ({ positions }: { positions: readonly string[] }) => positions.length > 0
     let now = open(garden(), { needed: 2, seen: { voters: 6, officers: 1, inDocuments: true } })
-    for (const who of ['cleo', 'dan', 'eva']) now = mark(now, `person-${who}`, 'here', { ...doing, isOfficer })
-    expect([quorumOf(now, isOfficer)?.enough, now.meeting.quorumSeen?.had]).toEqual([null, undefined])
-    now = mark(now, 'person-ana', 'here', { ...doing, isOfficer })
-    expect([quorumOf(now, isOfficer)?.enough, now.meeting.quorumSeen?.had]).toEqual([true, true])
+    for (const who of ['cleo', 'dan', 'eva']) now = mark(now, `person-${who}`, 'here', doing)
+    expect([quorumOf(now)?.enough, now.meeting.quorumSeen?.had]).toEqual([null, undefined])
+    now = mark(now, 'person-ana', 'here', doing)
+    expect([quorumOf(now)?.enough, now.meeting.quorumSeen?.had]).toEqual([true, true])
   })
 
   it('has its agenda approved, with what came late on it, in another order, and without what is not for today', () => {

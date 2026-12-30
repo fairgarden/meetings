@@ -4,7 +4,6 @@ live = At the meeting
 not-open-yet = This page opens an hour before the meeting begins.
 to-meeting = The Meeting’s Page
 keep-it = Hold the Meeting
-open-screen = Open the Screen
 
 ## Being there
 
@@ -34,6 +33,11 @@ write = Write a Motion
 vote-now = Vote Now
 voted = You have voted.
 voted-note = If it was not you, tell the secretary now.
+# For whoever pressed too late, and for whoever would rather not vote: it is no fault of either.
+closed-before = The ballot closed before you voted.
+closed-before-note = If you still want to vote, ask the chair now.
+# To everybody who might vote on it, from when the result is declared until the next item: who voted is not known any more by then.
+closed-last = If the last ballot closed before you voted, tell the chair now.
 vote-passed = The secretary is passing a device around the room. Vote on it once it is handed to you.
 vote-paper = You vote on paper. Mark your slip, fold it, and hand it in.
 vote-paper-online = This vote is on paper, so you can’t take part in it from the call. Tell the secretary.
@@ -78,11 +82,9 @@ take-back = Take It Back
 
 write-title = Write a motion
 write-lede = What do you want the group to do? The secretary gets it, and the room sees only that you have a motion.
-about-meeting = About how the meeting goes
 more = Everything else you can move
 send = Send It to the Secretary
 back = Back to the Meeting
-can-be-now = It can be moved now.
 needs-second = Somebody else has to second it.
 no-second = Nobody has to second it.
 cant-yet = You can send it all the same: the secretary has it for when it can be.
@@ -95,12 +97,7 @@ nothing-here = Nothing is on the agenda.
 
 ## What was wrong
 
-needs-motion = Write what should be done.
-needs-new-words = Write how it would read.
 same-words = This is how it reads already. Change what it should say.
 needs-committee = Say which committee.
-not-minutes = Write a number of minutes, up to 240.
-needs-which = Pick one.
 no-vote-no-motion = You have no vote here, so you can’t make a motion.
 too-many = You have five motions waiting already. Take one back first.
-too-early = The meeting has not begun.

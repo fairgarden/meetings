@@ -57,7 +57,16 @@ neighbors.free = {
 
 // Four of them get their notice in a letter. And delivery is away for a meeting that has the word in its name, so that no other test has to do without.
 neighbors.byLetter = ['cleo', 'dan', 'eva', 'finn']
-neighbors.instead = ({ to, body }) => (to === 'delivery' && String(body?.spec.subject).includes('out of reach') ? { status: 503 } : undefined)
+/** One that has the other words in it is taken back at the fourth try. */
+const tries = new Map<string, number>()
+neighbors.instead = ({ to, method, path, body }) => {
+  if (to !== 'delivery') return undefined
+  if (String(body?.spec.subject).includes('out of reach')) return { status: 503 }
+  const name = path.split('/')[1]
+  if (method !== 'DELETE' || !neighbors.mailings.get(name)?.subject.includes('hard to stop')) return undefined
+  tries.set(name, (tries.get(name) ?? 0) + 1)
+  return tries.get(name)! < 4 ? { status: 503 } : undefined
+}
 
 /** Those who became members while the tests run. */
 const joined = new Set<string>()
@@ -122,6 +131,8 @@ http
     try {
       if (pathname === '/health') return response.end('ok')
       if (pathname === '/test/kept') return response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(neighbors.kept))
+      // How many the last mailing about a meeting doesn't go to any more.
+      if (pathname === '/test/taken-back') return response.end(String([...neighbors.mailings.values()].findLast(({ subject }) => subject.includes(searchParams.get('about')!))!.cancelled.length))
       // Of the mailings about a meeting, by its name: somebody at delivery mailed letters of the last, or stopped it.
       if (pathname === '/test/mailed' || pathname === '/test/stopped') {
         const { name } = [...neighbors.mailings.values()].findLast(({ subject }) => subject.includes(searchParams.get('about')!))!

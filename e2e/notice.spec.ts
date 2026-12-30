@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { about, adopt, begin, end, goTo, press } from './held'
+import { untilItsDay } from './in-days'
 import type { Kept } from './neighbors'
 import { MOCK_ID } from './sign-in'
 import { add, as, atDelivery, button, CALL, delivered, fits, inDays, joins, PHONE, RUN, schedule, scheduleNotice, sectionOf, sendNow, title } from './steps'
@@ -10,10 +11,19 @@ import { add, as, atDelivery, button, CALL, delivered, fits, inDays, joins, PHON
  * who are invited get it in a letter: see `mock-id.ts`.
  */
 
+// All of it counts in days from today, so none of it can begin on one and end on the next.
+test.beforeEach(async () => {
+  const wait = untilItsDay()
+  test.setTimeout(test.info().timeout + wait)
+  await new Promise((resolve) => setTimeout(resolve, wait))
+})
+
 const sure = (page: Page) => page.getByRole('alertdialog')
 /** As it is said to people: "Thursday, December 31". */
-const inWords = (days: number) => new Date(`${inDays(days)}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
-const goesOut = (page: Page, days = 3, time = '9:00') => page.getByText(new RegExp(`^The notice goes out ${inWords(days)} at ${time}\\sAM\\.$`))
+const dayInWords = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
+const inWords = (days: number) => dayInWords(inDays(days))
+const goesOutOn = (page: Page, day: string, time = '9:00') => page.getByText(new RegExp(`^The notice goes out ${dayInWords(day)} at ${time}\\sAM\\.$`))
+const goesOut = (page: Page, days = 3, time?: string) => goesOutOn(page, inDays(days), time)
 const steps = (page: Page) => sectionOf(page, 'Before the meeting').getByRole('link')
 
 test('it goes on a day, and until then there are letters to mail', async ({ browser }) => {
@@ -137,14 +147,14 @@ test('it can go at another time, or now', async ({ browser }) => {
   const code = await schedule(ben, { name, purpose: 'The paths.' })
   await scheduleNotice(ben, code)
   await button(ben, 'Change when it goes').click()
-  // What is wrong with the time can be put right with the day.
+  // What is wrong with the time can be put right with the day. Midnight is over whenever this is run.
   await ben.getByLabel('Day', { exact: true }).fill(inDays(0))
-  await ben.getByLabel('Time', { exact: true }).fill('00:01')
+  await ben.getByLabel('Time', { exact: true }).fill('00:00')
   await button(ben, 'Change When').click()
   await expect(ben.getByText('That is over already.')).toBeVisible()
   await ben.getByLabel('Day', { exact: true }).fill(inDays(4))
   await button(ben, 'Change When').click()
-  await expect(goesOut(ben, 4, '12:01')).toBeVisible()
+  await expect(goesOut(ben, 4, '12:00')).toBeVisible()
   await ben.getByLabel('Day', { exact: true }).fill(inDays(5))
   await ben.getByLabel('Time', { exact: true }).fill('10:30')
   await button(ben, 'Change When').click()
@@ -164,27 +174,68 @@ test('it can go at another time, or now', async ({ browser }) => {
   expect(await delivered(name)).toHaveLength(1)
 })
 
+const cancel = async (page: Page, code: string, says: string) => {
+  await page.goto(`/${code}/change`)
+  await button(page, 'Cancel the meeting').click()
+  await button(page, 'Cancel the Meeting').click()
+  await expect(sure(page)).toContainText(says)
+  await button(sure(page), 'Cancel the Meeting').click()
+  await expect(page.getByText('This meeting is cancelled.')).toBeVisible()
+}
+
 test('called off while it waits, only whoever could know of it is told', async ({ browser }) => {
   test.slow()
   const ana = await as(browser, 'ana')
-  const cancel = async (code: string, says: string) => {
-    await ana.goto(`/${code}/change`)
-    await button(ana, 'Cancel the meeting').click()
-    await button(ana, 'Cancel the Meeting').click()
-    await expect(sure(ana)).toContainText(says)
-    await button(sure(ana), 'Cancel the Meeting').click()
-    await expect(ana.getByText('This meeting is cancelled.')).toBeVisible()
-  }
   const [quiet, told] = [`Nobody knew ${RUN}`, `Somebody knew ${RUN}`]
   const one = await schedule(ana, { name: quiet, purpose: 'The paths.' })
   await scheduleNotice(ana, one)
-  await cancel(one, 'Nobody was told of the meeting yet, so nobody is told of this.')
+  await cancel(ana, one, 'Nobody was told of the meeting yet, so nobody is told of this.')
   const other = await schedule(ana, { name: told, purpose: 'The paths.' })
   await scheduleNotice(ana, other)
   await atDelivery('mailed', told)
-  await cancel(other, 'Everybody gets an email that says so')
+  await cancel(ana, other, 'Everybody gets an email that says so')
   await expect.poll(async () => (await delivered(told)).map(({ subject }) => String(subject).startsWith('Cancelled: ')), { timeout: 20_000 }).toEqual([false, true])
   expect(await delivered(quiet)).toHaveLength(1)
+})
+
+test('called off while the delivery service is away, the page says so, and it is gone on with though nobody comes by', async ({ browser }) => {
+  test.slow()
+  const ana = await as(browser, 'ana')
+  const gate = `The gate is hard to stop ${RUN}`
+  const waits = await schedule(ana, { name: gate, purpose: 'The gate.' })
+  await scheduleNotice(ana, waits)
+  await cancel(ana, waits, 'Nobody was told of the meeting yet')
+  await expect(ana.getByText('The notice could still go out.')).toBeVisible()
+  await fits(ana)
+
+  // Another one, that everybody was told of.
+  const name = `Flooded ${RUN}`
+  const told = await schedule(ana, { name, purpose: 'The gate.' })
+  await ana.goto(`/${told}/notice`)
+  await sendNow(ana)
+  await button(sure(ana), 'Send the Notice').click()
+  await expect.poll(async () => (await delivered(name)).length, { timeout: 40_000 }).toBe(1)
+  await ana.goto(`/${told}/change`)
+  await ana.getByLabel('A name of its own').fill(`Flooded, and out of reach ${RUN}`)
+  await button(ana, 'Save').click()
+  await expect(ana).not.toHaveURL(/\/change$/)
+  await cancel(ana, told, 'Everybody gets an email that says so')
+  await expect(async () => {
+    await ana.reload()
+    await expect(ana.getByText('Word that it is cancelled is waiting to be sent.')).toBeVisible({ timeout: 2000 })
+  }).toPass()
+  await ana.getByRole('link', { name: 'See What Was Sent' }).click()
+  await expect(ana.getByText('Try Again does no harm: nobody gets it twice.', { exact: false })).toBeVisible()
+  await button(ana, 'Try Again').click()
+  await expect(ana.getByText('Word that it is cancelled is waiting to be sent.')).toBeVisible()
+  await fits(ana)
+
+  // Half a minute after the first tries it had that one not go, by itself.
+  await ana.goto('about:blank')
+  await expect.poll(async () => Number(await (await fetch(`${MOCK_ID}/test/taken-back?${new URLSearchParams({ about: gate })}`)).text()), { timeout: 60_000 }).toBeGreaterThan(0)
+  await ana.goto(`/${waits}`)
+  await expect(ana.getByText('This meeting is cancelled.')).toBeVisible()
+  await expect(ana.getByText('The notice could still go out.')).toHaveCount(0)
 })
 
 test('somebody who joins meanwhile gets it with everybody else, or once it is sent to them', async ({ browser }) => {
@@ -292,6 +343,35 @@ test('on the last day there is, it goes now', async ({ browser }) => {
   await ben.getByText('On a day', { exact: true }).click()
   await button(ben, 'Schedule the Notice').click()
   await expect(goesOut(ben, 1)).toBeVisible()
+})
+
+test('once it has become late with the page open, whoever sends it is told so before it goes', async ({ browser }) => {
+  test.slow()
+  const ana = await as(browser, 'ana')
+  for (const javaScriptEnabled of [true, false]) {
+    const ben = await as(browser, 'ben', { javaScriptEnabled })
+    const name = `Late since ${javaScriptEnabled ? 'then' : 'then, without a script'} ${RUN}`
+    const code = await schedule(ana, { name, purpose: 'The paths.', days: 14 })
+    await ben.goto(`/${code}/notice`)
+    await expect(ben.getByRole('radio', { name: 'On a day' })).toBeChecked()
+    // It is as it is at midnight: somebody moves the meeting, and the last day for the notice with it.
+    await ana.goto(`/${code}/change`)
+    await ana.getByLabel('Day', { exact: true }).fill(inDays(8))
+    await button(ana, 'Save').click()
+    await expect(ana).not.toHaveURL(/\/change$/)
+    await button(ben, 'Schedule the Notice').click()
+    await expect(ben.getByText('It has become late since you opened this page', { exact: false })).toBeVisible()
+    await expect(ben.getByText('This is late.')).toBeVisible()
+    // It is still set as they had it, and nothing says otherwise.
+    await expect(ben.getByRole('radio', { name: 'On a day' })).toBeChecked()
+    await expect(ben.getByText('“Now” is chosen', { exact: false })).toBeHidden()
+    await fits(ben)
+    expect(await delivered(name)).toEqual([])
+    // And it goes on the day that the page has there now, whichever that is.
+    const day = await ben.getByLabel('Day', { exact: true }).inputValue()
+    await button(ben, 'Schedule the Notice').click()
+    await expect(goesOutOn(ben, day)).toBeVisible()
+  }
 })
 
 test('all of it without JavaScript, on a phone', async ({ browser }) => {

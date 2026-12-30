@@ -8,8 +8,8 @@ import { inTheirWords } from '../in-words.ts'
 import { MOST, type Wrong } from '../item-forms.ts'
 import { forCommittees, type Due, type Task, type WorkFor } from '../kinds.ts'
 import type { LanguageTag } from '../languages.ts'
-import { NotDone, type Item } from '../meetings.ts'
-import type { Who } from '../rights.ts'
+import { meetingAt, NotDone, type Item } from '../meetings.ts'
+import { isAgendaOpen, type Who } from '../rights.ts'
 import { items } from '../schema.ts'
 import type { Site } from '../site.ts'
 import { isDay } from '../times.ts'
@@ -72,12 +72,14 @@ export const together = (work: readonly WorkFor[], bodies: readonly Body[]): Wor
     .map(({ committee, tasks }) => ({ committee, tasks: inOrder(onceEach(tasks)) }))
 const BLANK = { kind: 'motion', about: null, mover: null, moverName: null, reporter: null, report: null, draft: null, minutes: null, effect: null } as const
 
-/** Have a committee's work on the agenda: with what is there for others already, or as an item of its own. It is nobody's motion, as whoever asks whether there is any objection needs no second. */
+/** Have a committee's work on the agenda: with what is there for others already, or as an item of its own. Once the agenda is closed everybody has the motion as it is, so what comes after that is one that waits for the meeting. It is nobody's motion, as whoever asks whether there is any objection needs no second. */
 export const addWork = async (site: Site, code: string, who: Who, { committee, tasks }: WorkFor, locale: LanguageTag): Promise<{ id: string }> => {
+  const meeting = await meetingAt(site.tenant, code)
+  if (!meeting) throw new NotDone('gone')
   const [there] = await (await db())
     .select()
     .from(items)
-    .where(and(eq(items.tenant, site.tenant), eq(items.meeting, code), isNotNull(items.work), sql`coalesce(${items.year}->>'as', '') <> 'motion'`, isNull(items.asks), isNull(items.outcome), eq(items.state, 'on')))
+    .where(and(eq(items.tenant, site.tenant), eq(items.meeting, code), isNotNull(items.work), sql`coalesce(${items.year}->>'as', '') <> 'motion'`, isNull(items.asks), isNull(items.outcome), eq(items.state, isAgendaOpen(meeting, new Date()) ? 'on' : 'asked')))
     .limit(1)
   const work = together([...(there?.work ?? []), { committee, tasks }], await bodiesOf(site))
   if (!there) return addItem(site, code, who, { ...BLANK, ...(await workSays(work, locale)) })

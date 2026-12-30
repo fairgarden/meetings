@@ -10,7 +10,7 @@ import type { Attendee, Item } from '../meetings.ts'
 import { NotDone } from '../not-done.ts'
 import { allows } from '../planning-rules.ts'
 import { askRules, type Purpose } from '../policy.ts'
-import { ballots, ballotTurns, items, meetings, sealedBallots } from '../schema.ts'
+import { attendees, ballots, ballotTurns, items, meetings, sealedBallots } from '../schema.ts'
 import { seal, unseal } from '../sealing.ts'
 import { digestOf } from '../services.ts'
 import type { Site } from '../site.ts'
@@ -105,16 +105,23 @@ export const sendFromHome = async (site: Site, code: string, { account, item, di
   }
 }
 
-/** Who has sent one for something, by their rows among the attendees: for them, and by how many for whoever keeps the meeting. */
+/** Who has sent one for something and still has a vote, by their rows among the attendees: for them, and by how many for whoever keeps the meeting. */
 export const sentFromHome = async (tenant: string, item: string): Promise<string[]> =>
-  (await (await db()).select({ person: sealedBallots.person }).from(sealedBallots).where(and(eq(sealedBallots.tenant, tenant), eq(sealedBallots.item, item))).orderBy(asc(sealedBallots.person))).map(({ person }) => person)
+  (
+    await (await db())
+      .select({ person: sealedBallots.person })
+      .from(sealedBallots)
+      .innerJoin(attendees, and(eq(attendees.tenant, sealedBallots.tenant), eq(attendees.id, sealedBallots.person)))
+      .where(and(eq(sealedBallots.tenant, tenant), eq(sealedBallots.item, item), eq(attendees.votes, true)))
+      .orderBy(asc(sealedBallots.person))
+  ).map(({ person }) => person)
 
 /** What on the agenda somebody voted on from home who isn't here, and nobody has opened: it is not counted once the meeting is over. */
 export const unopenedFromHome = async (database: Pick<Transaction, 'select'>, { meeting, items, attendees }: Pick<Held, 'meeting' | 'items' | 'attendees'>): Promise<string[]> => {
   const open = items.filter(({ state, outcome }) => state === 'on' && outcome === null).map(({ id }) => id)
   if (open.length === 0) return []
   const rows = await database.select({ item: sealedBallots.item, person: sealedBallots.person }).from(sealedBallots).where(and(eq(sealedBallots.tenant, meeting.tenant), inArray(sealedBallots.item, open)))
-  const away = new Set(attendees.filter((one) => !isThere(one)).map(({ id }) => id))
+  const away = new Set(attendees.filter((one) => one.votes && !isThere(one)).map(({ id }) => id))
   return open.filter((id) => rows.some(({ item, person }) => item === id && away.has(person)))
 }
 
@@ -150,9 +157,9 @@ const opened = async (sealed: string, held: Held, ballot: Ballot, people: readon
 const inNoOrder = (those: readonly Counting[][]): Counting[] => those.flat().sort((one, other) => (one.choice < other.choice ? -1 : one.choice > other.choice ? 1 : 0))
 
 /**
- * As a ballot is opened: what somebody sent who is there is thrown away as it
- * is, one that is on other words doesn't count, and whoever sent one of the
- * rest has voted. What those are is not in any count until the others are.
+ * As a ballot is opened: what somebody sent who is there, or has no vote any
+ * more, is thrown away as it is, one that is on other words doesn't count, and
+ * whoever sent one of the rest has voted. What those are is not in any count until the others are.
  * Of raised hands everybody in the room knows how many there were, so those
  * from home would be no secret: it is not held that way where there are any.
  */
@@ -162,9 +169,11 @@ export const openFromHome = async (tx: Transaction, held: Held, ballot: Ballot):
   const { tenant } = ballot
   const all = await tx.select().from(sealedBallots).where(and(eq(sealedBallots.tenant, tenant), eq(sealedBallots.item, item))).orderBy(asc(sealedBallots.person)).for('update')
   if (all.length === 0) return null
-  const there = all.filter(({ person }) => held.attendees.some((one) => one.id === person && isThere(one)))
-  if (there.length > 0) await tx.delete(sealedBallots).where(and(eq(sealedBallots.tenant, tenant), eq(sealedBallots.item, item), inArray(sealedBallots.person, there.map(({ person }) => person))))
-  const rest = all.filter((one) => !there.includes(one))
+  const isOf = (is: (one: Attendee) => boolean) => all.filter(({ person }) => held.attendees.some((one) => one.id === person && is(one)))
+  const [there, gone] = [isOf((one) => one.votes && isThere(one)), isOf((one) => !one.votes)]
+  const unread = [...there, ...gone].map(({ person }) => person)
+  if (unread.length > 0) await tx.delete(sealedBallots).where(and(eq(sealedBallots.tenant, tenant), eq(sealedBallots.item, item), inArray(sealedBallots.person, unread)))
+  const rest = all.filter(({ person }) => !unread.includes(person))
   const read = await Promise.all(rest.map(async (row) => ({ person: row.person, votes: await opened(row.sealed, held, ballot, held.attendees) })))
   const counted = read.filter(({ votes }) => votes !== undefined)
   if (counted.length > 0 && ballot.method === 'hands') throw new NotDone('sent-from-home')

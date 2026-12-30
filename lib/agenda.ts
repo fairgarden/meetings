@@ -15,9 +15,11 @@ import { DOCUMENTS, endingOf, LARGEST_FILE, MOST_FILES, PHOTOS, refusedByName } 
 import { fileKey, isLocked, keep, keptAt, letGoOf, photoFrom } from './files.ts'
 import { isId } from './ids.ts'
 import type { Approval, Effect, ItemKind, Reported, WorkFor } from './kinds.ts'
+import type { HeldTo } from './matters.ts'
 import { heldIn } from './live/holding.ts'
 import { asItMust } from './live/needs.ts'
 import { agendaOf, changeMeeting, copyFiles, NotDone, type File, type Item, type Meeting } from './meetings.ts'
+import { everFrom } from './origins.ts'
 import { isAgendaOpen, isByYear, keeps, may, reportsOn, seesItem, type Who } from './rights.ts'
 import { attendees, elections, files, items, meetings, motions, sections } from './schema.ts'
 import { placeFor } from './section-names.ts'
@@ -56,9 +58,10 @@ export interface Written {
   changes?: Tie[] | null
   /** What goes to committees by it, for them to do. */
   work?: WorkFor[] | null
-  /** Of a draft, as procedure has it: whose approval it takes, and whether everybody has to have its words before the meeting. */
+  /** Of a draft, as procedure has it: whose approval it takes, whether everybody has to have its words before the meeting, and what a vote on it is held to. */
   approvals?: Approval[] | null
   wordForWord?: boolean | null
+  heldTo?: HeldTo | null
 }
 
 /** A change to the documents, an election, work for committees, and what else an item changes are for whoever keeps the meeting to put on it. */
@@ -231,8 +234,8 @@ export const takeUp = async (site: Site, code: string, who: Who, tabled: string,
     const { day } = wallAt(meeting.startsAt, timeZone)
     const was = [...onTheTable(last, [], day), ...endedWith(last, day)].find(({ id }) => id === tabled)
     if (!was) throw new NotDone('gone')
-    const [already] = await tx.select({ id: items.id }).from(items).where(and(itsItems(tenant, code), eq(items.fromItem, tabled)))
-    if (already) return undefined
+    const there = await tx.select({ fromItem: items.fromItem }).from(items).where(itsItems(tenant, code))
+    if ((await everFrom(tx, tenant, there)).includes(tabled)) return undefined
     const line = await lineOf(tx, tenant, code)
     const [{ id }] = await tx
       .insert(items)

@@ -191,6 +191,34 @@ export interface Messages {
    */
   ItemUntitled: Message<Record<never, never>>
   /**
+   * Of an election that an earlier meeting didn't come to the end of, once somebody was elected there after all: its count was put right.
+   * Variables:
+   *   $names (String) - "Ana R.", or "Ana R. and Dan W."
+   *   $count (Number) - How many they are.
+   *   $date (Date) - When that meeting was.
+   *
+   * ```ftl
+   * seat-filled = { $count ->
+   *     [one] This is filled by now: { $names } was elected on { DATETIME($date, month: "long", day: "numeric") }, as the minutes of that meeting say.
+   *    *[other] These are filled by now: { $names } were elected on { DATETIME($date, month: "long", day: "numeric") }, as the minutes of that meeting say.
+   *   }
+   * ```
+   */
+  SeatFilled: Message<{
+    /**
+     * How many they are.
+     */
+    count: number | NumberValue
+    /**
+     * When that meeting was.
+     */
+    date: Date | DateValue
+    /**
+     * "Ana R.", or "Ana R. and Dan W."
+     */
+    names: string
+  }>
+  /**
    * Of an election, before the meeting.
    * Variables:
    *   $names (String) - "Ana R.", or "Ana R. and Dan W."
@@ -789,6 +817,12 @@ export interface Messages {
   FromLastMeetingPostponed: Message<Record<never, never>>
   /**
    * ```ftl
+   * from-last-meeting-not-yet = The last meeting voted for it before that could count
+   * ```
+   */
+  FromLastMeetingNotYet: Message<Record<never, never>>
+  /**
+   * ```ftl
    * from-last-meeting-tabled = Laid on the table at the last meeting
    * ```
    */
@@ -1201,12 +1235,12 @@ export interface Messages {
     committee: string
   }>
   /**
-   * What a committee has done of its work, for whoever sent it there.
+   * How far a committee is with its work, for whoever sent it there: also while nothing is done yet.
    * Variables:
    *   $committee (String) - "the Tool Committee"
    *
    * ```ftl
-   * work-done-title = What { $committee } did
+   * work-done-title = How the work of { $committee } stands
    * ```
    */
   WorkDoneTitle: Message<{
@@ -1713,6 +1747,69 @@ export interface Messages {
    * ```
    */
   DecisionsLeftOpen: Message<Record<never, never>>
+  /**
+   * The subject where nothing else is left.
+   * Variables:
+   *   $count (Number) - How many changes to the documents.
+   *   $name (String) - What the meeting is called: "General meeting".
+   *   $date (Date) - Its day.
+   *
+   * ```ftl
+   * changes-left-subject = { $count ->
+   *     [one] A change to your documents is
+   *    *[other] { $count } changes to your documents are
+   *   } not in force yet: { $name }, { DATETIME($date, month: "long", day: "numeric") }
+   * ```
+   */
+  ChangesLeftSubject: Message<{
+    /**
+     * How many changes to the documents.
+     */
+    count: number | NumberValue
+    /**
+     * Its day.
+     */
+    date: Date | DateValue
+    /**
+     * What the meeting is called: "General meeting".
+     */
+    name: string
+  }>
+  /**
+   * Variables:
+   *   $count (Number) - How many changes to the documents.
+   *
+   * ```ftl
+   * changes-left-what = { $count ->
+   *     [one] A change to your documents was adopted, and waits for an officer to put it into force in Procedure. The page has the way there.
+   *    *[other] { $count } changes to your documents were adopted, and wait for an officer to put them into force in Procedure. The page has the way there.
+   *   }
+   * ```
+   */
+  ChangesLeftWhat: Message<{
+    /**
+     * How many changes to the documents.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * Under it, where nothing else is left.
+   * Variables:
+   *   $count (Number) - How many changes to the documents.
+   *
+   * ```ftl
+   * changes-left-until = You are both reminded once a week until { $count ->
+   *     [one] it is
+   *    *[other] they are
+   *   } in force.
+   * ```
+   */
+  ChangesLeftUntil: Message<{
+    /**
+     * How many changes to the documents.
+     */
+    count: number | NumberValue
+  }>
   /**
    * On the agenda of the next meeting of the same people, under unfinished business.
    * Variables:
@@ -4495,6 +4592,20 @@ export interface Messages {
     online: number | NumberValue
   }>
   /**
+   * After that, where somebody took part from somewhere else.
+   *
+   * ```ftl
+   * minutes-elsewhere = The organization’s documents don’t have anybody take part from somewhere else.
+   * ```
+   */
+  MinutesElsewhere: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * minutes-elsewhere-joined = The organization’s documents don’t say that somebody can join a meeting at a place from somewhere else.
+   * ```
+   */
+  MinutesElsewhereJoined: Message<Record<never, never>>
+  /**
    * ```ftl
    * minutes-guests = { $count ->
    *     [one] One guest was there too.
@@ -4527,6 +4638,12 @@ export interface Messages {
   MinutesNoQuorum: Message<{
     count: string | number | NumberValue | Date | DateValue
   }>
+  /**
+   * ```ftl
+   * minutes-never = Nothing could be decided, as the organization’s documents ask for something that isn’t so with everybody there either.
+   * ```
+   */
+  MinutesNever: Message<Record<never, never>>
   /**
    * Variables:
    *   $names (String) - All of them.
@@ -4635,6 +4752,21 @@ export interface Messages {
      * "the next meeting", "February 9".
      */
     until: string
+  }>
+  /**
+   * Of one that enough voted for, and that is neither adopted nor lost.
+   * Variables:
+   *   $why (String) - What the documents ask besides, in their words: one sentence or more.
+   *
+   * ```ftl
+   * minutes-not-yet = Enough voted for it, but by our documents the vote did not count. { $why }
+   * ```
+   */
+  MinutesNotYet: Message<{
+    /**
+     * What the documents ask besides, in their words: one sentence or more.
+     */
+    why: string
   }>
   /**
    * ```ftl
@@ -5229,6 +5361,29 @@ export interface Messages {
     words: string
   }>
   /**
+   * On the screen of the room, over what goes to several committees at once: what somebody would vote on by itself.
+   * Variables:
+   *   $what (String) - Those things, one after the other: "Trimming back the grapevines and Raking the leaves". With semicolons where one of them has a comma of its own.
+   *   $count (Number) - How many there are.
+   *
+   * ```ftl
+   * voted-on-apart = { $count ->
+   *     [one] Voted on by itself, right after this: { $what }.
+   *    *[other] Each voted on by itself, right after this: { $what }.
+   *   }
+   * ```
+   */
+  VotedOnApart: Message<{
+    /**
+     * How many there are.
+     */
+    count: number | NumberValue
+    /**
+     * Those things, one after the other: "Trimming back the grapevines and Raking the leaves". With semicolons where one of them has a comma of its own.
+     */
+    what: string
+  }>
+  /**
    * On the screen of the room.
    * Variables:
    *   $words (String) - What was put right, as a sentence or two.
@@ -5750,6 +5905,12 @@ export interface Messages {
   RightLeftOut: Message<Record<never, never>>
   /**
    * ```ftl
+   * right-unread = Our documents could not be read just now, so this goes by Robert’s Rules.
+   * ```
+   */
+  RightUnread: Message<Record<never, never>>
+  /**
+   * ```ftl
    * right-put-in = It is in the minutes, and was left out of them.
    * ```
    */
@@ -5851,13 +6012,14 @@ export interface Messages {
   }>
   /**
    * Variables:
-   *   $is (String) - "adopted", "lost", or "withdrawn".
+   *   $is (String) - "adopted", "lost", "not-yet", or "withdrawn". What the documents ask besides comes after "not-yet".
    *   $was (String) - The same, or something else that came of it.
    *
    * ```ftl
    * right-outcome = { $is ->
    *     [adopted] It was adopted
    *     [lost] It was lost
+   *     [not-yet] It had the votes, and doesn’t count yet
    *    *[withdrawn] It was withdrawn
    *   }{ $was ->
    *     [adopted] , and not adopted
@@ -5869,9 +6031,9 @@ export interface Messages {
    */
   RightOutcome: Message<{
     /**
-     * "adopted", "lost", or "withdrawn".
+     * "adopted", "lost", "not-yet", or "withdrawn". What the documents ask besides comes after "not-yet".
      */
-    is: 'adopted' | 'lost' | 'withdrawn' | (string & {})
+    is: 'adopted' | 'lost' | 'not-yet' | 'withdrawn' | (string & {})
     /**
      * The same, or something else that came of it.
      */
@@ -5901,6 +6063,212 @@ export interface Messages {
      * Votes for it, as they were written down.
      */
     wasYes: number | NumberValue
+    /**
+     * Votes for it.
+     */
+    yes: number | NumberValue
+  }>
+  /**
+   * Where only one of the two numbers is another.
+   * Variables:
+   *   $yes (Number) - Votes for it.
+   *   $was (Number) - The same, as it was written down.
+   *
+   * ```ftl
+   * right-count-for = There { $yes ->
+   *     [one] was one vote for it
+   *    *[other] were { $yes } votes for it
+   *   }, and not { $was }
+   * ```
+   */
+  RightCountFor: Message<{
+    /**
+     * The same, as it was written down.
+     */
+    was: number | NumberValue
+    /**
+     * Votes for it.
+     */
+    yes: number | NumberValue
+  }>
+  /**
+   * Variables:
+   *   $no (Number) - Votes against it.
+   *   $was (Number) - The same, as it was written down.
+   *
+   * ```ftl
+   * right-count-against = There { $no ->
+   *     [one] was one vote against it
+   *    *[other] were { $no } votes against it
+   *   }, and not { $was }
+   * ```
+   */
+  RightCountAgainst: Message<{
+    /**
+     * Votes against it.
+     */
+    no: number | NumberValue
+    /**
+     * The same, as it was written down.
+     */
+    was: number | NumberValue
+  }>
+  /**
+   * How many members were suspended at the meeting.
+   * Variables:
+   *   $suspended (Number)
+   *
+   * ```ftl
+   * right-suspended-only = { $suspended ->
+   *     [0] No member was suspended
+   *     [one] One member was suspended
+   *    *[other] { $suspended } members were suspended
+   *   }
+   * ```
+   */
+  RightSuspendedOnly: Message<{
+    suspended: number | NumberValue
+  }>
+  /**
+   * Variables:
+   *   $suspended (Number)
+   *   $was (Number) - The same, as it was written down.
+   *
+   * ```ftl
+   * right-suspended = { $suspended ->
+   *     [0] No member was suspended
+   *     [one] One member was suspended
+   *    *[other] { $suspended } members were suspended
+   *   }, and not { $was }
+   * ```
+   */
+  RightSuspended: Message<{
+    suspended: number | NumberValue
+    /**
+     * The same, as it was written down.
+     */
+    was: number | NumberValue
+  }>
+  /**
+   * How many members are suspended, where that is more than there are besides: asked once more before it counts.
+   * Variables:
+   *   $suspended (Number) - What somebody wrote.
+   *   $count (Number) - How many members there are without those.
+   *
+   * ```ftl
+   * suspended-many = You wrote { $suspended }. That is more than the { $count } members this page counts.
+   * ```
+   */
+  SuspendedMany: Message<{
+    /**
+     * How many members there are without those.
+     */
+    count: number | NumberValue
+    /**
+     * What somebody wrote.
+     */
+    suspended: number | NumberValue
+  }>
+  /**
+   * Who answered something else as the roll was called.
+   * Variables:
+   *   $names (String) - "Ana R.", or "Ana R. and Dan W."
+   *   $is (String) - What they answered: "yes", "no", or "abstain"; "none" where they gave no answer.
+   *   $was (String) - The same, as it was written down.
+   *
+   * ```ftl
+   * right-answers = { $names } { $is ->
+   *     [yes] answered “yes”
+   *     [no] answered “no”
+   *     [abstain] abstained
+   *    *[none] gave no answer
+   *   }, where { $was ->
+   *     [yes] “yes” was
+   *     [no] “no” was
+   *     [abstain] an abstention was
+   *    *[none] nothing was
+   *   } written down
+   * ```
+   */
+  RightAnswers: Message<{
+    /**
+     * What they answered: "yes", "no", or "abstain"; "none" where they gave no answer.
+     */
+    is: 'yes' | 'no' | 'abstain' | 'none' | (string & {})
+    /**
+     * "Ana R.", or "Ana R. and Dan W."
+     */
+    names: string
+    /**
+     * The same, as it was written down.
+     */
+    was: 'yes' | 'no' | 'abstain' | 'none' | (string & {})
+  }>
+  /**
+   * Whose answer is another, before that is saved: "Mei H.: no, not yes."
+   * Variables:
+   *   $name (String) - "Mei H."
+   *   $is (String) - What they answered: "yes", "no", or "abstain"; "none" where they gave no answer.
+   *   $was (String) - The same, as it was written down.
+   *
+   * ```ftl
+   * right-answer-other = { $name }: { $is ->
+   *     [yes] yes
+   *     [no] no
+   *     [abstain] abstained
+   *    *[none] no answer
+   *   }, { $was ->
+   *     [yes] not yes
+   *     [no] not no
+   *     [abstain] not abstained
+   *    *[none] where nothing was written down
+   *   }.
+   * ```
+   */
+  RightAnswerOther: Message<{
+    /**
+     * What they answered: "yes", "no", or "abstain"; "none" where they gave no answer.
+     */
+    is: 'yes' | 'no' | 'abstain' | 'none' | (string & {})
+    /**
+     * "Mei H."
+     */
+    name: string
+    /**
+     * The same, as it was written down.
+     */
+    was: 'yes' | 'no' | 'abstain' | 'none' | (string & {})
+  }>
+  /**
+   * The same where they are more than a few.
+   * Variables:
+   *   $count (Number) - How many answers are others.
+   *
+   * ```ftl
+   * right-answers-many = This changes { $count } answers.
+   * ```
+   */
+  RightAnswersMany: Message<{
+    /**
+     * How many answers are others.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * What other answers come to, before they are saved.
+   * Variables:
+   *   $yes (Number) - Votes for it.
+   *   $no (Number) - Votes against it.
+   *
+   * ```ftl
+   * right-by-answers = By these answers there were { $yes } for and { $no } against.
+   * ```
+   */
+  RightByAnswers: Message<{
+    /**
+     * Votes against it.
+     */
+    no: number | NumberValue
     /**
      * Votes for it.
      */

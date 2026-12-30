@@ -32,7 +32,7 @@ const FIRST_TOLD_AFTER_S = 10 * 60
 export const soonTold = () => (isPreview() ? null : inSeconds(FIRST_TOLD_AFTER_S))
 
 /** Nothing became of it yet, or it is for the next one. */
-const isStillOpen = (outcome: Outcome | null) => outcome === null || outcome === 'unreached' || outcome === 'passed' || outcome === 'postponed'
+const isStillOpen = (outcome: Outcome | null) => outcome === null || outcome === 'unreached' || outcome === 'passed' || outcome === 'postponed' || outcome === 'not-yet'
 
 /** What is said of it on their own agenda: who asked, and at which of their meetings. */
 export const askedBy = ({ what, words, by }: Pick<Referral, 'what' | 'words' | 'by'>, { body, bodyName, startsAt, startedAt }: Meeting): AskedOf => ({ what, body, bodyName, at: (startedAt ?? startsAt).toISOString(), words, by })
@@ -41,14 +41,14 @@ export const askedBy = ({ what, words, by }: Pick<Referral, 'what' | 'words' | '
 const forThem = async (tx: Transaction, one: Referral): Promise<Carried | undefined> => {
   const [found] = await tx.select({ item: items, meeting: meetings }).from(items).innerJoin(meetings, and(eq(meetings.tenant, items.tenant), eq(meetings.code, items.meeting))).where(and(eq(items.tenant, one.tenant), eq(items.id, one.item)))
   if (!found) return undefined
-  const { kind, title, motion, filled, about, mover, moverName, draft, changes, effect, bylaws, wordForWord } = found.item
+  const { kind, title, motion, filled, about, mover, moverName, draft, changes, effect, bylaws, wordForWord, heldTo } = found.item
   const asks = askedBy(one, found.meeting)
   // What each of several is to do is theirs alone.
   if (one.what === 'work') return { kind: 'motion', title: null, motion: null, about, mover: null, moverName: null, reporter: null, report: null, draft: null, minutesOf: null, fromCommittee: null, minutes: null, effect: null, referral: one.id, asks, tasks: one.tasks, fromItem: null, fromOutcome: null }
   // Whoever made it may be nobody they know by an account at that meeting.
   const [person] = mover && !moverName ? await tx.select({ name: attendees.name }).from(attendees).where(and(eq(attendees.tenant, one.tenant), eq(attendees.meeting, found.meeting.code), eq(attendees.account, mover))) : []
   const name = moverName ?? person?.name ?? null
-  return { kind, title, motion, filled, about, mover: name ? null : mover, moverName: name, reporter: null, report: null, draft, minutesOf: null, fromCommittee: null, minutes: null, changes, effect, bylaws, wordForWord, referral: one.id, asks, fromItem: null, fromOutcome: null }
+  return { kind, title, motion, filled, about, mover: name ? null : mover, moverName: name, reporter: null, report: null, draft, minutesOf: null, fromCommittee: null, minutes: null, changes, effect, bylaws, wordForWord, heldTo, referral: one.id, asks, fromItem: null, fromOutcome: null }
 }
 
 /** What there is with them of it at a meeting that is to come, or is being held. */

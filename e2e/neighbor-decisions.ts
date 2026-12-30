@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { inDays } from './in-days.ts'
 import { readWhole, type Draft, type Kept, type Rule } from './neighbors.ts'
 
 /**
@@ -71,13 +72,13 @@ export const procedureDecides = ({ drafts, urlOf }: { drafts: () => Map<string, 
     /** How many have to be there for one that nobody objected to: half of them, where it says nothing. */
     quorum: undefined as number | undefined,
     /** What day it is there. */
-    today: () => new Date().toISOString().slice(0, 10),
+    today: () => inDays(0),
     again: () => {
       its.settings = SETTINGS.map((one) => ({ ...one }))
       its.decided = new Map()
       its.against = []
       its.quorum = undefined
-      its.today = () => new Date().toISOString().slice(0, 10)
+      its.today = () => inDays(0)
     },
     /** An officer puts one into force, or what the minutes put right about it. */
     putIntoForce: (uid: string, since = '2027-01-14T15:00:00.000Z') => {

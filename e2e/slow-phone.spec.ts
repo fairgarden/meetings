@@ -16,10 +16,10 @@ const sent = async (page: Page, press: string): Promise<string> => {
 test('keeps all that is said of a meeting, and schedules that one', async ({ browser }) => {
   const page = await as(browser, 'ben', PHONE)
   const letGo = await early(page, '/new/board')
-  const name = `Early ${RUN}`
+  const [name, day] = [`Early ${RUN}`, inDays(33)]
   await page.getByText('Special', { exact: true }).click()
   await box(page, 'What is it called for?').fill('The water.\nIt was shut off.')
-  await box(page, 'Day').fill(inDays(33))
+  await box(page, 'Day').fill(day)
   await box(page, 'Starts at').fill('18:45')
   await page.getByText('3 hours', { exact: true }).click()
   await page.getByText('Only a call', { exact: true }).click()
@@ -29,7 +29,7 @@ test('keeps all that is said of a meeting, and schedules that one', async ({ bro
   await expect(picked(page, 'Special')).toBeChecked()
   await expect(picked(page, '3 hours')).toBeChecked()
   await expect(picked(page, 'Only a call')).toBeChecked()
-  for (const [label, is] of [['What is it called for?', 'The water.\nIt was shut off.'], ['Day', inDays(33)], ['Starts at', '18:45'], ['Link to the call', 'meet.example.org/early'], ['A name of its own', name]]) await expect(box(page, label), label).toHaveValue(is)
+  for (const [label, is] of [['What is it called for?', 'The water.\nIt was shut off.'], ['Day', day], ['Starts at', '18:45'], ['Link to the call', 'meet.example.org/early'], ['A name of its own', name]]) await expect(box(page, label), label).toHaveValue(is)
   await button(page, 'Schedule the Meeting').click()
   await title(page, name)
   await expect(page.getByText(/6:45.*9:45.*PM ET$/)).toBeVisible()

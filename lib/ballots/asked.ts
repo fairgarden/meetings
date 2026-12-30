@@ -2,7 +2,8 @@ import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import { db, type Executor, type Transaction } from '../db.ts'
 import { writeTo } from '../emails.ts'
 import type { Candidate, Held } from '../live/held.ts'
-import { candidates, elections, meetings } from '../schema.ts'
+import { candidates, elections, items, meetings } from '../schema.ts'
+import { filledSince, isFilledAlready } from './filled.ts'
 
 /**
  * What somebody is asked as they are nominated, whether they would serve; and
@@ -37,10 +38,12 @@ export interface AskedOf {
   isElected: boolean
 }
 export const askedOf = async (tenant: string, account: string): Promise<AskedOf[]> => {
-  const rows = await (await db())
-    .select({ candidate: candidates.id, election: elections.id, position: elections.title, code: meetings.code, by: candidates.by, byName: candidates.byName, fromCommittee: candidates.fromCommittee, round: candidates.round, state: meetings.state })
+  const database = await db()
+  const rows = await database
+    .select({ candidate: candidates.id, election: elections.id, position: elections.title, code: meetings.code, by: candidates.by, byName: candidates.byName, fromCommittee: candidates.fromCommittee, round: candidates.round, state: elections.state, kind: items.kind, outcome: items.outcome, fromItem: items.fromItem })
     .from(candidates)
     .innerJoin(elections, and(eq(elections.tenant, candidates.tenant), eq(elections.id, candidates.election)))
+    .innerJoin(items, and(eq(items.tenant, elections.tenant), eq(items.id, elections.id)))
     .innerJoin(meetings, and(eq(meetings.tenant, candidates.tenant), eq(meetings.code, candidates.meeting)))
     .where(
       and(
@@ -52,7 +55,10 @@ export const askedOf = async (tenant: string, account: string): Promise<AskedOf[
       )
     )
     .orderBy(asc(meetings.startsAt), asc(candidates.nth))
-  return rows.map(({ round, state: _, fromCommittee, byName, ...one }) => ({ ...one, byName: fromCommittee ?? byName, isElected: round !== null }))
+  // Nobody is asked whether they would serve where somebody else was elected after all.
+  const filled = await filledSince(database, tenant, rows.flatMap(({ round, election, kind, outcome, fromItem }) => (round === null ? [{ id: election, kind, outcome, fromItem }] : [])))
+  const open = rows.filter(({ round, election, state }) => round !== null || !isFilledAlready({ id: election, state }, filled))
+  return open.map(({ candidate, election, position, code, by, byName, fromCommittee, round }) => ({ candidate, election, position, code, by, byName: fromCommittee ?? byName, isElected: round !== null }))
 }
 
 const hasAccount = (one: Candidate): one is Candidate & { account: string } => one.account !== null

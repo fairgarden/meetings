@@ -52,6 +52,15 @@ item-report-plain = Report
 #   $position (String) - What somebody is elected to: "Treasurer".
 item-election = Election of the { $position }
 item-untitled = Something with no title yet
+# Of an election that an earlier meeting didn't come to the end of, once somebody was elected there after all: its count was put right.
+# Variables:
+#   $names (String) - "Ana R.", or "Ana R. and Dan W."
+#   $count (Number) - How many they are.
+#   $date (Date) - When that meeting was.
+seat-filled = { $count ->
+    [one] This is filled by now: { $names } was elected on { DATETIME($date, month: "long", day: "numeric") }, as the minutes of that meeting say.
+   *[other] These are filled by now: { $names } were elected on { DATETIME($date, month: "long", day: "numeric") }, as the minutes of that meeting say.
+  }
 # Of an election, before the meeting.
 # Variables:
 #   $names (String) - "Ana R.", or "Ana R. and Dan W."
@@ -229,6 +238,7 @@ brought-by = Brought by { $who }
 from-last-meeting = From the last meeting
 from-last-meeting-passed = Passed over at the last meeting
 from-last-meeting-postponed = Put off at the last meeting
+from-last-meeting-not-yet = The last meeting voted for it before that could count
 from-last-meeting-tabled = Laid on the table at the last meeting
 from-last-meeting-referred = The last meeting asked for this report
 from-last-meeting-sent = The last meeting sent this to a committee
@@ -340,10 +350,10 @@ work-went-to-several = the following was referred: { $parts }.
 # Variables:
 #   $committee (String) - "the Tool Committee"
 work-title-one = Work for { $committee }
-# What a committee has done of its work, for whoever sent it there.
+# How far a committee is with its work, for whoever sent it there: also while nothing is done yet.
 # Variables:
 #   $committee (String) - "the Tool Committee"
-work-done-title = What { $committee } did
+work-done-title = How the work of { $committee } stands
 # On the committee's own agenda.
 # Variables:
 #   $who (String) - "the members", "the board"
@@ -483,6 +493,28 @@ decisions-left-subject = { $count ->
 decisions-left-what = Something still has to carry them out, or one of you has yet to say that it is what was decided. The page says which they are, and what each waits for.
 decisions-left-until = You are both reminded once a week until none of them is left. What somebody does by hand isn’t among them.
 decisions-left-open = See What Is Left
+# The subject where nothing else is left.
+# Variables:
+#   $count (Number) - How many changes to the documents.
+#   $name (String) - What the meeting is called: "General meeting".
+#   $date (Date) - Its day.
+changes-left-subject = { $count ->
+    [one] A change to your documents is
+   *[other] { $count } changes to your documents are
+  } not in force yet: { $name }, { DATETIME($date, month: "long", day: "numeric") }
+# Variables:
+#   $count (Number) - How many changes to the documents.
+changes-left-what = { $count ->
+    [one] A change to your documents was adopted, and waits for an officer to put it into force in Procedure. The page has the way there.
+   *[other] { $count } changes to your documents were adopted, and wait for an officer to put them into force in Procedure. The page has the way there.
+  }
+# Under it, where nothing else is left.
+# Variables:
+#   $count (Number) - How many changes to the documents.
+changes-left-until = You are both reminded once a week until { $count ->
+    [one] it is
+   *[other] they are
+  } in force.
 # On the agenda of the next meeting of the same people, under unfinished business.
 # Variables:
 #   $date (Date) - The day of the meeting that decided them.
@@ -1265,6 +1297,9 @@ minutes-present = { $count ->
     [one] , one of them on the call.
    *[other] , { $online } of them on the call.
   }
+# After that, where somebody took part from somewhere else.
+minutes-elsewhere = The organization’s documents don’t have anybody take part from somewhere else.
+minutes-elsewhere-joined = The organization’s documents don’t say that somebody can join a meeting at a place from somewhere else.
 minutes-guests = { $count ->
     [one] One guest was there too.
    *[other] { $count } guests were there too.
@@ -1273,6 +1308,7 @@ minutes-guests = { $count ->
 #   $count (Number) - How many it takes.
 minutes-quorum = That was enough to decide something: it took { $count }.
 minutes-no-quorum = That was too few to decide anything: it took { $count }.
+minutes-never = Nothing could be decided, as the organization’s documents ask for something that isn’t so with everybody there either.
 # Variables:
 #   $names (String) - All of them.
 minutes-who-voted = Who was there: { $names }.
@@ -1302,6 +1338,10 @@ minutes-referred-by = Sent to { $where }, to report on { DATETIME($date, month: 
 # Variables:
 #   $until (String) - "the next meeting", "February 9".
 minutes-postponed = Postponed until { $until }.
+# Of one that enough voted for, and that is neither adopted nor lost.
+# Variables:
+#   $why (String) - What the documents ask besides, in their words: one sentence or more.
+minutes-not-yet = Enough voted for it, but by our documents the vote did not count. { $why }
 minutes-tabled = Laid on the table.
 minutes-withdrawn = Withdrawn.
 minutes-unseconded = Nobody seconded it, so it was not voted on.
@@ -1471,6 +1511,14 @@ correction-done = Put right already, as { $names } suggested: { $words }
 #   $names (String) - Whose word it was.
 #   $words (String) - What was put right, as a sentence or two.
 correction-since-said = Put right after the draft was sent, as { $names } said: { $words } The next meeting says whether that is so.
+# On the screen of the room, over what goes to several committees at once: what somebody would vote on by itself.
+# Variables:
+#   $what (String) - Those things, one after the other: "Trimming back the grapevines and Raking the leaves". With semicolons where one of them has a comma of its own.
+#   $count (Number) - How many there are.
+voted-on-apart = { $count ->
+    [one] Voted on by itself, right after this: { $what }.
+   *[other] Each voted on by itself, right after this: { $what }.
+  }
 # On the screen of the room.
 # Variables:
 #   $words (String) - What was put right, as a sentence or two.
@@ -1610,6 +1658,7 @@ right-summary-new = The minutes say of it: “{ $words }” They said nothing of
 #   $was (String) - What they said of it.
 right-summary-none = The minutes say nothing of it any more. They said: “{ $was }”
 right-left-out = It is left out of the minutes.
+right-unread = Our documents could not be read just now, so this goes by Robert’s Rules.
 right-put-in = It is in the minutes, and was left out of them.
 right-as-before = It is again as it was sent.
 
@@ -1644,11 +1693,12 @@ right-words-only =
    *[that] What was moved is that { $words }
   }
 # Variables:
-#   $is (String) - "adopted", "lost", or "withdrawn".
+#   $is (String) - "adopted", "lost", "not-yet", or "withdrawn". What the documents ask besides comes after "not-yet".
 #   $was (String) - The same, or something else that came of it.
 right-outcome = { $is ->
     [adopted] It was adopted
     [lost] It was lost
+    [not-yet] It had the votes, and doesn’t count yet
    *[withdrawn] It was withdrawn
   }{ $was ->
     [adopted] , and not adopted
@@ -1662,6 +1712,83 @@ right-outcome = { $is ->
 #   $wasYes (Number) - Votes for it, as they were written down.
 #   $wasNo (Number) - Votes against it, as they were written down.
 right-count = There were { $yes } for and { $no } against, and not { $wasYes } for and { $wasNo } against
+# Where only one of the two numbers is another.
+# Variables:
+#   $yes (Number) - Votes for it.
+#   $was (Number) - The same, as it was written down.
+right-count-for = There { $yes ->
+    [one] was one vote for it
+   *[other] were { $yes } votes for it
+  }, and not { $was }
+# Variables:
+#   $no (Number) - Votes against it.
+#   $was (Number) - The same, as it was written down.
+right-count-against = There { $no ->
+    [one] was one vote against it
+   *[other] were { $no } votes against it
+  }, and not { $was }
+# How many members were suspended at the meeting.
+# Variables:
+#   $suspended (Number)
+right-suspended-only = { $suspended ->
+    [0] No member was suspended
+    [one] One member was suspended
+   *[other] { $suspended } members were suspended
+  }
+# Variables:
+#   $suspended (Number)
+#   $was (Number) - The same, as it was written down.
+right-suspended = { $suspended ->
+    [0] No member was suspended
+    [one] One member was suspended
+   *[other] { $suspended } members were suspended
+  }, and not { $was }
+# How many members are suspended, where that is more than there are besides: asked once more before it counts.
+# Variables:
+#   $suspended (Number) - What somebody wrote.
+#   $count (Number) - How many members there are without those.
+suspended-many = You wrote { $suspended }. That is more than the { $count } members this page counts.
+# Who answered something else as the roll was called.
+# Variables:
+#   $names (String) - "Ana R.", or "Ana R. and Dan W."
+#   $is (String) - What they answered: "yes", "no", or "abstain"; "none" where they gave no answer.
+#   $was (String) - The same, as it was written down.
+right-answers = { $names } { $is ->
+    [yes] answered “yes”
+    [no] answered “no”
+    [abstain] abstained
+   *[none] gave no answer
+  }, where { $was ->
+    [yes] “yes” was
+    [no] “no” was
+    [abstain] an abstention was
+   *[none] nothing was
+  } written down
+# Whose answer is another, before that is saved: "Mei H.: no, not yes."
+# Variables:
+#   $name (String) - "Mei H."
+#   $is (String) - What they answered: "yes", "no", or "abstain"; "none" where they gave no answer.
+#   $was (String) - The same, as it was written down.
+right-answer-other = { $name }: { $is ->
+    [yes] yes
+    [no] no
+    [abstain] abstained
+   *[none] no answer
+  }, { $was ->
+    [yes] not yes
+    [no] not no
+    [abstain] not abstained
+   *[none] where nothing was written down
+  }.
+# The same where they are more than a few.
+# Variables:
+#   $count (Number) - How many answers are others.
+right-answers-many = This changes { $count } answers.
+# What other answers come to, before they are saved.
+# Variables:
+#   $yes (Number) - Votes for it.
+#   $no (Number) - Votes against it.
+right-by-answers = By these answers there were { $yes } for and { $no } against.
 # Variables:
 #   $yes (Number) - Votes for it.
 #   $no (Number) - Votes against it.

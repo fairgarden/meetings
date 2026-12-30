@@ -7,6 +7,7 @@ import { RowsList } from '@fairgarden/meetings/lib/ui/Rows'
 import { AsMoved } from '../../../_live/AsMoved'
 import { WHY } from '../../../_live/why'
 import { KIND } from '../../../_live/words'
+import { Locale as LocaleLive } from '../../../_locales'
 import { LocaleKeep as Locale } from '../_locales'
 import { Press } from '../../../_live/Keeping'
 import type { Kept } from './kept'
@@ -56,7 +57,7 @@ export async function Queue({ kept }: { kept: Kept }) {
                   <IndexRowDek>
                     <AsMoved {...reads} />
                   </IndexRowDek>
-                  <Note>{why ? WHY[why] : <Locale.CanBeNow />}</Note>
+                  <Note>{why ? WHY[why] : <LocaleLive.CanBeNow />}</Note>
                   <Stack row>
                     <Press does="floor" about={{ motion: id }} variant="solid" disabled={why !== undefined}>
                       <Locale.PutOnFloor />

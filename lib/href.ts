@@ -51,5 +51,5 @@ export const signInHref = (place: Place, returnTo: string, consent = false): str
 /** An address without what every one begins with, as somebody types it in from paper. */
 export const asTyped = (address: string): string => address.replace(/^https?:\/\/(?:www\.)?/, '').replace(/\/$/, '')
 
-/** Where a meeting of a body is scheduled. */
-export const pathToSchedule = (body: string): string => `/new/${body.replace(':', '/')}`
+/** Where a meeting of a body is scheduled: the next one, or the one on a day that the documents have. */
+export const pathToSchedule = (body: string, day?: string): string => `/new/${body.replace(':', '/')}${day ? `/${day}` : ''}`

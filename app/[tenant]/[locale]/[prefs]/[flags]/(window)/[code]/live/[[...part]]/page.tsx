@@ -14,7 +14,8 @@ import { piecesOf } from '@fairgarden/meetings/lib/blanks'
 import { href } from '@fairgarden/meetings/lib/href'
 import { isToCome } from '@fairgarden/meetings/lib/kinds'
 import { Link } from '@fairgarden/meetings/lib/link'
-import { inLine, isMain, isOfficer, isSmall, nowOf, quorumOf, type Held, type HeldMotion, whyNotNow, type WhyNotNow } from '@fairgarden/meetings/lib/live/held'
+import { takesOfMade } from '@fairgarden/meetings/lib/live/asks-of'
+import { inLine, isMain, isSmall, nowOf, quorumOf, type Held, type HeldMotion, whyNotNow, type WhyNotNow } from '@fairgarden/meetings/lib/live/held'
 import type { OpenInWords } from '@fairgarden/meetings/lib/in-words'
 import { heldAt } from '@fairgarden/meetings/lib/live/holding'
 import { readsDraft } from '@fairgarden/meetings/lib/minutes/keeping'
@@ -26,7 +27,7 @@ import { tableAt } from '@fairgarden/meetings/lib/live/table'
 import { meetingHere, titleOf, type MeetingHere } from '@fairgarden/meetings/lib/meeting-here'
 import { sentenceOf } from '@fairgarden/meetings/lib/motion-sentences'
 import { aroundWhat, ended, type Sentence } from '@fairgarden/meetings/lib/motion-words'
-import { needsSecond, rulesOf, type MotionKind } from '@fairgarden/meetings/lib/order/motions'
+import { needsSecond, type MotionKind } from '@fairgarden/meetings/lib/order/motions'
 import { whatNow } from '@fairgarden/meetings/lib/order/pending'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
 import { Note, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
@@ -64,7 +65,7 @@ const COMMON: readonly MotionKind[] = ['amend', 'refer', 'postpone', 'close-deba
 const NOT_HERE: ReadonlySet<MotionKind> = new Set(['main', 'divide-assembly', 'close-nominations'])
 
 const nowHere = async ({ here, held }: Here) => {
-  const quorum = quorumOf(held, isOfficer)
+  const quorum = quorumOf(held)
   return nowOf(held, { ...(quorum ? { quorum } : {}), onTable: (await tableAt(here.site, held)).length > 0 })
 }
 
@@ -252,7 +253,7 @@ async function Whole(at: Here) {
               </Button>
             ) : null}
             <OpenScreen code={meeting.code}>
-              <Locale.OpenScreen />
+              <LocaleShown.OpenScreen />
             </OpenScreen>
             <Button size="sm" variant="text" nativeButton={false} render={<Link href={`/${meeting.code}`} />}>
               <Locale.ToMeeting />
@@ -312,13 +313,14 @@ async function PickMotion(at: Here) {
     .filter(({ kind }) => !NOT_HERE.has(kind))
     .map(({ kind }) => ({ kind, why: whyNotNow(at.held, kind, now) }))
   const canBe = all.filter(({ why }) => !why).map(({ kind }) => kind)
+  const takes = new Map(await Promise.all(canBe.map(async (kind) => [kind, takesInWords(await takesOfMade(here.site, at.held, { kind }))] as const)))
   const first = COMMON.filter((kind) => canBe.includes(kind))
   const line = (kind: MotionKind, why?: WhyNotNow) => (
     <IndexRow key={kind}>
       <IndexRowTitle render={<h3 />}>
         <Link href={`/${code}/live/motion/${kind}`}>{KIND[kind]}</Link>
       </IndexRowTitle>
-      <IndexRowMeta>{why ? WHY[why] : takesInWords({ kind, takes: rulesOf(kind).takes, asks: null, told: false })}</IndexRowMeta>
+      <IndexRowMeta>{why ? WHY[why] : takes.get(kind)}</IndexRowMeta>
     </IndexRow>
   )
   return (
@@ -332,7 +334,7 @@ async function PickMotion(at: Here) {
         </p>
       </header>
       <ToPick site={here.site} body={here.whole.meeting.body} locale={here.around.locale} to={(made) => `/${code}/live/motion/${encodeURIComponent(made)}`} />
-      <Section title={<Locale.AboutMeeting />}>
+      <Section title={<LocaleShown.AboutMeeting />}>
         <IndexRows kind="article">
           <RowsList>{first.map((kind) => line(kind))}</RowsList>
         </IndexRows>
@@ -358,15 +360,15 @@ async function WriteMotion({ at, made }: { at: Here; made: Made }) {
   const own = { sentence: await sentenceOf((its, words) => LocaleApp.Moves.text(its, words), around.locale), by: around.names.get(who.sub) ?? (await LocaleApp.AMember.text()) }
   const says = {
     ...(await wordsOfBlanks()),
-    'needs-motion': await Locale.NeedsMotion.text(),
-    'needs-new-words': await Locale.NeedsNewWords.text(),
+    'needs-motion': await LocaleShown.NeedsMotion.text(),
+    'needs-new-words': await LocaleShown.NeedsNewWords.text(),
     'same-words': await Locale.SameWords.text(),
     'needs-committee': await Locale.NeedsCommittee.text(),
-    'not-minutes': await Locale.NotMinutes.text(),
-    'needs-which': await Locale.NeedsWhich.text(),
+    'not-minutes': await LocaleShown.NotMinutes.text(),
+    'needs-which': await LocaleShown.NeedsWhich.text(),
     'no-vote': await Locale.NoVoteNoMotion.text(),
     'too-far': await Locale.TooMany.text(),
-    'too-early': await Locale.TooEarly.text(),
+    'too-early': await LocaleShown.TooEarly.text(),
     'next-too-far': await LocaleShown.NextTooFar.text(),
   }
   return (
@@ -375,7 +377,7 @@ async function WriteMotion({ at, made }: { at: Here; made: Made }) {
         <p className={`${type.typeEyebrow} ${styles.muted}`}>{'kind' in made && kind !== 'main' ? await bookName(kind) : <Locale.WriteTitle />}</p>
         <h1 className={type.typeH2}>{'template' in made ? made.template.name : kind === 'main' ? <LocaleShown.SomethingElse /> : KIND[kind]}</h1>
         <p>
-          {needsSecond(kind, { small: isSmall(held) }) ? <Locale.NeedsSecond /> : <Locale.NoSecond />} {takesInWords({ kind, takes: rulesOf(kind).takes, asks: null, told: false })} {why ? <>{WHY[why]} <Locale.CantYet /></> : <Locale.CanBeNow />}
+          {needsSecond(kind, { small: isSmall(held) }) ? <Locale.NeedsSecond /> : <Locale.NoSecond />} {takesInWords(await takesOfMade(site, held, made))} {why ? <>{WHY[why]} {why === 'never-enough' ? null : <Locale.CantYet />}</> : <LocaleShown.CanBeNow />}
         </p>
       </header>
       <SendForm action={write.bind(null, place, code, id)} on={here.on} says={says} submit={<Locale.Send />}>
@@ -404,7 +406,7 @@ export default async function LivePage(props: Props) {
     const what = made === undefined ? undefined : await madeOf(site, held.meeting.body, made, around.locale)
     if (made !== undefined && !what) notFound()
     return (
-      <LiveFrame first={screen} path={path} isShown={false}>
+      <LiveFrame first={screen} path={path} page={here.on.page} isShown={false}>
         {what ? <WriteMotion key={made} at={at} made={what} /> : <PickMotion {...at} />}
       </LiveFrame>
     )
@@ -412,7 +414,7 @@ export default async function LivePage(props: Props) {
   if (isAlone) {
     if (!can('join') || !mine || isToCome(held.meeting.state)) notFound()
     return (
-      <LiveFrame first={screen} path={path} isShown={false}>
+      <LiveFrame first={screen} path={path} page={here.on.page} isShown={false}>
         {first === 'ballot' ? <VoteHere {...at} /> : <NominateHere {...at} />}
       </LiveFrame>
     )
@@ -420,7 +422,7 @@ export default async function LivePage(props: Props) {
   const { over, under } = await Whole(at)
   return (
     <Keeping press={take.bind(null, place, code, '/live')} on={here.on} says={{ 'nominations-closed': await Locale.NominationsClosed.text(), 'no-vote': await Locale.NoVoteNoName.text(), 'ballot-open': await Locale.NominationsClosed.text() }}>
-      <LiveFrame first={screen} path={path} over={over} awaits={isToBePassed(at)}>
+      <LiveFrame first={screen} path={path} page={here.on.page} over={over} awaits={isToBePassed(at)}>
         {under}
       </LiveFrame>
     </Keeping>

@@ -1,11 +1,11 @@
-import { and, eq, getTableColumns, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, eq, getTableColumns, gt, inArray, isNotNull, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm'
 import { SaidNo } from './asking.ts'
 import { isPreview } from './config.ts'
 import { db, type Transaction } from './db.ts'
 import { asOne, deliverToMany } from './delivering.ts'
 import type { MailingKind, NoticeSaid, Told } from './kinds.ts'
 import { logError, withoutValues } from './log.ts'
-import { inSeconds, LEASE_S, lookingFor, now, sendAll, waitAfter } from './outbox.ts'
+import { inSeconds, keepAt, LEASE_S, lookingFor, now, sendAll, waitAfter } from './outbox.ts'
 import { mailings } from './schema.ts'
 import { serviceUrl } from './services.ts'
 import { siteToDo, type Site } from './site.ts'
@@ -84,10 +84,12 @@ const take = async (tenant: string): Promise<Row[]> => {
     .returning(getTableColumns(mailings))
 }
 
-const untilNext = async (tenant: string): Promise<number | null> => {
-  const [{ seconds }] = await (await db()).select({ seconds: sql<number | null>`extract(epoch from min(${mailings.nextAt}) - ${now})::float8` }).from(mailings).where(ofThisOne(tenant))
+const untilNext = async (tenant: string, which?: SQL): Promise<number | null> => {
+  const [{ seconds }] = await (await db()).select({ seconds: sql<number | null>`extract(epoch from min(${mailings.nextAt}) - ${now})::float8` }).from(mailings).where(and(ofThisOne(tenant), which))
   return seconds
 }
+/** What can't wait for whoever comes by next, and would be of use by the time it is tried again: that a meeting is called off or is another one now, and that a notice doesn't go after all. */
+const cantWait = and(lt(mailings.nextAt, mailings.expiresAt), or(isNotNull(mailings.takenBackAt), and(inArray(mailings.what, ['correction', 'cancellation']), gt(mailings.attempts, 0))))
 
 const send = async (site: Site, row: Row): Promise<Error | undefined> => {
   if (row.goesAt) {
@@ -121,10 +123,10 @@ const send = async (site: Site, row: Row): Promise<Error | undefined> => {
   }
 }
 
-/** Send what there is to send on a site, as far as it can be now. */
-export const sendMailings = async (of: Site): Promise<void> => {
+/** Send what there is to send on a site, as far as it can be now. Gives back whether any of it could not be. */
+export const sendMailings = async (of: Site): Promise<boolean> => {
   const site = siteToDo(of, of.tenant)
-  if (!site) return
+  if (!site) return false
   const { tenant } = site
   const isSent = serviceUrl(site, 'delivery') !== undefined
   const gone = await (await db())
@@ -132,13 +134,30 @@ export const sendMailings = async (of: Site): Promise<void> => {
     .set({ nextAt: null })
     .where(and(ofThisOne(tenant), isNotNull(mailings.nextAt), isSent ? lte(mailings.expiresAt, now) : or(lte(mailings.expiresAt, now), lte(mailings.nextAt, now))))
     .returning({ what: mailings.what })
-  if (!isSent) return
+  if (!isSent) return false
+  let isLeft = false
+  const orLeft = async (row: Row) => {
+    const problem = await send(site, row)
+    if (problem) isLeft = true
+    return problem
+  }
   for (const { what } of gone) console.warn(`[meetings] the ${what} of a meeting could not be sent in time, and is not any more`)
-  await sendAll({ what: 'what everybody at a meeting is told', take: () => take(tenant), send: (row) => send(site, row), untilNext: () => untilNext(tenant) })
+  await sendAll({ what: 'what everybody at a meeting is told', take: () => take(tenant), send: orLeft, untilNext: () => untilNext(tenant) })
+  return isLeft
 }
 
-/** Send them as somebody comes by, once they have their answer. It never throws. */
-export const mailAfter = async (site: Site): Promise<void> => {
-  if (!looking.isTime(site.tenant)) return
-  await sendMailings(site).catch((error: unknown) => logError('[meetings] what everybody is to be told could not be', error))
+/** Go on with what of it can't wait, where there is any. Only after an answer: it can take some minutes. It never throws. */
+export const keepMailing = async (of: Site): Promise<void> => {
+  const site = siteToDo(of, of.tenant)
+  if (!site || serviceUrl(site, 'delivery') === undefined) return
+  await keepAt({ untilNext: () => untilNext(site.tenant, cantWait), send: () => sendMailings(site) }).catch((error: unknown) => logError('[meetings] what can’t wait could not be sent', error))
+}
+
+/** Send them as somebody comes by, once they have their answer, and give back whether any could not be. It never throws. */
+export const mailAfter = async (site: Site): Promise<boolean> => {
+  if (!looking.isTime(site.tenant)) return false
+  return sendMailings(site).catch((error: unknown) => {
+    logError('[meetings] what everybody is to be told could not be', error)
+    return false
+  })
 }

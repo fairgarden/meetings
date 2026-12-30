@@ -34,7 +34,7 @@ beforeAll(() => void (site = siteOf()))
 
 const FRAME = { title: 'Cold frame', motion: 'the organization build a cold frame by the shed.', about: 'It would give us six more weeks.', moverName: 'Rosa P.' } as const
 const PDF = Buffer.from('%PDF-1.7\n%%EOF')
-const referrals = async () => (await database.pool.query('select * from meetings_referrals order by created_at')).rows
+const referrals = async () => (await database.pool.query('select *, by::text from meetings_referrals order by created_at')).rows
 const TOOLS = 'committee:tool'
 
 describe('what is sent to a committee', () => {
@@ -89,18 +89,22 @@ describe('what is sent to a committee', () => {
     expect(await theOne(second)).toMatchObject({ title: 'Cold frame', asks: { what: 'report' }, referral: (await referrals())[0].id })
   })
 
-  it('is theirs no more where that was undone, or put right in the record', async () => {
+  it('is theirs no more where that was undone, which nobody does by writing down something else', async () => {
     const one = await begun(FRAME)
     const theirs = await toCome(site, TOOLS, dan, 12)
     await referred(one, one.ids[0])
     const held = await over(one)
     expect(await onIt(theirs)).toHaveLength(1)
     const main = held.motions.find(({ kind }) => kind === 'main')!
-    await putRight(site, one.code, ben, { of: `motion:${main.id}`, about: 'Cold frame', why: 'It was adopted.' }, (now, doing) => putMotionRight(now, main.id, { text: main.words, outcome: 'adopted', count: null, method: 'voice' }, doing))
+    const outcome = async (is: 'adopted' | 'referred') => putRight(site, one.code, ben, { of: `motion:${main.id}`, about: 'Cold frame', why: 'It was.' }, (now) => ({ ...now, items: now.items.map((item) => ({ ...item, outcome: is })) }))
+    // They were sent it by a motion that is still there.
+    await expect(putRight(site, one.code, ben, { of: `motion:${main.id}`, about: 'Cold frame', why: 'It was adopted.' }, (now, doing) => putMotionRight(now, main.id, { text: main.words, outcome: 'adopted', count: null, method: 'voice' }, doing))).rejects.toMatchObject({ why: 'done-there' })
+    expect(await onIt(theirs)).toHaveLength(1)
+    await outcome('adopted')
     expect(await onIt(theirs)).toEqual([])
     expect(await referrals()).toMatchObject([{ next_at: null, ended_at: expect.any(Date) }])
     // And is again where that was wrong.
-    await putRight(site, one.code, ben, { of: `motion:${main.id}`, about: 'Cold frame', why: 'It was not.' }, (now) => ({ ...now, items: now.items.map((item) => ({ ...item, outcome: 'referred' as const })) }))
+    await outcome('referred')
     expect(await theOne(theirs)).toMatchObject({ title: 'Cold frame', asks: { what: 'report' } })
     expect(await referrals()).toMatchObject([{ ended_at: null }])
   })
@@ -173,6 +177,12 @@ describe('what a committee says of it', () => {
     expect(await theOne(members)).toMatchObject({ recommends: { what: 'adopt' }, report: null })
   })
 
+  it('stays theirs where they didn’t get to it, however far away their next meeting is', async () => {
+    const { theirs } = await sent()
+    const later = await toCome(site, TOOLS, dan, 160)
+    await over(await held(theirs, dan))
+    expect(await theOne(later)).toMatchObject({ title: 'Cold frame', asks: { what: 'report' }, outcome: null })
+  })
   it('stays theirs to look at again where they need more time', async () => {
     const { theirs, members } = await sent()
     const later = await toCome(site, TOOLS, dan, 40)
@@ -234,7 +244,7 @@ describe('work for committees', () => {
 
     expect(await referrals()).toMatchObject([
       { what: 'work', name: 'Tool Committee', by: null, tasks: [shears] },
-      { what: 'work', name: 'Garden Committee', by: new Date('2027-01-31T00:00:00-05:00'), tasks: [roof, leaves] },
+      { what: 'work', name: 'Garden Committee', by: '2027-01-31', tasks: [roof, leaves] },
     ])
     expect(await theOne(theirs)).toMatchObject({ kind: 'motion', title: null, motion: null, tasks: [shears], asks: { what: 'work', body: 'membership' } })
     // Each says how it goes at the members' next one.
@@ -410,6 +420,6 @@ describe('the minutes', () => {
     const [{ id: item }] = await onIt(members)
     await next.press('step', { step: `item:${item}` })
     await over(next)
-    expect((await minutes(members)).find(([title]) => title === 'What the Tool Committee did')).toEqual(['What the Tool Committee did', 'This is how the work stood.', 'Raking the leaves, in January: We need two more rakes.', 'Sharpening the shears'])
+    expect((await minutes(members)).find(([title]) => title === 'How the work of the Tool Committee stands')).toEqual(['How the work of the Tool Committee stands', 'This is how the work stood.', 'Raking the leaves, in January: We need two more rakes.', 'Sharpening the shears'])
   })
 })

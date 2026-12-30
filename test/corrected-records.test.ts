@@ -76,8 +76,10 @@ describe('a correction of what was written down', () => {
     expect((await correct(its.motion, as({ mover: 'Dan W.' }))).words).toBe('It was moved by Dan W., and not by Eva S.')
     const amount = await correct(its.motion, as({ words: words.replace('$80', '$85'), correction: 'The receipt says so' }))
     expect(amount).toMatchObject({ words: 'What was moved is that the organization allocate $85 to the purchase of hoses, and not that the organization allocate $80 to the purchase of hoses. The receipt says so.', besides: 'The receipt says so' })
-    const lost = await correct(its.motion, as({ outcome: 'lost' }))
-    expect(lost.words).toBe('It was lost, and not adopted.')
+    // By five to one it was adopted: it is the count that would have to be wrong.
+    await expect(correct(its.motion, as({ outcome: 'lost' }))).rejects.toEqual(wrong('outcome', 'came-adopted'))
+    const lost = await correct(its.motion, as({ for: '1', against: '5', outcome: 'lost' }))
+    expect(lost.words).toBe('There were 1 for and 5 against, and not 5 for and 1 against.')
     await press('settled', { item, which: lost.id, end: 'rejected' })
     await approve()
     const { motions, items } = await now(its.code)
@@ -87,10 +89,31 @@ describe('a correction of what was written down', () => {
     expect(await reads(its.code)).toContain('Dan W. moved that the organization allocate $85 to the purchase of hoses. Adopted. 5 for, 1 against.')
   })
 
+  it('is the same however somebody writes an amount, and so is another who writes it otherwise', async () => {
+    const its = await bought()
+    const { correct, approve, corrections } = await approving(its.code)
+    const reads = (amount: string) => as({ words: words.replace('$80', amount) })
+    await expect(correct(its.motion, reads('$80.00'))).rejects.toEqual(expect.objectContaining({ why: 'nothing-other' }))
+    await correct(its.motion, reads('85'))
+    await correct(its.motion, reads('$85.00'))
+    expect(new Set((await corrections()).map((one) => one.words)).size).toBe(1)
+    await approve()
+    expect((await now(its.code)).motions[0].filled!.blanks[0].is).toEqual({ money: 85, currency: 'USD' })
+  })
+
+  it('is the same also where one from before has it as somebody typed it', async () => {
+    const its = await bought()
+    const { approve, item } = await approving(its.code)
+    const older = (id: string, amount: string) => ({ id, about: its.motion, words: 'It was $85.', right: { of: 'motion', text: words.replace('$80', amount) } })
+    await database.pool.query('update meetings_items set corrections = $1 where id = $2', [JSON.stringify([older('one', '$85.00'), older('other', '85')]), item])
+    await approve()
+    expect((await now(its.code)).motions[0].filled!.blanks[0].is).toEqual({ money: 85, currency: 'USD' })
+  })
+
   it('counts who was there after all, and brings everything back where the approval is taken back', async () => {
     const its = await bought()
     const before = await now(its.code)
-    const { correct, approve, press, code } = await approving(its.code)
+    const { correct, approve, code } = await approving(its.code)
     const there = before.attendees.filter((one) => wasThere(one) && one.name !== 'Finn L.').map(({ id }) => id)
     const one = await correct('people', { there, besides: 'Gia B.', 'besides-votes': 'yes' })
     expect(one).toMatchObject({ about: null, words: 'Gia B. was there. Finn L. was not there.' })
@@ -105,7 +128,7 @@ describe('a correction of what was written down', () => {
     const own = ({ meeting: { revision: _, ...meeting }, ...held }: Held) => ({ ...held, meeting })
     expect(own(again)).toEqual(own(before))
     // Approved once more it is all there again.
-    await press('approve-minutes', { item: (await now(code)).items.find(({ kind }) => kind === 'minutes')!.id })
+    await approve()
     expect((await now(its.code)).motions[0]).toMatchObject({ for: 3, against: 3, outcome: 'lost' })
   })
 
@@ -120,7 +143,7 @@ describe('a correction of what was written down', () => {
     const one = await correct(its.motion, as({ for: '4' }))
     await press('settled', { item, which: one.id, end: 'agreed' })
     await correct(its.motion, as({ for: '4', against: '2' }), one.id)
-    expect(await corrections()).toEqual([{ id: one.id, about: its.motion, words: 'There were 4 for and 2 against, and not 5 for and 1 against.', wordsFirst: 'There were 4 for and 1 against, and not 5 for and 1 against.', right: { of: 'motion', count: { for: 4, against: 2 } } }])
+    expect(await corrections()).toEqual([{ id: one.id, about: its.motion, words: 'There were 4 for and 2 against, and not 5 for and 1 against.', wordsFirst: 'There were 4 votes for it, and not 5.', right: { of: 'motion', count: { for: 4, against: 2 } } }])
     // Anything else is in words alone.
     expect(await correct('else', { correction: 'The meeting began at 7:10 PM' })).toEqual({ id: expect.any(String), about: null, words: 'The meeting began at 7:10 PM.' })
     expect(await correct(its.motion, as({ correction: 'Eva said why.' }))).toEqual({ id: expect.any(String), about: its.motion, words: 'Eva said why.' })
@@ -149,9 +172,9 @@ describe('who was elected', () => {
     await sendTellings(site)
     expect(toldOf()).toEqual([[1, ['dan']]])
     const { correct, approve, over } = await approving(its.code)
-    const one = await correct(item, { elected: of('Eva S.'), [`votes ${ballot.id} ${of('Dan W.')}`]: '2', [`votes ${ballot.id} ${of('Eva S.')}`]: '4' })
+    const one = await correct(item, { [`votes ${ballot.id} ${of('Dan W.')}`]: '2', [`votes ${ballot.id} ${of('Eva S.')}`]: '4' })
     // The votes are in the order of the ballot, which is another each time.
-    expect(one.words).toMatch(/^Eva S\. was elected, and not Dan W\. /)
+    expect(one.read).toEqual(['Secretary: Eva S. was elected, and not Dan W.'])
     for (const says of ['Dan W. had 2 votes, and not 4.', 'Eva S. had 4 votes, and not 2.']) expect(one.words).toContain(says)
     await approve()
     await sendTellings(site)
@@ -186,7 +209,10 @@ describe('who was elected', () => {
     await its.press('tell', { seen: (await lookOver(site, its.code)).digest })
     await sendTellings(site)
     const { correct, approve, over } = await approving(its.code)
-    await correct(item, { elected: other })
+    // Nobody can say that she was elected by those votes: she had none.
+    await expect(correct(item, { elected: other })).rejects.toEqual(wrong('elected', 'came-elected'))
+    const one = await correct(item, { [`votes ${opened.id} ${dan}`]: '1', [`votes ${opened.id} ${other}`]: '4' })
+    expect(one).toMatchObject({ words: expect.stringContaining('Eva S. had 4 votes, and not 0.'), read: ['Secretary: Eva S. was elected, and not Dan W.'] })
     await approve()
     const [mail] = (await database.pool.query("select sub, about from meetings_emails where about->>'what' = 'elected'")).rows
     expect(mail).toMatchObject({ sub: 'eva', about: { code: its.code, candidate: other } })

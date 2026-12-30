@@ -1,5 +1,6 @@
 import type { BallotMethod } from '../ballots/kinds.ts'
 import type { Filled } from '../blanks.ts'
+import type { NotHad } from '../elsewhere.ts'
 import type { Called as CalledMeeting } from '../in-words.ts'
 import type { AskedOf, Effect, ItemKind, MeetingKind, Outcome, Recommends, Task, WorkFor } from '../kinds.ts'
 import type { Because, RecordBefore, Taken } from '../live/kinds.ts'
@@ -55,6 +56,8 @@ export interface End {
   until?: string
   /** The meeting would not take it up at all. */
   isRefused?: true
+  /** Enough voted for it, and it doesn't count: what the documents ask besides, in their words. */
+  unmet?: string[]
 }
 
 export interface Counts {
@@ -229,9 +232,11 @@ export interface Minutes {
   /** How many who have a vote were there, and how many of those on the call. */
   there: number
   online: number
+  /** Somebody was on the call, and the documents don't have that, or not at a meeting that is at a place. */
+  elsewhere?: NotHad
   guests: number
   /** How many it takes, and whether there were ever as many; null where nobody worked that out. */
-  quorum: { needed: number; isEnough: boolean } | null
+  quorum: { needed: number; isEnough: boolean; /** Not even everybody would have been enough, and that isn't for want of people. */ never?: true } | null
   /** Everybody who was there, only where the documents have the minutes say so. */
   names: { voting: string[]; guests: string[]; nameless: number } | null
   /** What was moved with nothing on the agenda up. */

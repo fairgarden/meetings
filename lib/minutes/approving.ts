@@ -3,10 +3,11 @@ import type { Transaction } from '../db.ts'
 import type { Held } from '../live/held.ts'
 import type { Correction, RecordBefore } from '../live/kinds.ts'
 import type { Meeting } from '../meetings.ts'
+import { settledWays } from './in-record.ts'
 import type { SinceSent } from './kinds.ts'
 import { hasAll } from './since-sent.ts'
 import { NotDone } from '../not-done.ts'
-import { editions, meetings, minutes } from '../schema.ts'
+import { editions, meetings, minutes, ways } from '../schema.ts'
 
 /**
  * The minutes of one meeting are approved at another. From then on nothing of
@@ -48,6 +49,9 @@ export const approveWith = async (tx: Transaction, was: Pick<Held, 'items'>, is:
     if (row?.approvedAt) throw new NotDone('minutes-approved')
     // Something was put right that the meeting has not heard of yet.
     if (!hasAll(corrections, row?.sinceSent)) throw new NotDone('corrections-open')
+    // What one of them would change was taken away: they say of what there is what it should be.
+    const those = await tx.select({ id: ways.id }).from(ways).where(and(eq(ways.tenant, tenant), eq(ways.meeting, meeting)))
+    if (settledWays(corrections).some(({ right }) => !those.some(({ id }) => id === right.way))) throw new NotDone('way-is-gone')
     // Before they are: from then on nothing of it changes any more.
     const recordWas = await record.putRight(theirs, corrections, row?.sinceSent ?? null)
     if (recordWas) records[meeting] = recordWas

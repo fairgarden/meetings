@@ -3,6 +3,7 @@ import type { Filled } from './blanks.ts'
 import type { Tie } from './decisions/kinds.ts'
 import { forCommittees, isAllDone, type Approval, type AskedOf, type Effect, type ItemKind, type ItemState, type MeetingState, type Outcome, type Recommends, type Task, type WorkFor } from './kinds.ts'
 import type { Correction } from './live/kinds.ts'
+import type { HeldTo } from './matters.ts'
 import { SECTION } from './section-names.ts'
 import { addDays, isLongUntil } from './times.ts'
 import type { FromYear } from './year/kinds.ts'
@@ -42,9 +43,10 @@ export interface Says {
   referral?: string | null
   asks?: AskedOf | null
   recommends?: Recommends | null
-  /** Of a draft: whose approval it takes, and whether everybody has to have its words before. */
+  /** Of a draft: whose approval it takes, whether everybody has to have its words before, and what a vote on it is held to. */
   approvals?: Approval[] | null
   wordForWord?: boolean | null
+  heldTo?: HeldTo | null
   /** What goes to committees by it, for them to do; and of what one was sent, how each thing stands. */
   work?: WorkFor[] | null
   tasks?: Task[] | null
@@ -91,7 +93,7 @@ export interface Carried extends Says {
 }
 
 const BLANK: Omit<Says, 'kind'> = { title: null, motion: null, filled: null, about: null, mover: null, moverName: null, reporter: null, report: null, draft: null, minutesOf: null, fromCommittee: null, minutes: null, effect: null }
-const says = ({ kind, title, motion, filled = null, about, mover, moverName, reporter, report, draft, minutesOf, fromCommittee, minutes, changes = null, effect, bylaws = false, referral, asks, recommends, approvals, wordForWord, work, tasks, year }: LastItem): Says => ({ kind, title, motion, filled, about, mover, moverName, reporter, report: asks ? null : report, draft, minutesOf, fromCommittee, minutes, ...(changes ? { changes } : {}), effect, ...(bylaws ? { bylaws } : {}), ...(referral ? { referral } : {}), ...(approvals ? { approvals } : {}), ...(wordForWord == null ? {} : { wordForWord }), ...(asks ? { asks } : recommends ? { recommends } : {}), ...(work ? { work } : {}), ...(tasks ? { tasks } : {}), ...(year ? { year } : {}) })
+const says = ({ kind, title, motion, filled = null, about, mover, moverName, reporter, report, draft, minutesOf, fromCommittee, minutes, changes = null, effect, bylaws = false, referral, asks, recommends, approvals, wordForWord, heldTo, work, tasks, year }: LastItem): Says => ({ kind, title, motion, filled, about, mover, moverName, reporter, report: asks ? null : report, draft, minutesOf, fromCommittee, minutes, ...(changes ? { changes } : {}), effect, ...(bylaws ? { bylaws } : {}), ...(referral ? { referral } : {}), ...(approvals ? { approvals } : {}), ...(wordForWord == null ? {} : { wordForWord }), ...(heldTo ? { heldTo } : {}), ...(asks ? { asks } : recommends ? { recommends } : {}), ...(work ? { work } : {}), ...(tasks ? { tasks } : {}), ...(year ? { year } : {}) })
 
 /** What was said to be a correction of the minutes, and is a change that nobody has decided on: whoever said it can move it at the next meeting. */
 const newChanges = ({ kind, corrections = [] }: Pick<LastItem, 'kind' | 'corrections'>): { id: string; item: Says }[] =>
@@ -107,17 +109,19 @@ const asTitle = (words: string): string => {
   return bare.length <= TITLE_LETTERS ? bare : `${bare.slice(0, Math.max(bare.lastIndexOf(' ', TITLE_LETTERS), TITLE_LETTERS / 2)).replace(/[\s.,;:–—-]+$/, '')}…`
 }
 
-/** Not reached, passed over, or put off to the next one. */
-const isLeft = (outcome: Outcome | null) => outcome === 'unreached' || outcome === 'passed' || outcome === 'postponed'
+/** Not reached, passed over, or put off to the next one; or voted for before that could count, so that it is voted on again. */
+export const isLeft = (outcome: Outcome | null) => outcome === 'unreached' || outcome === 'passed' || outcome === 'postponed' || outcome === 'not-yet'
 
 /** What is there of the last meeting: one that was called off left everything undone. */
 const outcomeOf = ({ outcome }: LastItem, { state }: Pick<LastMeeting, 'state'>): Outcome | null => outcome ?? (state === 'cancelled' ? 'unreached' : null)
 
 /** Whether what a meeting left ends with it: the next one is more than a quarter later, and it falls to the ground until somebody moves it again (Robert's Rules, 21:7). Nobody held one that was called off, so nothing of it was before anybody. */
 const isEnd = ({ day: was, state }: Pick<LastMeeting, 'day' | 'state'>, day: string | undefined): boolean => was !== undefined && day !== undefined && state !== 'cancelled' && isLongUntil(was, day)
-/** What a meeting left that long ago, for whoever keeps the agenda to put there again: what it did not reach, passed over, or put off, and what lay on the table. */
+/** Whether that is so of the last meeting, by the day of the next one. */
+export const isLongAgo = (last: LastMeeting, day: string): boolean => isEnd(last, day)
+/** What a meeting left that long ago, for whoever keeps the agenda to put there again: what it did not reach, passed over, or put off, and what lay on the table. Nothing goes on by itself from there, whoever is waiting for it. */
 export const endedWith = (last: LastMeeting | undefined, day: string, taken: readonly (string | null)[] = []): LastItem[] =>
-  last && isEnd(last, day) ? inLine(last.items).filter((item) => item.state === 'on' && !comesByItself(item) && !item.asks && item.year?.as !== 'minutes' && (isLeft(item.outcome) || item.outcome === 'tabled') && !taken.includes(item.id)) : []
+  last && isEnd(last, day) ? inLine(last.items).filter((item) => item.state === 'on' && (item.outcome === 'tabled' || (isLeft(item.outcome) && !goesOn(item, last.day!, day))) && item.year?.as !== 'minutes' && !item.asks?.isBack && !taken.includes(item.id)) : []
 
 /** What a committee was to find out, and hasn't, is for the meeting to fill in. */
 const forMeeting = (filled: Filled): Filled => ({ ...filled, blanks: filled.blanks.map((blank) => (blank.is === null ? { ...blank, waits: { for: 'meeting' } } : blank)) })
@@ -193,7 +197,8 @@ export const carriedOver = (last: LastMeeting | undefined, { day, order = [], sp
         // By whoever gives it, and without what they said last time.
         const { year: _, ...its } = says(item)
         add(itsOwn(item), { ...its, about: null, report: null, motion: null })
-      } else if (isLeft(outcome) && !isOver) {
+      } else if (isLeft(outcome) && (!isOver || item.asks)) {
+        // Whoever asked a committee for something waits for that, however seldom it meets.
         add(sectionFor(SECTION.unfinished) ?? itsOwn(item), says(item), item, outcome)
       }
     }
@@ -205,6 +210,10 @@ export const carriedOver = (last: LastMeeting | undefined, { day, order = [], sp
   where.splice(older, 0, ...newer.map((minutesOf): Line => ({ item: { ...BLANK, kind: 'minutes', minutesOf, fromItem: null, fromOutcome: null } })))
   return [...first, ...names.flatMap((name, at): Line[] => [{ section: name }, ...into[at]])]
 }
+
+/** Whether something that a meeting on one day doesn't get to is on the agenda of the next one, or ends with it. The day of that is only of use where it is a long time after. */
+export const goesOn = (item: LastItem, day: string, next: string | undefined): boolean =>
+  carriedOver({ code: '', state: 'adjourned', day, sections: [], items: [{ ...item, outcome: 'unreached' }] }, { day: next }).some((line) => 'item' in line && line.item.kind === item.kind && line.item.minutesOf !== '')
 
 /** What lies on the table since the last meeting: nothing brings it back but somebody who takes it up. It does for a quarter, and no longer. */
 export const onTheTable = (last: LastMeeting | undefined, taken: readonly (string | null)[] = [], day?: string): LastItem[] =>

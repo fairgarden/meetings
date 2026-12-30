@@ -18,8 +18,8 @@ import { siteOf } from '@fairgarden/meetings/lib/site-request'
 import { Note } from '@fairgarden/meetings/lib/ui/Page'
 import type { PageProps } from '@fairgarden/meetings/lib/viewer'
 import { AnewWithoutScript } from '../../_live/Anew'
-import { ChangedWords } from '../../_live/Shown'
-import { takesInWords } from '../../_live/words'
+import { ChangedWords, NotYet } from '../../_live/Shown'
+import { needsInWords, takesInWords } from '../../_live/words'
 import { LocalePass as Locale } from './_locales'
 import { say, use, vote } from './actions'
 import { DEVICE_COOKIE, whyNotThisOne } from './device'
@@ -136,7 +136,10 @@ const passed = async (place: Place, code: string): Promise<ReactNode> => {
     >
       {shown ? (
         <>
-          <Note>{takesInWords(shown)}</Note>
+          <Note>
+            {takesInWords(shown)} {needsInWords(shown)}
+          </Note>
+          <NotYet unmet={shown.unmet} />
           {shown.isChange && screen?.up ? <ChangedWords screen={screen} up={screen.up} /> : null}
         </>
       ) : null}

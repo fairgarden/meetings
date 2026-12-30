@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { RecordHeader } from '@fairgarden/design/page/record-header'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Trail, type Crumb } from './Trail'
@@ -14,6 +14,7 @@ export function Page({
   here,
   eyebrow,
   title,
+  titleRef,
   lede,
   status,
   facts,
@@ -31,6 +32,8 @@ export function Page({
   eyebrow?: ReactNode
   /** Left out where what is under it begins with a title of its own: there is only the way back over that. */
   title?: ReactNode
+  /** For what is there in place of another page, and goes to its own title. Not with `facts`. */
+  titleRef?: Ref<HTMLHeadingElement>
   lede?: ReactNode
   /** Of one thing that is kept, such as a draft: where it has got to, beside its title. */
   status?: ReactNode
@@ -58,7 +61,7 @@ export function Page({
             </div>
           ) : null}
           {eyebrow ? <p className={type.typeEyebrow}>{eyebrow}</p> : null}
-          {title === undefined ? null : <h1 className={type.typeH2}>{title}</h1>}
+          {title === undefined ? null : <h1 className={`${type.typeH2} ${styles.title}`} {...(titleRef ? { ref: titleRef, tabIndex: -1 } : {})}>{title}</h1>}
           {lede ? <p className={type.typeLead}>{lede}</p> : null}
         </header>
       )}

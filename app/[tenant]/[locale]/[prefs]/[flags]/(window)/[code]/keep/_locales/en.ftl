@@ -10,7 +10,6 @@ menu-steps = Steps
 
 # Before what is on the screen in the room: "On the screen: Roll call".
 on-the-screen = On the screen:
-open-screen = Open the Screen
 open-screen-note = It opens in a window of its own, for a television or a projector. Everybody else can open it from their page too.
 lost = There is no connection just now. What you do can’t be saved until it is back. What you write in the notes is kept on this device.
 
@@ -52,6 +51,9 @@ undo-break = the break
 undo-adjourned = ending the meeting
 # On a step the meeting is not at.
 looking = The meeting is not at this step. Nobody else sees that you look at it.
+# The same, while the button to go there can't be pressed.
+looking-waits = The meeting is not at this step. It can go here once the motion that is open is decided.
+looking-waits-ballot = The meeting is not at this step. It can go here once the chair has said what came of the ballot.
 go-here = Go Here
 back-to-meeting = Back to Where It Is
 
@@ -117,18 +119,97 @@ is-chair = They chair this meeting.
 is-secretary = They write it down.
 # What can be done with too few there.
 no-quorum-note = Until enough are here, you can hear reports, take a break, set a time to go on, or end the meeting. Nothing else that is decided counts.
+# The same where not even everybody would be enough.
+no-quorum-ever = You can hear reports, take a break, or end the meeting. Nothing else that is decided counts.
 # Variables:
 #   $present (Number) - How many of those who have a vote are there.
 #   $needed (Number) - How many it takes.
 quorum-is = { $present } here, { $needed } needed.
+
+## How many our documents want here
+
 quorum-in-documents = That is what our documents say.
 quorum-by-book = Our documents don’t say how many, so it is more than half of those who have a vote.
+quorum-unknown = Our documents ask for something that this page can’t work out, so this is more than half of those who have a vote.
 quorum-unread = Our documents could not be read just now, so this is more than half of those who have a vote.
+# They are on the organization’s own list, and nobody here knows them.
+# Variables:
+#   $count (Number) - How many.
+quorum-without = { $count ->
+    [one] One member has no account here yet, and is counted among those who have a vote.
+   *[other] { $count } members have no account here yet, and are counted among those who have a vote.
+  }
+# After that, where too few are here, and the documents have a vote hang on something, such as good standing.
+# Variables:
+#   $count (Number) - How many have no account.
+#   $fewest (Number) - How many have to be here where none of those has a vote.
+quorum-fewer = { $count ->
+    [one] Our documents may give that member no vote, as where dues are owed. Then
+   *[other] Our documents may give some of them no vote, as where dues are owed. If none of them has one,
+  } { $fewest ->
+    [one] one person is
+   *[other] { $fewest } people are
+  } enough. This page can’t tell, so it goes by the higher number.
+# Where there is a call, or somebody is on one, and the documents don't have that. They are counted all the same.
+elsewhere-no = Our documents don’t have anybody take part from somewhere else. Whoever is on the call is counted here, and votes, unless their vote is taken away. The minutes say that our documents don’t have it.
+elsewhere-call = Our documents don’t say that somebody can join a meeting at a place from somewhere else. Whoever does is counted here, and votes, unless their vote is taken away. The minutes say so.
+
+## What they ask of a vote
+
+# The documents ask something of who is there that nobody has written down, or that this app can't know.
+votes-unknown = Our documents ask for something that this page can’t work out. The vote goes by Robert’s Rules.
+# Nobody went through the roll.
+votes-unsure = Nobody has written down who is here, so this takes it that there are enough of us.
+votes-unread = Our documents could not be read just now, so the vote goes by Robert’s Rules.
+# Over what the documents ask besides the votes, of which nobody has said whether it is so.
+make-sure = Our documents ask for this too, so make sure of it before the vote.
+# After what nobody has said is so, before a vote on it.
+chair-says-so = The chair says whether it is so. If it isn’t, don’t vote on it yet.
+
+## All the members, where they have a vote go by how many those are
+
+# Over what follows, where the members service doesn't say how many are suspended.
+by-all-members = Our documents count all our members for this, with those who can’t vote.
+# Variables:
+#   $count (Number) - How many members the page counts.
+suspended-not-in = Somebody who is suspended is still a member, and isn’t among the { $count } this page counts. Write down how many are suspended, or 0.
+suspended-count = How many members are suspended?
+# To tick, where that is more than all the others.
+suspended-sure = That many are suspended
+save-suspended = Save
+# Variables:
+#   $count (Number) - How many members there are, with those.
+#   $suspended (Number) - How many of them are suspended.
+all-members-are = { $suspended ->
+    [0] Our documents count all { $count } members for this, with those who can’t vote. Nobody is suspended.
+    [one] Our documents count all { $count } members for this, with those who can’t vote. One of them is suspended.
+   *[other] Our documents count all { $count } members for this, with those who can’t vote. { $suspended } of them are suspended.
+  }
+# A button, for the box with that number.
+fix-suspended = Fix How Many Are Suspended
+
+## What they ask that nobody here can tell them, and who can put that right
+
+# Variables:
+#   $which (String) - Whom the documents ask for some of.
+untold-positions = { $which ->
+    [executive] Nobody on this list is on the executive committee,
+   *[officers] Nobody on this list is an officer,
+  } as far as this page knows. Whoever keeps our positions can put that right before the next meeting.
+untold-members = This page doesn’t know how many members there are in all, with and without a vote. Whoever keeps the list of members can put that right before the next meeting.
+# A rule that somebody wrote by hand asks for it.
+# Variables:
+#   $what (String) - What that is, such as “kind of motion”, or some of those.
+untold-others = One of our rules asks for something that this page can’t tell it: { $what }. Whoever keeps our documents can change that rule.
 
 ## The minutes of the last meeting
 
 corrections = Corrections
 minutes-note = Ask whether anything in them is not right. What was adopted is on the screen.
+# With the motion that somebody else approves the minutes of this meeting, as the members don’t meet for a long time.
+# Variables:
+#   $next (Date) - When they meet next.
+minutes-why-others = The next meeting is in { DATETIME($next, month: "long") }, so somebody else approves them.
 correct = Something Is Not Right
 correct-lede = What of them is not right? It is changed where it was written down as soon as the minutes are approved.
 # Over what the record says now, and over the boxes to put it right in.
@@ -150,6 +231,7 @@ correction-takes = It changes what the apps go by. So it takes that nobody objec
 correction-for = For
 correction-against = Against
 correction-too-few = That is fewer votes than the change itself took.
+correction-not-yet = That is enough votes, and our documents ask for more than votes here. So it can’t be put right this way: move it at a meeting.
 # Variables:
 #   $yes (Number) - How many voted for it.
 #   $no (Number) - How many voted against it.
@@ -170,9 +252,11 @@ correction-first = At first: { $words }
 change-correction = Change What It Should Say
 save-correction = Save
 corrections-open = Settle each correction first. Then approve the minutes.
+# Somebody in another window did that.
+corrections-changed = A correction was settled or changed at the same moment. Look at them again, and then approve the minutes.
 approve-minutes = Approved as They Are
 # Where something was put right after everybody was sent the draft.
-minutes-since = Something in them was put right after the draft was sent, and nobody was sent that. Each such thing is below, as a correction to settle.
+minutes-since = Something in them was put right after the draft was sent. Each is below, as a correction to settle.
 # Where what was written down is other than the draft that everybody has.
 minutes-other = Something in them was changed after the draft was sent, and nobody was sent that. What is approved is the draft that was sent, so say what changed, and write it down as a correction.
 minutes-never = Nobody was sent a draft of them. Read them out before anybody approves them.
@@ -186,6 +270,8 @@ minutes-approved-before = They were approved at another meeting already.
 minutes-not-over = That meeting isn’t over, so it has no minutes to approve yet. End it first, or go on without them.
 minutes-go-there = Go to That Meeting
 approve-corrected = Approved as Corrected
+# The box to tick under what comes of all the corrections, where the meeting has not heard that yet: "Pave the path: It was lost, and not adopted."
+approve-comes-sure = I have read that aloud. It is what comes of all the corrections together.
 minutes-approved = They are approved.
 # Of a change to our documents that is too long for the screen in the room.
 words-elsewhere = It is long, so the screen says what it changes and where to read it.
@@ -269,7 +355,25 @@ no-further-note = Our documents let the words be changed at the meeting, as long
 no-further-ruling = It goes no further than what was sent.
 how-to-vote = How do you vote on it?
 put-to-vote = Put It to a Vote
-must-count = A change to our documents has to be counted.
+must-count = This has to be counted. By voice, or a show of hands, nobody could tell whether it is enough.
+# How many votes it takes with those who are there, before it is put to a vote.
+# Variables:
+#   $votes (Number) - The fewest for it, with everybody voting.
+#   $of (Number) - How many of those who have a vote are there.
+votes-now = With the { $of } who are here, that is { $votes } or more for it if everybody votes.
+# The same where it doesn't go by how many vote.
+# Variables:
+#   $votes (Number) - The fewest for it.
+votes-always = That is { $votes } or more for it, however many vote.
+# Variables:
+#   $of (Number)
+votes-never = With only { $of } here, it can’t be adopted, however they vote.
+# Over what the documents ask besides the votes and isn't so, before it is put to a vote.
+not-yet = A vote on it doesn’t count yet
+not-yet-note = They can vote on it all the same, and it comes up again at the next meeting.
+# Variables:
+#   $day (Date)
+not-yet-from = A vote counts from { DATETIME($day, month: "long", day: "numeric") } on.
 under-it = Under it
 under-it-note = Once this is dealt with, the meeting goes on with that.
 # What else somebody can move while this one is before the meeting.
@@ -325,6 +429,8 @@ say-consent = “If there is no objection, it is adopted.” Wait a moment.
 say-counted = “All in favor, raise your hand and keep it up.” Count them, then: “All opposed.”
 say-roll = Call each name, and mark what they answer.
 adopted = Adopted
+# In the place of that, where a vote on it doesn't count yet: neither adopted, nor lost.
+has-the-votes = It Has the Votes
 not-adopted = Not Adopted
 nobody-objects = Nobody Objects
 somebody-objects = Somebody Objects
@@ -342,6 +448,11 @@ count-against = Against
 #   $against (Number)
 comes-adopted = { $for } for and { $against } against: it is adopted.
 comes-lost = { $for } for and { $against } against: it is not adopted.
+# Enough voted for it, and the documents ask something besides that isn't so.
+# Variables:
+#   $for (Number)
+#   $against (Number)
+comes-not-yet = { $for } for and { $against } against: it has the votes, but it doesn’t count yet.
 comes-documents = By our documents.
 comes-book = By Robert’s Rules, as our documents say nothing of it.
 chair-may-vote = The chair has not voted, may do so here, and that would change it.
@@ -361,6 +472,8 @@ on-break = The meeting is on a break.
 break-until = The meeting is on a break until { DATETIME($time, hour: "numeric", minute: "2-digit") }.
 go-on = Go On with the Meeting
 told-procedure = Procedure has this vote.
+# Under it, where the change was adopted.
+told-officer = The change is not in force yet. An officer puts it into force in Procedure.
 told-not-ready = Procedure has this vote. It still needs:
 told-not = Procedure has yet to hear of this vote. It is told as soon as it can be reached.
 told-conflict = The words of this change are others now than the ones you voted on. Read the new ones aloud, and vote on it again while everybody is still here.
@@ -387,6 +500,12 @@ seats-to-fill =
     }
 who-stands = Who stands
 nobody-stands-yet = Nobody has been nominated so far.
+# Under a sentence that says who was elected to it already.
+seat-filled-hint = There is nobody to elect here any more. Go on to the next item. As the meeting ends, press Let It Go for this one.
+# Over the button that asks for nominations: folded away, as nobody has to be elected.
+elect-all-the-same = Hold the election all the same
+# Of that election among what nothing was decided about, as the meeting ends.
+seat-filled-now = Filled by now
 ask-names = Ask for Nominations
 ask-names-again = Open Nominations Again
 close-names = Nominations Are Closed
@@ -412,6 +531,8 @@ stand-again = They Stand After All
 may-not-serve = They may not serve, so they are not on the ballot.
 may-not-seen = Only you see this.
 may-serve-ask = Our documents could not say whether they may serve.
+# Before what the documents ask, in their words.
+may-serve-asks = Our documents ask something that nobody has said of them yet.
 they-may = They May
 they-may-not = They May Not
 hear-them = If they want to, let each of them say a few words now. Then vote.
@@ -610,13 +731,11 @@ put-on-floor = Put It on the Floor
 not-now = Not Now
 out-of-order = Out of Order
 read-it = You can read it aloud before the chair decides on it.
-can-be-now = It can be moved now.
 
 ## Writing down what was moved
 
 motion = A motion was made
 motion-lede = What does it ask for?
-others = About how the meeting goes
 from-whom = Who moved it?
 put-on-screen = Put It on the Screen
 any-blank = Leave open what nobody has said yet. The screen shows a line there.
@@ -633,7 +752,19 @@ adjourn = End the Meeting
 # What nothing became of, each with where it goes from here.
 undecided = Nothing was decided about these
 undecided-note = They go on the agenda of the next meeting, unless you let them go.
+# The same where the next meeting is more than three months away: some of it ends with this one, and only that can still be helped.
+# Variables:
+#   $date (Date) - The day of the next one.
+undecided-far = The next meeting is not before { DATETIME($date, month: "long", day: "numeric") }. What ends with this one can still be decided now, be sent to a committee, or come up at a meeting that is held sooner.
 on-next = On the next agenda
+ends-here = Ends with this meeting
+# The same of what several committees were to do.
+ends-here-work = Ends with this meeting: no committee is asked to do it
+# Of the motion that somebody else approves the minutes of this meeting: what happens without it.
+next-approves = Without this, the next meeting approves the minutes
+# Variables:
+#   $date (Date) - The day of the next one.
+next-approves-on = Without this, nobody approves the minutes before { DATETIME($date, month: "long", day: "numeric") }
 let-go = Let It Go
 keep-on = Put It on the Next Agenda
 over = The meeting is over.
@@ -646,23 +777,23 @@ needs-name = Write their name.
 needs-title = Write what it is about.
 needs-ruling = Write why the chair lets it be voted on.
 needs-words = Write what the motion says.
-needs-motion = Write what should be done.
-needs-new-words = Write how it would read.
 same-words = This is how it reads already. Change what they said.
 needs-committee = Say which committee.
-not-minutes = Write a number of minutes, up to 240.
-needs-which = Pick one.
-needs-objected = Pick what they object to, or all of it.
+needs-objected = Pick what they object to, or vote on all of it.
 needs-count = Write how many.
 too-many-votes = That is more votes than there are people here who have one.
 differs-adopted = By that count it is adopted. Look at the count again, or press “Adopted”.
+# Enough voted for it, and it doesn't count for want of something else.
+differs-not-yet = By that count it has the votes. Look at the count again, or press “It Has the Votes”.
+not-enough-here = By our documents that is not enough with so few here, however they voted. Press “Not Adopted”.
+# Nobody objects, and that is still too few for it.
+few-for-all = By our documents that isn’t enough with so few here, though nobody objects. Leave it for the next meeting.
 differs-lost = By that count it is not adopted. Look at the count again, or press “Not Adopted”.
 still-pending = Something has to become of the motion first.
 not-pending = The meeting is not at that any more. Somebody else may have gone on.
 open-blanks = Fill in what is still open first.
 needs-document = Add its document first, or send it to a committee.
 nothing-done = Something else was done since, so this was not undone. Look again.
-too-early = The meeting has not begun.
 no-vote = They have no vote here.
 too-far = That can’t be done with so many at once.
 ballot-open = A ballot is still open. Close it and say what came of it, or drop it, first.
@@ -719,9 +850,11 @@ nobodys-work = Nobody has said which committee this is for, so there is nothing 
 ask-for-objections-screen = Say: “If there is no objection, the work on the screen is referred to { $committees }. Is there any objection?” Wait a moment. “Hearing none, it is referred.”
 # Folded away under that name: over a box for all of it, and one for each.
 objects-to = What do they object to, or want to talk about?
-objects-to-all = All of it
+# On the button that has all of it be discussed, and voted on, now.
+objects-to-all = Vote on All of It Now
 objects-to-note = What you pick is a motion of its own, right after the others.
-objects-to-button = Vote on It
+# On the button that takes what is picked out of the others.
+objects-to-button = Take It Out and Vote on It Next
 approve-in-procedure = Once you have decided, those of you who didn’t write the draft approve it in Procedure, on the page of the draft. It goes on the members’ agenda by that.
 # Variables:
 #   $committee (String) - "The Tool Committee"

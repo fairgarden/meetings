@@ -20,6 +20,7 @@ import type { DecisionKind, Does, Ended, Settled, WaySays, WayState } from './ki
  * - `waiting`: for an approval, or for the minutes to be.
  * - `officer`: an officer can put it into force.
  * - `with-them`: committees do it, and have yet to do all of it.
+ * - `handed`: the minutes are for others to approve, and they haven’t yet.
  * - `recorded`: somebody does it by hand, and has not yet.
  * - `past`: it was by hand, its day is over, and nobody has said that it was done.
  * - `otherwise`: whoever may change it by themselves put something else into force.
@@ -27,7 +28,7 @@ import type { DecisionKind, Does, Ended, Settled, WaySays, WayState } from './ki
  * - `replaced`: something decided later took its place, as whoever keeps the meeting or the service said. Where that is so of a part of it alone, it is as the rest is.
  * - `wont`, `done`, `in-force`: it is over.
  */
-export const STANDS = ['needs', 'unsaid', 'refused', 'against', 'untold', 'agree', 'given-up', 'on-its-way', 'next', 'waiting', 'officer', 'with-them', 'recorded', 'past', 'kept', 'otherwise', 'replaced', 'wont', 'in-force', 'done'] as const
+export const STANDS = ['needs', 'unsaid', 'refused', 'against', 'untold', 'agree', 'given-up', 'on-its-way', 'next', 'waiting', 'officer', 'with-them', 'handed', 'recorded', 'past', 'kept', 'otherwise', 'replaced', 'wont', 'in-force', 'done'] as const
 export type Stands = (typeof STANDS)[number]
 
 /** Something has to be done about it by whoever keeps the meeting. */
@@ -88,7 +89,7 @@ export interface DecisionStands {
   kind: DecisionKind
   ways: readonly WayStands[]
   told: Told | null
-  /** Of what committees do: the day the last of it was done. Null as long as something isn’t. */
+  /** Of what committees do: the day the last of it was done; and of minutes that others approve, the day they did. Null as long as something isn’t. */
   doneOn?: string | null
 }
 
@@ -96,12 +97,13 @@ export interface DecisionStands {
 export const decisionStands = ({ nature, ways, told, doneOn }: DecisionStands): Stands => {
   if (nature === 'nothing') return 'done'
   if (nature === 'work') return doneOn ? 'done' : 'with-them'
+  if (nature === 'minutes') return doneOn ? 'done' : 'handed'
   if (nature === 'advice') return 'kept'
   if (nature === 'people') return told === 'told' ? 'done' : told === 'by-hand' ? 'recorded' : (told ?? 'untold')
   if (ways.length === 0) return nature === 'documents' ? 'on-its-way' : 'needs'
   const all = ways.map(standsOf)
-  // What took the place of one of them since takes nothing from the others.
-  const left = all.filter((one, nth) => one !== 'replaced' || !ways[nth].says?.replaced)
+  // What took the place of one of them takes nothing from the others.
+  const left = all.filter((one) => one !== 'replaced')
   if (left.length > 0 && left.every((one) => one === 'in-force' || one === 'done')) return left.includes('in-force') ? 'in-force' : 'done'
   return STANDS.find((one) => all.includes(one))!
 }

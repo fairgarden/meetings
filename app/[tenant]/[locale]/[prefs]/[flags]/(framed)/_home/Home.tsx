@@ -5,6 +5,7 @@ import { Link as TextLink } from '@fairgarden/design/actions/link'
 import { IndexRow, IndexRowMeta, IndexRows, IndexRowsHeader, IndexRowTitle } from '@fairgarden/design/content/index-rows'
 import { RecordHeader, RecordHeaderFact } from '@fairgarden/design/page/record-header'
 import type from '@fairgarden/design/utils/type.module.css'
+import { PART } from '@fairgarden/meetings/lib/attached'
 import { waitsForBooker } from '@fairgarden/meetings/lib/booking'
 import { pathToSchedule, type Place } from '@fairgarden/meetings/lib/href'
 import { db } from '@fairgarden/meetings/lib/db'
@@ -25,7 +26,7 @@ import { namesOfPlaces } from '@fairgarden/meetings/lib/placing'
 import { noticeDueIs, noticeDueOn, type DueIs } from '@fairgarden/meetings/lib/planned-ahead'
 import { asTheyHaveIt, waitingReferrals } from '@fairgarden/meetings/lib/referrals/asked'
 import { taskInWords } from '@fairgarden/meetings/lib/referrals/in-words'
-import { isAgendaOpen, isOpened, keeps, keepsBody, may, type Who } from '@fairgarden/meetings/lib/rights'
+import { isAgendaOpen, isOpened, keeps, may, plansMeetings, seesYear, type Who } from '@fairgarden/meetings/lib/rights'
 import { inOtherWordsAt, lookAtDrafts } from '@fairgarden/meetings/lib/sent'
 import type { Site } from '@fairgarden/meetings/lib/site'
 import { asDate, daysBetween, wallAt } from '@fairgarden/meetings/lib/times'
@@ -34,13 +35,14 @@ import { Note, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
 import { RowLink, RowsList } from '@fairgarden/meetings/lib/ui/Rows'
 import { unsentIn, type Unsent } from '@fairgarden/meetings/lib/unsent'
 import { isWaiting } from '@fairgarden/meetings/lib/waiting-notice'
-import { dueWithoutMeeting, wordsToWrite } from '@fairgarden/meetings/lib/year/waiting'
+import { byMeeting, dueWithoutMeeting, wordsToWrite } from '@fairgarden/meetings/lib/year/waiting'
 import { Locale } from '../../_locales'
 import { AskedAtHome } from '../[code]/_election/AtHome'
 import { OpenAtHome } from '../[code]/_election/OpenAtHome'
 import { ComingAtHome, ICannot } from '../[code]/_ui/Coming'
 import { Status } from '../[code]/_ui/Status'
 import { Where } from '../[code]/_ui/Where'
+import styles from './home.module.css'
 
 interface Reading {
   locale: LanguageTag
@@ -132,11 +134,12 @@ const waitsToWrite = async (site: Site, who: Who, reading: Reading, today: strin
   )
 }
 
-/** What was decided that still needs whoever kept the meeting, and what is somebody's to do by hand. */
+/** What was decided that still needs whoever kept the meeting, what they are to have an officer do, and what is somebody's to do by hand. */
 const waitsToCarryOut = async (site: Site, who: Who, roles: readonly string[], reading: Reading) => {
-  const { kept, theirs } = await waitingFor(site, who, roles, reading.locale)
+  const { kept, forOfficer, theirs } = await waitingFor(site, who, roles, reading.locale)
   return Promise.all([
     ...kept.map(async ({ meeting, count }) => ({ key: `${meeting.code} decisions`, isFirst: false, href: `/${meeting.code}/decisions`, says: <Locale.WaitsDecisions count={count} />, about: await aboutOf(meeting, reading) })),
+    ...forOfficer.map(async ({ meeting, count }) => ({ key: `${meeting.code} in force`, isFirst: false, href: `/${meeting.code}/decisions`, says: <Locale.WaitsForOfficer count={count} />, about: await aboutOf(meeting, reading) })),
     ...theirs.map(async ({ id, title, meeting }) => ({ key: `${id} by hand`, isFirst: false, href: `/decisions/${id}`, says: <Locale.WaitsDoing what={title} />, about: await aboutOf(meeting, reading) })),
   ])
 }
@@ -184,19 +187,23 @@ const waitsToGo = async (kept: readonly Meeting[], unsent: ReadonlyMap<string, r
 
 /** What the year has on an agenda that they bring, and that has no words to vote on yet. */
 const waitsForWords = async (site: Site, who: Who, reading: Reading) =>
-  Promise.all((await wordsToWrite(site.tenant, who, reading.timeZone)).map(async ({ item: { id, title }, meeting, by }) => ({ key: `${id} words`, isFirst: false, href: `/${meeting.code}/items/${id}`, says: <Locale.WaitsWords title={title ?? ''} by={asDate(by)} />, about: await aboutOf(meeting, reading) })))
+  Promise.all((await wordsToWrite(site.tenant, who, reading.timeZone)).map(async ({ item: { id, title }, meeting, by }) => ({ key: `${id} words`, isFirst: false, href: `/${meeting.code}/items/${id}#${PART.words}`, says: <Locale.WaitsWords title={title ?? ''} by={asDate(by)} />, about: await aboutOf(meeting, reading) })))
 
 /** What is due while nobody plans to meet, for whoever heads those whose it is. */
 const waitsWithoutMeeting = async (site: Site, who: Who, { locale, timeZone }: Reading): Promise<Row[]> =>
   Promise.all(
-    (await dueWithoutMeeting(site, who, timeZone)).map(async ({ body, bodyName, month, isLate, isToDo, titles }) => {
+    byMeeting(await dueWithoutMeeting(site, who, timeZone)).map(async (those) => {
+      const [{ body, bodyName, isLate, isToDo, isWork }] = those
       const whose = await whoInSentence({ body, bodyName }, locale)
-      const facts = { what: new Intl.ListFormat(locale, { type: 'conjunction' }).format(titles), month: asDate(`${month}-01`) }
+      const each = those.map(({ titles, month, ...one }) => {
+        const facts = { what: new Intl.ListFormat(locale, { type: 'conjunction' }).format(titles), month: asDate(`${month}-01`) }
+        return one.isToDo || one.isWork ? <Locale.WaitsToDo {...facts} /> : one.isLate ? <Locale.WaitsWasDue {...facts} /> : <Locale.WaitsDue {...facts} />
+      })
       return {
-        key: `${body} ${month} ${isToDo ? 'to do' : 'due'}`,
+        key: `${body} ${isToDo ? `to do ${those[0].month}` : 'to plan'}`,
         isFirst: false,
-        says: isToDo ? <Locale.WaitsToDo {...facts} /> : isLate ? <Locale.WaitsWasDue {...facts} /> : <Locale.WaitsDue {...facts} />,
-        note: isToDo ? <Locale.WaitsToDoNote who={whose} /> : isLate ? <Locale.WaitsWasDueNote who={whose} /> : <Locale.WaitsDueNote who={whose} />,
+        ...(each.length > 1 ? { says: <Locale.WaitsMeeting who={whose} />, lines: each } : { says: each[0] }),
+        note: each.length > 1 ? undefined : isToDo ? <Locale.WaitsToDoNote who={whose} /> : isWork ? <Locale.WaitsWorkNote who={whose} /> : isLate ? <Locale.WaitsWasDueNote who={whose} /> : <Locale.WaitsDueNote who={whose} />,
         ...(isToDo ? {} : { schedules: pathToSchedule(body) }),
       }
     })
@@ -239,6 +246,8 @@ interface Row {
   href?: string
   about?: Awaited<ReturnType<typeof aboutOf>>
   note?: ReactNode
+  /** What it is for, thing by thing. */
+  lines?: readonly ReactNode[]
   schedules?: string
 }
 function Waits({ rows }: { rows: readonly Row[] }) {
@@ -246,10 +255,18 @@ function Waits({ rows }: { rows: readonly Row[] }) {
     <Section title={<Locale.Waits />}>
       <IndexRows kind="article">
         <RowsList>
-          {rows.map(({ key, href, says, about, note, schedules: to }) => (
+          {rows.map(({ key, href, says, about, note, lines, schedules: to }) => (
             <IndexRow key={key}>
               <IndexRowTitle render={<h3 />}>{href ? <RowLink href={href}>{says}</RowLink> : says}</IndexRowTitle>
-              <IndexRowMeta>{about ? <Locale.WaitsFor {...about} /> : note}</IndexRowMeta>
+              {lines ? (
+                <ul className={styles.lines}>
+                  {lines.map((one, nth) => (
+                    <li key={nth}>{one}</li>
+                  ))}
+                </ul>
+              ) : (
+                <IndexRowMeta>{about ? <Locale.WaitsFor {...about} /> : note}</IndexRowMeta>
+              )}
               {to ? (
                 <Stack row>
                   <Button render={<Link href={to} />} nativeButton={false}>
@@ -344,7 +361,7 @@ export async function ToCome({ site, place, standing, locale }: { site: Site; pl
   const booking = await waitsToBook(await waitsForBooker(site.tenant, who.sub), reading)
   const keeping = (await waitsFor({ kept, asked, again, reworded, called, reading })).filter(({ key }) => !booking.some((one) => one.key === key))
   const waits: Row[] = [...(await waitsToGo(all.filter((one) => keeps(who, one)), unsent, reading)), ...booking, ...keeping, ...(await waitsToWrite(site, who, reading, today)), ...(await waitsForThem(site, who, reading)), ...(await waitsForWords(site, who, reading)), ...(await waitsWithoutMeeting(site, who, reading)), ...(await waitsToPutRight(site, who, reading)), ...(await waitsToCarryOut(site, who, standing.roles, reading))].sort((one, other) => Number(other.isFirst) - Number(one.isFirst))
-  const schedules = who.seats.bodies.some((body) => keepsBody(who, body))
+  const schedules = plansMeetings(who)
   const rest = all.filter((one) => one !== next)
   return (
     <>
@@ -358,7 +375,7 @@ export async function ToCome({ site, place, standing, locale }: { site: Site; pl
       )}
       {waits.length > 0 ? <Waits rows={waits} /> : null}
       {rest.length > 0 ? <ComingUp meetings={rest} reading={reading} /> : null}
-      {schedules || who.seats.officer ? (
+      {seesYear(who) ? (
         <Stack row>
           {schedules ? (
             <Button variant={next ? 'outline' : 'solid'} render={<Link href="/new" />} nativeButton={false}>

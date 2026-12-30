@@ -110,7 +110,7 @@ const wordsFor = (minutes: Pick<Minutes, 'body' | 'timeZone' | 'dates' | 'called
   const untilWhen = async (until: string) => (until === 'next' ? Locale.UntilNext.text({}, words) : until === 'later' ? Locale.UntilLater.text({}, words) : until)
 
   const endedAs = async ({ kind, end, work }: SaidMotion): Promise<Paragraph['end']> => {
-    const { outcome, isAmended, committee, reportsOn, until, isRefused } = end
+    const { outcome, isAmended, committee, reportsOn, until, isRefused, unmet = [] } = end
     if (work) return null
     const amended = yesOrNo(isAmended === true)
     const isAgreed = outcome === 'adopted'
@@ -131,6 +131,8 @@ const wordsFor = (minutes: Pick<Minutes, 'body' | 'timeZone' | 'dates' | 'called
       }
       case 'postponed':
         return { says: await Locale.MinutesPostponed.text({ until: await untilWhen(until ?? 'next') }, words), as: 'open' }
+      case 'not-yet':
+        return { says: await Locale.MinutesNotYet.text({ why: unmet.join(' ') }, words), as: 'open' }
       case 'tabled':
         return { says: await Locale.MinutesTabled.text({}, words), as: 'open' }
       case 'withdrawn':
@@ -251,6 +253,9 @@ const wordsFor = (minutes: Pick<Minutes, 'body' | 'timeZone' | 'dates' | 'called
 /** One motion, or whatever else, by itself: for where it is edited, and in a list of decisions. */
 export const saidInWords = (minutes: Pick<Minutes, 'body' | 'timeZone' | 'dates' | 'called'>, said: Said, locale: LanguageTag): Promise<Paragraph> => wordsFor(minutes, locale).paragraph(said)
 
+/** What the documents don't have, where somebody took part from elsewhere. */
+const ELSEWHERE = { no: Locale.MinutesElsewhere, call: Locale.MinutesElsewhereJoined } as const
+
 export const writtenMinutes = async (minutes: Minutes, locale: LanguageTag, { attachedOf }: { /** What of an entry is after the minutes, in words. */ attachedOf?: (entry: Entry) => Promise<string[]> } = {}): Promise<Written> => {
   const { words, all, at, nameOf, titleOf, withPosition, paragraph } = wordsFor(minutes, locale)
   const { kind, purpose, startsAt, startedAt, adjournedAt, place, byCall, chair, secretary, there, online, guests, quorum, names, next } = minutes
@@ -270,8 +275,9 @@ export const writtenMinutes = async (minutes: Minutes, locale: LanguageTag, { at
   ])
   const many = await together([
     Locale.MinutesPresent.text({ count: there, online }, words),
+    minutes.elsewhere ? ELSEWHERE[minutes.elsewhere].text({}, words) : null,
     guests > 0 ? Locale.MinutesGuests.text({ count: guests }, words) : null,
-    quorum ? (quorum.isEnough ? Locale.MinutesQuorum : Locale.MinutesNoQuorum).text({ count: quorum.needed }, words) : null,
+    !quorum ? null : quorum.never ? Locale.MinutesNever.text({}, words) : (quorum.isEnough ? Locale.MinutesQuorum : Locale.MinutesNoQuorum).text({ count: quorum.needed }, words),
   ])
   const who = await together([
     names && names.voting.length > 0 ? Locale.MinutesWhoVoted.text({ names: all(names.voting) }, words) : null,

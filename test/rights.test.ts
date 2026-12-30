@@ -122,6 +122,11 @@ describe('the order of the agenda', () => {
 })
 
 describe('once it has begun, or is called off', () => {
+  it('nobody is asked whether they come to one whose time went by, though nobody opened it', () => {
+    const at = (endsAt: string) => those('answer', meeting({ state: 'noticed', endsAt: new Date(endsAt) }), { now: new Date('2027-01-12T21:00Z') })
+    expect([at('2027-01-12T22:00Z'), at('2027-01-12T21:00Z')]).toEqual([['ana', 'ben', 'cleo', 'dan', 'finn'], []])
+  })
+
   it('there is nothing to plan, and everybody can still see it', () => {
     for (const state of ['gathering', 'inSession', 'adjourned', 'cancelled'] as const) {
       expect(those('see', meeting({ state }))).toHaveLength(5)

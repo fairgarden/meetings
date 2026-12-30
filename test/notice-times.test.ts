@@ -37,6 +37,15 @@ describe('the time that is offered', () => {
     expect(await offered(on('2027-03-22', '08:00'), { ...MARCH, startsAt: on('2027-03-23', '08:30') })).toMatchObject({ now: 'late', at: { day: '2027-03-22', time: '10:00' } })
   })
 
+  it('is before the meeting, however soon that is', async () => {
+    expect(await offered(on('2027-03-23', '16:20'))).toMatchObject({ now: 'late', at: { day: '2027-03-23', time: '18:00' } })
+    // The next full hour is after it begins at half past six.
+    expect(await offered(on('2027-03-23', '17:10'))).toMatchObject({ now: 'late', at: { day: '2027-03-23', time: '17:50' } })
+    expect(await offered(on('2027-03-23', '18:20'))).toMatchObject({ now: 'late', at: { day: '2027-03-23', time: '18:25' } })
+    // With no days to keep, it is the last day itself.
+    expect(await offered(on('2027-03-23', '18:20'), { ...MARCH, noticeDays: 0 })).toMatchObject({ now: 'last-day', at: { day: '2027-03-23', time: '18:25' } })
+  })
+
   it('is the one that a notice had that was taken back, while that is ahead and in time', async () => {
     const had = on('2027-03-08', '10:30')
     expect(await offered(on('2027-03-05', '15:00'), MARCH, had)).toEqual({ at: { day: '2027-03-08', time: '10:30' }, isAsBefore: true })

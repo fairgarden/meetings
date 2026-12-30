@@ -30,7 +30,7 @@ import type { Site } from './site.ts'
 import { asDate, instantAt, wallAt } from './times.ts'
 import { isWaiting, takenBackOf } from './waiting-notice.ts'
 import { isWordless } from './year/asking.ts'
-import { isOpenToYear } from './year/bringing.ts'
+import { isOpenToYear } from './year/touched.ts'
 
 /**
  * What each email this service sends says. How it looks is in `emails/`, made
@@ -382,15 +382,20 @@ export const WRITERS: Record<string, Writer> = {
       as: { mailbox: 'minutes', tags: ['Meeting'] },
     }
   },
-  /** To the same two, once a week: how much of what it decided still needs them. Which it is, is on the page. */
+  /** To the same two, once a week: how much of what it decided still needs them, and which changes wait for an officer. Which it is, is on the page. */
   'decisions-left': async ({ sub, about }, { site, words }) => {
     const [meeting, timeZone] = await Promise.all([meetingAt(site.tenant, String(about.code)), timeZoneOf(site.tenant)])
     if (meeting?.state !== 'adjourned' || ![meeting.chair, meeting.secretary].includes(sub)) return undefined
-    const count = (await leftOf(site, meeting, words.locale)).length
-    if (count === 0) return undefined
+    const { left, forOfficer } = await leftOf(site, meeting, words.locale)
+    if (left + forOfficer === 0) return undefined
+    const which = { name: await nameOfMeeting(meeting, words), date: { value: meeting.startedAt ?? meeting.startsAt, timeZone: timeZone ?? 'UTC' } }
     return {
-      subject: await Locale.DecisionsLeftSubject.text({ count, name: await nameOfMeeting(meeting, words), date: { value: meeting.startedAt ?? meeting.startsAt, timeZone: timeZone ?? 'UTC' } }, words),
-      paragraphs: [await Locale.DecisionsLeftWhat.text({}, words), await Locale.DecisionsLeftUntil.text({}, words)],
+      subject: left > 0 ? await Locale.DecisionsLeftSubject.text({ count: left, ...which }, words) : await Locale.ChangesLeftSubject.text({ count: forOfficer, ...which }, words),
+      paragraphs: [
+        ...(left > 0 ? [await Locale.DecisionsLeftWhat.text({}, words)] : []),
+        ...(forOfficer > 0 ? [await Locale.ChangesLeftWhat.text({ count: forOfficer }, words)] : []),
+        left > 0 ? await Locale.DecisionsLeftUntil.text({}, words) : await Locale.ChangesLeftUntil.text({ count: forOfficer }, words),
+      ],
       leads: { to: `/${meeting.code}/decisions`, label: await Locale.DecisionsLeftOpen.text({}, words) },
       as: { mailbox: 'minutes', tags: ['Decisions'] },
     }

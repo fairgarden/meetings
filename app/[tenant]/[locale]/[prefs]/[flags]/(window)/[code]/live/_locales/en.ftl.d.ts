@@ -30,12 +30,6 @@ export interface Messages {
   KeepIt: Message<Record<never, never>>
   /**
    * ```ftl
-   * open-screen = Open the Screen
-   * ```
-   */
-  OpenScreen: Message<Record<never, never>>
-  /**
-   * ```ftl
    * im-here = I’m Here
    * ```
    */
@@ -150,6 +144,28 @@ export interface Messages {
    * ```
    */
   VotedNote: Message<Record<never, never>>
+  /**
+   * For whoever pressed too late, and for whoever would rather not vote: it is no fault of either.
+   *
+   * ```ftl
+   * closed-before = The ballot closed before you voted.
+   * ```
+   */
+  ClosedBefore: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * closed-before-note = If you still want to vote, ask the chair now.
+   * ```
+   */
+  ClosedBeforeNote: Message<Record<never, never>>
+  /**
+   * To everybody who might vote on it, from when the result is declared until the next item: who voted is not known any more by then.
+   *
+   * ```ftl
+   * closed-last = If the last ballot closed before you voted, tell the chair now.
+   * ```
+   */
+  ClosedLast: Message<Record<never, never>>
   /**
    * ```ftl
    * vote-passed = The secretary is passing a device around the room. Vote on it once it is handed to you.
@@ -342,12 +358,6 @@ export interface Messages {
   WriteLede: Message<Record<never, never>>
   /**
    * ```ftl
-   * about-meeting = About how the meeting goes
-   * ```
-   */
-  AboutMeeting: Message<Record<never, never>>
-  /**
-   * ```ftl
    * more = Everything else you can move
    * ```
    */
@@ -364,12 +374,6 @@ export interface Messages {
    * ```
    */
   Back: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * can-be-now = It can be moved now.
-   * ```
-   */
-  CanBeNow: Message<Record<never, never>>
   /**
    * ```ftl
    * needs-second = Somebody else has to second it.
@@ -408,18 +412,6 @@ export interface Messages {
   NothingHere: Message<Record<never, never>>
   /**
    * ```ftl
-   * needs-motion = Write what should be done.
-   * ```
-   */
-  NeedsMotion: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * needs-new-words = Write how it would read.
-   * ```
-   */
-  NeedsNewWords: Message<Record<never, never>>
-  /**
-   * ```ftl
    * same-words = This is how it reads already. Change what it should say.
    * ```
    */
@@ -432,18 +424,6 @@ export interface Messages {
   NeedsCommittee: Message<Record<never, never>>
   /**
    * ```ftl
-   * not-minutes = Write a number of minutes, up to 240.
-   * ```
-   */
-  NotMinutes: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * needs-which = Pick one.
-   * ```
-   */
-  NeedsWhich: Message<Record<never, never>>
-  /**
-   * ```ftl
    * no-vote-no-motion = You have no vote here, so you can’t make a motion.
    * ```
    */
@@ -454,12 +434,6 @@ export interface Messages {
    * ```
    */
   TooMany: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * too-early = The meeting has not begun.
-   * ```
-   */
-  TooEarly: Message<Record<never, never>>
 }
 
 declare const messages: LocaleMessages<Messages>

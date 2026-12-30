@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { compileLocale } from '@fairgarden/localization'
-import { defineConfig } from 'vitest/config'
+import { defineConfig, type TestProjectInlineConfiguration } from 'vitest/config'
+import { MOMENTS } from './test/helpers/clock.ts'
 
 /** What the Next.js plugin's loader does with a message file: an email's words are in one. */
 const fluent = {
@@ -10,14 +11,19 @@ const fluent = {
     id.endsWith('.ftl') ? { code: `export default ${JSON.stringify(compileLocale(code, id).compiled)}`, map: null } : undefined,
 }
 
+/** What goes by the day, the month and the year: on each of the days there are for it, and never on today's. */
+const DATED = [
+  'after-meeting', 'asked', 'decisions', 'late', 'notice-times', 'over-midnight', 'places', 'referrals',
+  'scheduled-notice', 'scheduling', 'season', 'which-place', 'year', 'year-agenda', 'year-live', 'year-planning',
+].map(name => `test/${name}.test.ts`)
+
 // Unit tests: test/**/*.test.ts. The browser tests are Playwright's, in e2e/.
-export default defineConfig({
+const project = (test: TestProjectInlineConfiguration['test']): TestProjectInlineConfiguration => ({
   plugins: [fluent],
   resolve: {
     alias: { '@fairgarden/meetings': path.resolve(import.meta.dirname) },
   },
   test: {
-    include: ['test/**/*.test.ts'],
     // Never the development database, whatever a test gets wrong.
     setupFiles: ['test/helpers/isolate.ts'],
     environment: 'node',
@@ -30,5 +36,20 @@ export default defineConfig({
     pool: 'forks',
     testTimeout: 20_000,
     hookTimeout: 30_000,
+    ...test,
+  },
+})
+
+const all = ['test/**/*.test.ts']
+
+export default defineConfig({
+  test: {
+    // With a TEST_NOW of your own, everything is on that day.
+    projects: process.env.TEST_NOW
+      ? [project({ name: process.env.TEST_NOW, include: all })]
+      : [
+          project({ name: 'meetings', include: all, exclude: DATED }),
+          ...Object.entries(MOMENTS).map(([name, { at, zone }]) => project({ name, include: DATED, env: { TEST_NOW: at, TZ: zone } })),
+        ],
   },
 })

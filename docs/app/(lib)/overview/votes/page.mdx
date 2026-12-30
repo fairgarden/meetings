@@ -71,18 +71,91 @@ written down as something else. Where it is a tie, or one vote short, it says th
 may vote. Where somebody doubts what was heard, *Somebody Doubts It: Vote Again, Standing*
 is there right after.
 
-What it takes is asked of [the documents](/overview/policy): `deciding` for the members and
-for a committee, `board-decisions` for the board, and `supermajority` where it takes
-two-thirds. `asksOf` in `lib/live/rules.ts` finds out what they want by asking them about a
-vote that would just do by the book, and the page has their words. `comesOf` asks them about
-the count itself. Which of the two a motion takes is `takesOf` in `lib/live/held.ts`, for every page and for the count.
+### What it takes
+
+[The documents](/overview/policy) are asked one question, `enough-votes`: who is there, how
+many were for it and against it, and what the vote is about. Procedure holds the vote to the
+same, so what the chair says is what Procedure says. `aboutOf` in `lib/live/about.ts` has
+what a motion is about, which can be several of these at once:
+
+| `matters` | Which votes | What the documents go by | Where they say nothing of it |
+| --- | --- | --- | --- |
+| `decision` | Every motion that decides something, a policy that the members adopt too | Their quorum, and what deciding takes, each of the body that meets | More for than against |
+| `again` | One that goes back on something decided before | The same, and what changing a decision takes | Two-thirds, or a majority where everybody was told beforehand |
+| `bylaws` | A change to the bylaws, by a draft or by a setting that is in them, and a motion marked *It Would Change Our Bylaws* | What changing the bylaws takes, and nothing else: the members' ordinary rules aren't held against it | Two-thirds |
+| `removing-an-officer` | A motion that removes somebody from a position | A decision, and what removing an officer takes, of that position | As for `again` |
+| `ending-a-membership` | A motion that has Members end one | A decision, and what ending a membership takes | Two-thirds |
+
+Of a draft and of a setting Procedure says itself which of them it is, in `heldTo`, and that is
+asked as it is. A motion in its own words is a `decision`.
+
+What comes back has two parts, and they are never taken for one another:
+
+- **The count.** Whether so many votes are enough, and if not, why, in the documents' words.
+  Too few make it *Not adopted*, whatever else is so. [A correction of the
+  minutes](/overview/corrections#what-came-of-a-vote) goes by the count too.
+- **What no count can mend**: that everybody had the words 14 days before, that somebody was
+  heard. The page and the screen say it before anybody votes. The chair can go on, and what
+  has the votes is then [*Had the votes, but didn't count yet*](#a-vote-that-doesnt-count-yet).
+
+Where the documents say nothing of one of these, Robert's Rules of Order are asked for that
+one, and both have to be met. *By Robert's Rules, as our documents say nothing of it* is
+there only where they say nothing at all. Where they couldn't be read, or go by something that
+nobody here knows, the page says that instead.
+
+`whatItTakes` in `lib/live/rules.ts` finds out what to say before the vote, by asking about each
+count there could be with those who are there. `comesOf` asks about the count itself. For a vote
+by voice it is asked about the three ways that it can have gone. Where they don't all come to
+the same, nobody can hear it, and it has to be counted. Somebody who is there and votes
+neither way abstains, so everybody who is there and may vote took part, or left after voting.
+That is worked out and written down with the vote. If nobody has written down who is there, it is not, and
+the page says that it asked as if there were enough.
+
+The first sentence about a vote, on every page and on the screen, comes from the same answer. `asksOf`, beside the
+two, asks the documents about votes that are just enough by the book. Where one of those isn't enough, the
+sentence is theirs: *By our rules: More than half of all members have to vote for it.* Only where they all
+are is it what Robert's Rules say. That can go by how many are there, and by whether everybody was sent the words. So
+`sayAnew` in `lib/live/said-anew.ts` looks at it once more after each thing that is done, as when somebody goes
+home, for every motion that is open. A vote that is under way has how many it takes worked out again too.
+
+After that sentence comes the number, and it says what it is a share of. Mostly that is of whoever votes: *If all 40 of
+us vote, that is 21 or more for it.* Where it stays the same however many vote, it says of whom it is instead: of all
+members, of everybody who has a vote, of all seats, or of those who are here. *More than half of all 11 members have to
+vote for it: 6 or more.* `whoseShare` finds that out by asking again with two more of each.
+
+### A rule that goes by all the members
+
+The documents can go by how many members there are in all, with those who can't vote: more than half of them, to
+remove a director. That is `all-members`, and is everybody on the organization's list, with an account or without.
+Whoever is suspended is a member too, and is on no list here. Members says only how many they are (`suspended`), or
+doesn't say it yet. Then the page that the meeting is held from says how many it counts, and that nobody who is
+suspended is among them, and has a box for how many they are. Whoever keeps the meeting fills that in, or a 0,
+before they say what came of the vote. More than the members it counts is asked about once more. It is a number and nothing else. If it was
+another number, that is [put right in the minutes](/overview/corrections#what-came-of-a-vote) like the votes. Where no rule
+goes by all the members nothing is said of it.
+
+### A vote that doesn't count yet
+
+Where a motion has the votes and the documents ask for something else that isn't so, it is
+neither adopted nor lost. Nothing changes by it, no other app is told that it did, and it goes on
+the next agenda, to be voted on again. The minutes have the count, and what stood in the way. It can be reconsidered at the same
+meeting, and is among what was decided there.
+Procedure is told of the vote on a draft all the same, and says the same of it.
+
+For a change to the bylaws, Procedure has the day on which everybody was sent its words
+(`noticedOn`), and the first day on which a vote on it counts (`voteFrom`). [The agenda and the
+notice](/overview/agenda#a-change-to-the-bylaws) say that day while there is still time.
 
 ### What would change the documents
 
-Two-thirds, by the book, and nobody can hear that. So the members vote on it counted, by name, or by ballot, and by no
+A change to the bylaws takes two-thirds by the book, and nobody can hear that. So the members vote on it counted, by name, or by ballot, and by no
 other way. That goes for a change to the documents, for a motion that is tied to something
 in the bylaws, and for one that the secretary has marked with *It Would Change Our Bylaws*. The mark
 stays for as long as the motion is tied to such a thing.
+
+The first bylaws of a group change none, so more for than against is enough, by the book. A draft is
+taken for that only where Procedure asks no notice for it, and Meetings has nothing of the group's
+documents at all.
 
 What a committee recommends takes a majority, and so does what the board thinks of a change that
 the members adopt: it changes nothing yet. It needn't be counted, and nobody has to have had the
@@ -123,7 +196,8 @@ A vote on [a draft in Procedure](/overview/services#a-change-to-the-documents) i
 by name, since Procedure keeps how many were for it. It is told as soon as the vote is
 taken, while everybody is still there:
 
-- **It counts**: the page says so, and what the change still needs, in Procedure's words.
+- **It has the vote**: the page says so, and what the change still needs, in Procedure's words.
+  It isn't in force by the vote. An officer puts it into force there, and the page has the way to it.
 - **The draft was changed** since the meeting saw it. The page says that the vote was on
   other words, so the meeting can vote again.
 - **It can't be reached.** The vote stands here, and it is told as soon as it can be.
@@ -151,7 +225,7 @@ One row in `motions` for each:
 | `mover`, `from_committee`, `seconded` | Whose it is |
 | `state` | `written` by a member, `pending`, `voting`, `decided`, `withdrawn`, or `declined` |
 | `takes`, `asks` | The vote it takes and why, where the documents want another one than the book |
-| `method`, `for`, `against`, `abstained` | How it was voted on |
+| `method`, `for`, `against`, `abstained`, `taking_part` | How it was voted on, and how many took part |
 | `outcome`, `ruling`, `why` | What came of it, what the chair said, and why nobody could vote on it, where that was so |
 | `bylaws`, `let_through` | That it would change the bylaws, and why the chair let it be voted on all the same |
 | `procedure` | What Procedure was told, and what it said |

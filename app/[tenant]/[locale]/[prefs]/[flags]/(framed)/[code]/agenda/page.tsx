@@ -14,15 +14,20 @@ import { MOST } from '@fairgarden/meetings/lib/item-forms'
 import { isTalk } from '@fairgarden/meetings/lib/kinds'
 import { Link } from '@fairgarden/meetings/lib/link'
 import { meetingHere, titleOf, type MeetingHere } from '@fairgarden/meetings/lib/meeting-here'
+import { db } from '@fairgarden/meetings/lib/db'
 import { lastsOf, previousOf, type Item, type Section as ItsSection } from '@fairgarden/meetings/lib/meetings'
 import { capital } from '@fairgarden/meetings/lib/motion-words'
+import { everFrom } from '@fairgarden/meetings/lib/origins'
 import { stillWithThem } from '@fairgarden/meetings/lib/referrals/asked'
+import { taskInWords } from '@fairgarden/meetings/lib/referrals/in-words'
+import type { LeftFrom } from '@fairgarden/meetings/lib/referrals/over'
 import { keeps } from '@fairgarden/meetings/lib/rights'
 import { procedureUrl } from '@fairgarden/meetings/lib/site'
 import { Dotted } from '@fairgarden/meetings/lib/ui/Dotted'
 import { Empty } from '@fairgarden/meetings/lib/ui/Empty'
 import { TextField } from '@fairgarden/meetings/lib/ui/fields'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
+import { Going } from '@fairgarden/meetings/lib/ui/Going'
 import type { Line } from '@fairgarden/meetings/lib/ui/Order'
 import { Note, Page, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
 import { asDate, wallAt } from '@fairgarden/meetings/lib/times'
@@ -31,7 +36,7 @@ import { SendForm } from '@fairgarden/meetings/lib/ui/SendForm'
 import type { PageProps } from '@fairgarden/meetings/lib/viewer'
 import { isWaiting } from '@fairgarden/meetings/lib/waiting-notice'
 import { isWordless } from '@fairgarden/meetings/lib/year/asking'
-import { couldBeSame, takenOffAt } from '@fairgarden/meetings/lib/year/deciding'
+import { agendasBefore, couldBeSame, takenOffBefore, workToAdd } from '@fairgarden/meetings/lib/year/deciding'
 import { Locale } from '../../../_locales'
 import { MotionWords } from '../../_motion/MotionWords'
 import { OfferedElections } from '../_election/Offered'
@@ -42,7 +47,7 @@ import { FromPolicies, NamedPart } from '../_ui/Year'
 import { NoticeStands } from '../_ui/NoticeStands'
 import { LocaleAgenda } from './_locales'
 import { AgendaOrder } from './Order'
-import { changeSection, moveTo, newSection, sayWhether, takeItUp } from './actions'
+import { askLate, changeSection, moveTo, newSection, sayWhether, takeItUp } from './actions'
 
 type Props = PageProps<{ code: string }>
 export const generateMetadata = (props: Props) => titleOf(props, () => LocaleAgenda.Title.text())
@@ -151,11 +156,12 @@ async function Sections({ here: { place, whole, on } }: { here: MeetingHere }) {
 /** Some of what the last meeting did not decide, each with the button that has it on this agenda. */
 async function FromLast({ here: { place, whole, around, on }, those, title, note, put }: { here: MeetingHere; those: readonly LastItem[]; title: ReactNode; note: ReactNode; put: ReactNode }) {
   const words = await Promise.all(those.map((item) => itemInWords({ ...item, fromOutcome: null, fromCommittee: null }, around)))
+  const added = await Promise.all(words.map(({ title }) => LocaleAgenda.Added.text({ name: title })))
   return those.length === 0 ? null : (
     <Section title={title}>
       <p>{note}</p>
       {those.map(({ id }, nth) => (
-        <SendForm key={id} action={takeItUp.bind(null, place, whole.meeting.code, id)} on={on} inline submit={put} button={{ variant: 'outline' }}>
+        <SendForm key={id} action={takeItUp.bind(null, place, whole.meeting.code, id)} on={on} inline submit={put} saved={added[nth]} button={{ variant: 'outline' }}>
           <Stack tight>
             <h3 className={type.typeFieldLabel}>{words[nth].title}</h3>
             {words[nth].pieces ? (
@@ -170,8 +176,31 @@ async function FromLast({ here: { place, whole, around, on }, those, title, note
   )
 }
 
+/** What committees were to be asked for at one meeting, and weren't: each with the button that has it in this one's motion. */
+async function LateWork({ here: { place, whole, around, on }, from: { day, isOff, those } }: { here: MeetingHere; from: LeftFrom }) {
+  const { locale } = around
+  const words = await Promise.all(those.map(({ task }) => taskInWords(task, locale)))
+  const added = await Promise.all(words.map((name) => LocaleAgenda.Added.text({ name })))
+  return (
+    <Section title={<LocaleAgenda.LateWork date={asDate(day)} />}>
+      <p>
+        <LocaleAgenda.LateWorkNote was={isOff ? 'off' : 'ended'} />
+      </p>
+      {those.map(({ committee, task: { id } }, nth) => (
+        <SendForm key={id} action={askLate.bind(null, place, whole.meeting.code, id)} on={on} inline submit={<LocaleAgenda.AskLate />} saved={added[nth]} button={{ variant: 'outline' }}>
+          <Stack tight>
+            <h3 className={type.typeFieldLabel}>{words[nth]}</h3>
+            {committee ? <Note>{capital(inTheirWords(committee, locale), locale)}</Note> : null}
+          </Stack>
+        </SendForm>
+      ))}
+    </Section>
+  )
+}
+
 /** What the year brought that somebody put there as well, as far as anybody can tell: they say so. */
 async function CouldBeSame({ here: { place, whole, on, around } }: { here: MeetingHere }) {
+  const saved = await LocaleMeeting.Saved.text()
   const those = await Promise.all(couldBeSame(whole.items).map(async ({ brought, other }) => ({ id: brought.id, policy: brought.year?.policy?.title ?? '', brought: brought.title ?? '', other: (await itemInWords(other, around)).title })))
   return those.length === 0 ? null : (
     <Section title={<LocaleAgenda.CouldBeSame />}>
@@ -181,6 +210,7 @@ async function CouldBeSame({ here: { place, whole, on, around } }: { here: Meeti
           action={sayWhether.bind(null, place, whole.meeting.code, id)}
           on={on}
           inline
+          saved={saved}
           submit={<LocaleAgenda.AreSame />}
           button={{ variant: 'outline', name: 'is', value: 'one' }}
           besides={
@@ -203,8 +233,11 @@ async function Besides({ here }: { here: MeetingHere }) {
   const { site, whole, around } = here
   const { meeting, items, timeZone } = whole
   const [previous, aside] = [await previousOf(site.tenant, meeting), items.filter(({ state }) => state === 'aside')]
-  const [taken, { day }] = [items.map(({ fromItem }) => fromItem), wallAt(meeting.startsAt, timeZone)]
-  const [tabled, ended, off] = [onTheTable(previous, taken, day), endedWith(previous, day, taken), takenOffAt(previous)]
+  const [taken, { day }] = [await everFrom(await db(), site.tenant, items), wallAt(meeting.startsAt, timeZone)]
+  const before = await agendasBefore(site.tenant, meeting)
+  // What committees were to do is worth asking for one by one: whoever keeps the meeting has a list of that.
+  const work = workToAdd(here.who, before, whole)
+  const [tabled, ended, off] = [onTheTable(previous, taken, day), endedWith(previous, day, taken).filter((item) => !item.work || item.asks), takenOffBefore(before)]
   const asideWords = await Promise.all(aside.map((item) => itemInWords(item, around)))
   const withThem = await stillWithThem(site.tenant, aside)
   const date = asDate(previous?.day ?? day)
@@ -212,11 +245,14 @@ async function Besides({ here }: { here: MeetingHere }) {
     <>
       <FromLast here={here} those={tabled} title={<LocaleAgenda.OnTheTable />} note={<LocaleAgenda.OnTheTableNote />} put={<LocaleAgenda.TakeUp />} />
       <FromLast here={here} those={ended} title={<LocaleAgenda.NotReached date={date} />} note={<LocaleAgenda.NotReachedNote />} put={<LocaleAgenda.PutOn />} />
-      {off.length > 0 ? (
-        <Section title={<LocaleAgenda.TakenOff date={date} />}>
+      {work.map((from) => (
+        <LateWork key={from.day} here={here} from={from} />
+      ))}
+      {off.map(({ day: its, those }) => (
+        <Section key={those[0].id} title={<LocaleAgenda.TakenOff date={asDate(its)} />}>
           <IndexRows kind="article">
             <RowsList>
-              {off.map(({ id, title, why }) => (
+              {those.map(({ id, title, why }) => (
                 <IndexRow key={id}>
                   <IndexRowTitle render={<h3 />}>{title}</IndexRowTitle>
                   {why ? <IndexRowMeta>{why}</IndexRowMeta> : null}
@@ -225,7 +261,7 @@ async function Besides({ here }: { here: MeetingHere }) {
             </RowsList>
           </IndexRows>
         </Section>
-      ) : null}
+      ))}
       {aside.length > 0 ? (
         <Section title={<LocaleAgenda.Aside />}>
           <IndexRows kind="article">
@@ -251,6 +287,16 @@ async function Besides({ here }: { here: MeetingHere }) {
   )
 }
 
+/** While the notice waits for its time there is nothing to press here: where the work is that nobody asked for. */
+async function LateOnceSent({ here: { site, who, whole } }: { here: MeetingHere }) {
+  if (workToAdd(who, await agendasBefore(site.tenant, whole.meeting), whole).length === 0) return null
+  return (
+    <Note>
+      <LocaleAgenda.LateWorkSet />
+    </Note>
+  )
+}
+
 /** Put the agenda in order: for whoever keeps the meeting, or may by the organization's documents. While its notice waits for its time it is only there to read, so that nobody takes that back with a slip of the hand. */
 export default async function AgendaPage(props: Props) {
   const here = await meetingHere(props, '/agenda')
@@ -271,6 +317,7 @@ export default async function AgendaPage(props: Props) {
         <Section>
           {lines.length > 0 ? <Agenda here={here} /> : <Empty title={<LocaleAgenda.Empty />} />}
           <Time whole={whole} />
+          <LateOnceSent here={here} />
         </Section>
       ) : (
         <Stack>
@@ -297,9 +344,11 @@ export default async function AgendaPage(props: Props) {
       ) : null}
       {isSet ? null : (
         <>
-          <CouldBeSame here={here} />
-          {keeps(who, meeting) ? <OfferedElections here={here} /> : null}
-          <Besides here={here} />
+          <Going>
+            <CouldBeSame here={here} />
+            {keeps(who, meeting) ? <OfferedElections here={here} /> : null}
+            <Besides here={here} />
+          </Going>
           <Sections here={here} />
         </>
       )}

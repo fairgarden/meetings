@@ -28,7 +28,7 @@
     "start": "next start",
     "lint": "eslint",
     "locales": "fg-locale types --source en",
-    "locales:check": "fg-locale types --source en --strict --check && fg-locale lint --source en --strict --min-split 30000",
+    "locales:check": "fg-locale types --source en --strict --check && fg-locale lint --source en --strict --min-split 40000",
     "canary": "fg-dist canary",
     "release:check": "fg-dist release --check",
     "db:status": "node lib/cli.ts db status",

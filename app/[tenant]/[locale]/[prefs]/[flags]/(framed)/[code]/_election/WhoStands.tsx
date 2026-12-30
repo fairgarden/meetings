@@ -59,7 +59,7 @@ export function WhoStands({ here: { who, whole, around }, held, election: { id }
               </div>
             ) : one.mayServe === null && !one.withdrawn && one.accepts !== 'no' ? (
               <WithGlyph status="info">
-                <LocaleMeeting.ElectionMayServeUnknown /> {one.whyNot}
+                {one.whyNot ? <LocaleMeeting.ElectionMayServeAsks why={one.whyNot} /> : <LocaleMeeting.ElectionMayServeUnknown />}
               </WithGlyph>
             ) : null}
           </IndexRow>

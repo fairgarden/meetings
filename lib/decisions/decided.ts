@@ -17,10 +17,10 @@ export const isDecision = ({ state, kind, outcome }: Pick<Item, 'state' | 'kind'
 
 const OF_TEMPLATE: Partial<Record<string, DecisionKind>> = { buy: 'purchase', project: 'project', event: 'event' }
 
-type Its = { item: Pick<Item, 'kind' | 'filled' | 'effect' | 'minutesOf' | 'draft' | 'changes'> & Partial<Pick<Item, 'work' | 'asks'>>; motion: Pick<HeldMotion, 'kind' | 'template'> | null }
+type Its = { item: Pick<Item, 'kind' | 'filled' | 'effect' | 'minutesOf' | 'draft' | 'changes'> & Partial<Pick<Item, 'work' | 'asks' | 'year'>>; motion: Pick<HeldMotion, 'kind' | 'template'> | null }
 
 /** What it is looked for by. One from a template stays that where the meeting put its words otherwise. */
-export const kindOf = ({ item, motion }: Pick<Its, 'item' | 'motion'>): DecisionKind => OF_TEMPLATE[item.filled?.from ?? motion?.template ?? ''] ?? 'other'
+export const kindOf = ({ item, motion }: { item: Pick<Item, 'filled'>; motion: Pick<HeldMotion, 'template'> | null }): DecisionKind => OF_TEMPLATE[item.filled?.from ?? motion?.template ?? ''] ?? 'other'
 
 /**
  * What there is to it afterwards.
@@ -30,15 +30,17 @@ export const kindOf = ({ item, motion }: Pick<Its, 'item' | 'motion'>): Decision
  * - `people`: who holds a position, or is on a committee: the services that keep that are told.
  * - `nothing`: it was done as it was adopted.
  * - `work`: committees do it. It is on their agendas, and they say how it stands there.
+ * - `minutes`: others approve the minutes of this meeting. They are on the agenda of those by themselves.
  * - `ways`: somebody, or something, carries it out: see `Way`.
  */
-export type Nature = 'documents' | 'advice' | 'people' | 'nothing' | 'work' | 'ways'
+export type Nature = 'documents' | 'advice' | 'people' | 'nothing' | 'work' | 'minutes' | 'ways'
 export const natureOf = ({ item, motion }: Its, { body }: Pick<Meeting, 'body'>): Nature => {
   if (item.kind === 'amendment') return decidesAmendments(body) ? 'documents' : 'advice'
   // What another body asked about is that body's to decide.
   if (item.asks) return 'advice'
   if (item.kind === 'election' || effectOf(item)) return 'people'
   if (item.work) return 'work'
+  if (item.year?.as === 'minutes') return 'minutes'
   if (item.minutesOf || motion?.kind === 'discharge-committee') return 'nothing'
   return 'ways'
 }

@@ -27,14 +27,18 @@ export const choose = (page: Page, what: string) => page.getByRole('radiogroup')
 export const choosePlain = (page: Page, what: string) => page.getByRole('radio', { name: what, exact: true }).check()
 /** Which of its steps the meeting is at, by the one whose link leads to where it is. Two can have one name: the minutes of two meetings on one day. */
 const stepAt = (page: Page) => page.locator('a[href$="/keep"], a[href*="/keep/at/"]').evaluateAll((all) => all.findIndex((one) => one.getAttribute('href')!.endsWith('/keep')))
+/** Go on to what is next. */
+export const onward = async (page: Page) => {
+  const at = await stepAt(page)
+  await press(page, 'Next')
+  await expect.poll(() => stepAt(page)).toBeGreaterThan(at)
+}
 /** Go on until the meeting is at something. */
 export const onTo = async (page: Page, what: string) => {
   // Whatever was adjourned while the other tests ran has its minutes on the way there.
   for (let steps = 0; steps < 20; steps += 1) {
     if ((await heading(page).innerText()).includes(what)) return
-    const at = await stepAt(page)
-    await press(page, 'Next')
-    await expect.poll(() => stepAt(page)).toBeGreaterThan(at)
+    await onward(page)
   }
   await expect(heading(page)).toContainText(what)
 }

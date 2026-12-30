@@ -48,7 +48,7 @@ describe('somebody who is written down as being there', () => {
     await held.press('step', { step: 'adjourn' })
     await held.press('adjourn')
     const there = held.now.attendees.map(({ id }) => id)
-    const right = (isAnother?: boolean) => putRight(site, held.code, ben, { of: 'people', about: null, why: 'He came late.' }, (is, doing) => putPeopleRight(is, { there, besides: [{ name: 'Dan W.', votes: true, ...(isAnother ? { isAnother } : {}) }] }, { ...doing, isOfficer: () => false }))
+    const right = (isAnother?: boolean) => putRight(site, held.code, ben, { of: 'people', about: null, why: 'He came late.' }, (is, doing) => putPeopleRight(is, { there, besides: [{ name: 'Dan W.', votes: true, ...(isAnother ? { isAnother } : {}) }] }, doing))
     await expect(right()).rejects.toThrow(why('same-name'))
     await right(true)
     expect(await called(held.code, 'Dan W.')).toBe(2)

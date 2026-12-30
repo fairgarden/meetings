@@ -10,7 +10,8 @@ import { isPreview } from './config.ts'
  * about, so there is the one exactly where there is the other. Nobody waits for
  * a service that is slow, and nothing they did fails with one that is down. What
  * was not taken is tried again as anybody comes by, or as a schedule calls,
- * less and less often.
+ * less and less often. For what is of no use by then, whoever brought it about
+ * goes on for some minutes: see `keepAt`.
  */
 
 /** While one is being sent nobody else sends it: far longer than any service is waited for. */
@@ -47,6 +48,40 @@ export const sendAll = async <Row>({ what, take, send, untilNext }: { /** For th
     if (next === null || next > RIGHT_AWAY_S) return
     // What somebody else is just writing is not to be had yet.
     if (next > 0 || problem) await wait(Math.max(0.2, next) * 1000)
+  }
+}
+
+/** How long it is gone on with what can't wait: for as long as it takes to try after half a minute, one, and two. A page may take longer than that in all: see `maxDuration`. */
+const KEPT_AT_MS = 4 * 60 * 1000
+/** How often it is looked whether that is still to do: anybody else may have done it. */
+const LOOKED_AT_MS = 15_000
+
+/**
+ * Once something could not be sent, go on with what can't wait for whoever
+ * comes by next. Nothing is held on to in between: each is due again by its own
+ * time, for whoever is there first. `untilNext` is how many seconds it is until
+ * one is, and null where there is none, or none that would be of use by then. A
+ * server that is being stopped isn't kept up by it.
+ */
+export const keepAt = async ({ untilNext, send }: { untilNext: () => Promise<number | null>; send: () => Promise<unknown> }): Promise<void> => {
+  const since = performance.now()
+  const stopped = new AbortController()
+  const stop = () => stopped.abort()
+  // Where nothing listens to a signal it ends the process by itself, and with a listener it would not.
+  const signals = (['SIGINT', 'SIGTERM'] as const).filter((one) => process.listenerCount(one) > 0)
+  for (const one of signals) process.once(one, stop)
+  try {
+    while (!stopped.signal.aborted) {
+      const next = await untilNext()
+      const ms = Math.max(1, next ?? 0) * 1000
+      if (next === null || performance.now() - since + ms > KEPT_AT_MS) return
+      await wait(Math.min(ms, LOOKED_AT_MS), undefined, { signal: stopped.signal })
+      if (ms <= LOOKED_AT_MS) await send()
+    }
+  } catch (error) {
+    if (!stopped.signal.aborted) throw error
+  } finally {
+    for (const one of signals) process.off(one, stop)
   }
 }
 

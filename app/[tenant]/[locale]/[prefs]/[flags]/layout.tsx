@@ -44,6 +44,11 @@ export const generateStaticParams = indicators.generateStaticParams
 // that from.
 export const dynamic = 'force-dynamic'
 
+// What a page's actions do goes on after the answer: an agenda is printed, and
+// what can't wait is tried for some minutes where the service that delivers it
+// is away. See lib/outbox.ts.
+export const maxDuration = 300
+
 /**
  * The root layout sits below all four segments, as id's does, so the theme
  * can go on <html>, where the design system reads it: `data-theme` forces a

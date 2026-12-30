@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Written } from '@fairgarden/meetings/lib/agenda'
 import { db } from '@fairgarden/meetings/lib/db'
 import { actionsOf } from '@fairgarden/meetings/lib/decisions/actions'
-import { agree, choose, digestOfWay } from '@fairgarden/meetings/lib/decisions/carrying'
+import { agree, choose, digestOfWay, leave } from '@fairgarden/meetings/lib/decisions/carrying'
 import type { Does, Setting } from '@fairgarden/meetings/lib/decisions/kinds'
 import { decisionsIn, type Way } from '@fairgarden/meetings/lib/decisions/reading'
 import { settingsOf } from '@fairgarden/meetings/lib/decisions/settings'
@@ -14,6 +14,8 @@ import { sendMailings } from '@fairgarden/meetings/lib/mailings'
 import { written } from '@fairgarden/meetings/lib/mailings-written'
 import { meetingAt, scheduleMeeting, wholeMeeting } from '@fairgarden/meetings/lib/meetings'
 import { approvedOf, draftOf, printAndSendMinutes, sayRight, sendDraft } from '@fairgarden/meetings/lib/minutes/keeping'
+import { putPeopleRight } from '@fairgarden/meetings/lib/minutes/correcting'
+import { putRight } from '@fairgarden/meetings/lib/minutes/putting-right'
 import { canBeCorrected, correctionIn, ofWay } from '@fairgarden/meetings/lib/minutes/saying'
 import { putTogether, suggest, suggestedOn, suggestionsOf, takeBack, takeIn, untilOf, waitingSuggestions, wordFor } from '@fairgarden/meetings/lib/minutes/suggesting'
 import { toCorrect } from '@fairgarden/meetings/lib/minutes/to-correct'
@@ -22,9 +24,10 @@ import { meetings, ways } from '@fairgarden/meetings/lib/schema'
 import type { Site } from '@fairgarden/meetings/lib/site'
 import { addDays, wallAt } from '@fairgarden/meetings/lib/times'
 import { atOnce, isServer } from './helpers/database'
-import { formOf, useMeetings, ZONE } from './helpers/meeting'
+import { formOf, ticking, useMeetings, ZONE } from './helpers/meeting'
 import { TENANT } from './helpers/neighbors'
 import { ana, ben, dan, eva, finn } from './helpers/people'
+import { putMotionsVoteRight, putThoseThereRight } from './helpers/put-right'
 
 /** Everybody reads how what they decided was written down, and says before the next meeting what of it isn't so. */
 
@@ -62,8 +65,8 @@ const decided = async (does: () => Promise<Does> = () => duesAre(35), things: Pa
 }
 type Decided = Awaited<ReturnType<typeof decided>>
 /** What somebody types into the boxes of the page, as a suggestion. */
-const says = async (who: Who, { code }: Pick<Decided, 'code'>, of: string, boxes: Record<string, string>, because: string | null = null): Promise<string> =>
-  suggest(site, who, code, { ...(await correctionIn({ ...acting(who) }, formOf(boxes), await now(code), of)), why: because })
+const says = async (who: Who, { code }: Pick<Decided, 'code'>, of: string, boxes: Record<string, string | string[]>, because: string | null = null): Promise<string> =>
+  suggest(site, who, code, { ...(await ticking(formOf(boxes), async (form) => correctionIn({ ...acting(who) }, form, await now(code), of))), why: because })
 const DOLLARS = (money: string) => ({ 'from:value': 'always', 'is:value': money, begins: 'at-once' })
 const RECORD = { mover: 'Eva S.', words: 'the dues be $30 a year.', for: '5', against: '1', outcome: 'adopted' }
 /** It was a week ago: what approves its minutes is held later. */
@@ -118,7 +121,7 @@ describe('who can suggest a correction', () => {
     expect(await untilOf(TENANT, its.code)).toMatchObject({ is: 'open', at: { code: at } })
     await (await db()).update(meetings).set({ state: 'gathering' }).where(eq(meetings.code, at))
     expect(await untilOf(TENANT, its.code)).toMatchObject({ is: 'opened' })
-    await expect(says(finn, its, its.motion, { ...RECORD, for: '3', against: '3' })).rejects.toThrow(why('has-opened'))
+    await expect(says(finn, its, its.motion, { ...RECORD, outcome: 'lost', for: '3', against: '3' })).rejects.toThrow(why('has-opened'))
     await expect(takeBack(site, dan, its.code, second)).rejects.toThrow(why('has-opened'))
     expect(await waitingSuggestions(TENANT, ben)).toEqual([])
   })
@@ -202,13 +205,188 @@ describe('whoever keeps the minutes', () => {
   })
 })
 
+describe('one that was taken in, and put back since', () => {
+  const COUNTED = 'There were 4 for and 2 against, and not 5 for and 1 against.'
+  /** Whoever keeps the minutes has the vote as it was sent again. */
+  const backToFive = (its: Decided) => putMotionsVoteRight(site, its.code, ben, { motion: its.motion, about: 'The dues', why: 'It was right as it was.' }, () => ({ text: DUES.motion!, count: { for: 5, against: 1 } }))
+  const taken = async () => {
+    const its = await decided()
+    const id = await says(finn, its, its.motion, { ...RECORD, for: '4', against: '2' }, 'I counted them too')
+    await takeIn(site, ben, its.code, id)
+    expect(await there(its.code)).toMatchObject([{ id, takenIn: { account: 'ben' }, takenAt: expect.any(Date) }])
+    expect(await waitingSuggestions(TENANT, ben)).toEqual([])
+    return { ...its, id }
+  }
+
+  it('is open again wherever anybody has it before them, and can be taken in again', async () => {
+    const { id, ...its } = await taken()
+    const code = await next()
+    const lines = async () => (await suggestedOn(site, (await wholeMeeting(TENANT, code))!.items, 'en')).get(its.code)
+    const notice = async () => (await written(site, (await wholeMeeting(TENANT, code))!, 'notice')).text.replace(/\s+/g, ' ')
+    expect(await lines()).toEqual([`Put right after the draft was sent, as Finn L. said: ${COUNTED} The next meeting says whether that is so. Why: I counted them too.`])
+    await backToFive(its)
+    expect(await there(its.code)).toMatchObject([{ id, takenIn: null, takenAt: null }])
+    expect(await waitingSuggestions(TENANT, ben)).toMatchObject([{ meeting: { code: its.code }, count: 1 }])
+    expect(await lines()).toEqual([`Finn L. suggests a correction: ${COUNTED} Why: I counted them too.`])
+    expect(await notice()).toContain(`Finn L. suggests a correction: ${COUNTED}`)
+    // The same once more is the one that is there, and that can be done with it whatever can be done with an open one.
+    expect(await says(finn, its, its.motion, { ...RECORD, for: '4', against: '2' })).toBe(id)
+    await takeIn(site, ben, its.code, id)
+    expect((await now(its.code)).motions[0]).toMatchObject({ for: 4, against: 2 })
+    expect(await there(its.code)).toMatchObject([{ id, takenIn: { account: 'ben' } }])
+    await backToFive(its)
+    await takeBack(site, finn, its.code, id)
+    expect(await there(its.code)).toEqual([])
+  })
+
+  it('is what the meeting settles, with all that it would put right', async () => {
+    const { id, ...its } = await taken()
+    await backToFive(its)
+    const { corrections, press, item, approve } = await approving(its.code)
+    expect(await corrections()).toEqual([{ id, about: its.motion, words: COUNTED, right: { of: 'motion', count: { for: 4, against: 2 } }, by: [{ account: 'finn', name: 'Finn L.' }], why: 'I counted them too' }])
+    await expect(press('approve-minutes', { item })).rejects.toThrow(why('corrections-open'))
+    await approve()
+    expect((await now(its.code)).motions[0]).toMatchObject({ for: 4, against: 2 })
+  })
+
+  it('is so again after a meeting had it as done, and put the minutes off', async () => {
+    const its = await decided()
+    // Nothing of what carries something out is in the draft, so an earlier meeting has that as done.
+    const dues = await says(dan, its, ofWay(its.way.id), DOLLARS('30'))
+    await takeIn(site, ben, its.code, dues)
+    const first = await approving(its.code)
+    expect(await first.corrections()).toMatchObject([{ id: dues, isDone: true }])
+    await first.over()
+    await choose(site, ben, its.item, await duesAre(35))
+    const second = await approving(its.code)
+    const [one] = await second.corrections()
+    expect(one).toMatchObject({ id: dues, right: { of: 'way', does: { value: { is: 30 } } } })
+    expect(one.isDone).toBeUndefined()
+  })
+
+  it('stays done where it is only words, and where what carries it out is what it says', async () => {
+    const its = await decided()
+    const words = await says(finn, its, 'else', { correction: 'The meeting began at 7:10 PM.' })
+    const dues = await says(dan, its, ofWay(its.way.id), DOLLARS('30'))
+    const people = await says(eva, its, 'people', { there: (await now(its.code)).attendees.map(({ id }) => id), besides: 'Hal D.', 'besides-votes': 'no' })
+    for (const id of [words, dues, people]) await takeIn(site, ben, its.code, id)
+    const done = async () => (await there(its.code)).filter(({ takenIn }) => takenIn).map(({ id }) => id)
+    expect(await done()).toEqual([words, dues, people])
+    await choose(site, ben, its.item, await duesAre(35))
+    expect(await done()).toEqual([words, people])
+    const { attendees } = await now(its.code)
+    await putRight(site, its.code, ben, { of: 'people', about: null, why: 'He came for the potluck.' }, (held, doing) => putPeopleRight(held, { there: attendees.filter(({ name }) => name !== 'Hal D.').map(({ id }) => id), besides: [] }, doing))
+    expect(await done()).toEqual([words])
+  })
+
+  it('is done by no change that the service refused, or whose place a later decision took', async () => {
+    const its = await decided()
+    const dues = await says(dan, its, ofWay(its.way.id), DOLLARS('30'))
+    await takeIn(site, ben, its.code, dues)
+    const isDone = async () => (await there(its.code))[0].takenIn !== null
+    const set = async (values: Partial<Way>) => (await db()).update(ways).set(values).where(eq(ways.id, its.way.id))
+    expect(await isDone()).toBe(true)
+    await set({ state: 'refused' })
+    expect(await isDone()).toBe(false)
+    await set({ state: 'waiting' })
+    expect(await isDone()).toBe(true)
+    await set({ replaced: { by: 'ben', at: new Date().toISOString() } })
+    expect(await isDone()).toBe(false)
+  })
+
+  it('has somebody there again who was added by it, and marked absent since', async () => {
+    const its = await decided()
+    const { attendees } = await now(its.code)
+    const id = await says(eva, its, 'people', { there: attendees.map((one) => one.id), besides: 'Zed Z.', 'besides-votes': 'yes' })
+    const zed = async () => (await now(its.code)).attendees.filter(({ name }) => name === 'Zed Z.').map(({ status }) => status)
+    const away = () => putThoseThereRight(site, its.code, ben, 'Zed was at the gate.', () => ({ there: attendees.map((one) => one.id), besides: [] }))
+    await takeIn(site, ben, its.code, id)
+    expect(await zed()).toEqual(['here'])
+    await away()
+    expect(await zed()).toEqual(['absent'])
+    await takeIn(site, ben, its.code, id)
+    expect(await zed()).toEqual(['here'])
+    await away()
+    // The meeting that approves them has it to settle as well.
+    const { corrections, approve } = await approving(its.code)
+    expect(await corrections()).toMatchObject([{ id, words: 'Zed Z. was there.', right: { of: 'people' } }])
+    await approve()
+    expect(await zed()).toEqual(['here'])
+  })
+
+  it('is about whoever came onto the list by that name since, as where the meeting was closed too soon', async () => {
+    const its = await begun(DUES)
+    await counted(its, its.ids[0], ['5', '1'])
+    await its.press('step', { step: 'adjourn' })
+    await its.press('adjourn')
+    const id = await says(eva, its, 'people', { there: (await now(its.code)).attendees.map((one) => one.id), besides: 'zed z.', 'besides-votes': 'yes' })
+    await undo(site, its.code, ben, (await lastDone(TENANT, its.code))!.revision)
+    const zed = (await its.press('person', { name: 'Zed Z.', votes: 'yes' })).attendees.find(({ name }) => name === 'Zed Z.')!.id
+    await its.press('mark', { person: zed, as: 'absent' })
+    await its.press('adjourn')
+    await takeIn(site, ben, its.code, id)
+    expect((await now(its.code)).attendees.filter(({ name }) => name?.toLowerCase() === 'zed z.').map((one) => [one.id, one.status])).toEqual([[zed, 'here']])
+    expect((await there(its.code))[0].takenIn).not.toBeNull()
+  })
+
+  it('is before the second meeting once, where the first had it as done and the same person said it again', async () => {
+    const its = await decided()
+    const again = () => says(dan, its, ofWay(its.way.id), DOLLARS('30'))
+    await takeIn(site, ben, its.code, await again())
+    const first = await approving(its.code)
+    await first.over()
+    await choose(site, ben, its.item, await duesAre(35))
+    await again()
+    const second = await approving(its.code)
+    expect(await second.corrections()).toMatchObject([{ right: { of: 'way', does: { value: { is: 30 } } } }])
+  })
+})
+
+describe('a change that nobody was told of yet', () => {
+  /** The dues were to be $30, and somebody put $35 down for that, which the two have not looked at. Dan says what it should be. */
+  const chosen = async () => {
+    const its = await begun(DUES)
+    const [item] = its.ids
+    await counted(its, item, ['5', '1'])
+    await overAndSent(its)
+    await choose(site, ben, item, await duesAre(35))
+    const way = await wayOf(item)
+    return { ...its, item, way, suggestion: await says(dan, its, ofWay(way.id), DOLLARS('30')) }
+  }
+
+  it('is what the meeting corrects, also where another amount was chosen for it since', async () => {
+    const its = await chosen()
+    await choose(site, ben, its.item, await duesAre(40))
+    expect((await waysOf(its.item)).map(({ id, does }) => [id, does])).toEqual([[its.way.id, await duesAre(40)]])
+    await both(its.code, its.item)
+    expect(told()).toMatchObject([{ applies: { value: 40 } }])
+    const { approve, over, anHourLater } = await approving(its.code)
+    await approve()
+    await over()
+    await anHourLater()
+    await sendDecisions(site)
+    expect(told().at(-1)).toMatchObject({ applies: { setting: 'dues/amount', value: 30 } })
+  })
+
+  it('is nobody’s to correct once it was taken off the list: the meeting says it again, or turns it down', async () => {
+    const its = await chosen()
+    await leave(site, ben, its.item, its.way.id)
+    const { corrections, press, item, approve } = await approving(its.code)
+    await expect(approve()).rejects.toThrow(why('way-is-gone'))
+    expect((await corrections()).map(({ end }) => end)).toEqual(['agreed'])
+    await press('settled', { item, which: its.suggestion, end: 'rejected' })
+    await press('approve-minutes', { item })
+    expect(await approvedOf(site, its.code)).toBeDefined()
+  })
+})
+
 describe('the meeting that approves the minutes', () => {
   it('has each on its agenda and in its notice, with whose it is', async () => {
     const its = await decided()
     await says(finn, its, its.motion, { ...RECORD, for: '4', against: '2' }, 'I counted them too')
     const code = await next()
     const { items } = (await wholeMeeting(TENANT, code))!
-    const lines = (await suggestedOn(TENANT, items, 'en')).get(its.code)
+    const lines = (await suggestedOn(site, items, 'en')).get(its.code)
     expect(lines).toEqual(['Finn L. suggests a correction: There were 4 for and 2 against, and not 5 for and 1 against. Why: I counted them too.'])
     const { text } = await written(site, (await wholeMeeting(TENANT, code))!, 'notice')
     expect(text.replace(/\s+/g, ' ')).toContain('Finn L. suggests a correction: There were 4 for and 2 against')
@@ -252,10 +430,10 @@ describe('the meeting that approves the minutes', () => {
     await its.press('step', { step: `item:${item}` })
     const motion = (await its.press('put', { item })).motions[0].id
     await its.press('second', { motion })
-    await database.pool.query("update meetings_motions set takes = 'two-thirds' where id = $1", [motion])
     await its.press('put-to-vote', { motion, method: 'counted' })
     await its.press('decide', { motion, adopted: 'yes', for: '5', against: '1' })
     await overAndSent(its)
+    await database.pool.query("update meetings_motions set takes = 'two-thirds' where id = $1", [motion])
     await choose(site, ben, item, await duesAre(35))
     await both(its.code, item)
     await says(dan, its, ofWay((await wayOf(item)).id), DOLLARS('30'))

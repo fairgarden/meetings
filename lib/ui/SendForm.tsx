@@ -15,6 +15,7 @@ import { inTime, orLate, useInTheRoom, type Late } from './in-the-room'
 import { givenBack, keepTyped } from './kept-typed'
 import { orUnsent } from './or-unsent'
 import { useScripted } from './scripted'
+import { takenTo } from './taken-to'
 import styles from './page.module.css'
 
 /** What an action on the server takes, once the page has given it what it is about. */
@@ -30,6 +31,19 @@ export const useTyped = (name: string): string[] | undefined => {
 const WrongContext = createContext<Readonly<Record<string, string>>>({})
 /** What the server said is wrong with a box, for one that isn't told of it by its name. */
 export const useWrong = (name: string): string | undefined => useContext(WrongContext)[name]
+
+const FirstContext = createContext<string | undefined>(undefined)
+/** Whether a box is the first that something is wrong with, on a page that came back from the server with it. The browser goes to that one by itself, so it is in view where there is no script to go there. */
+export const useIsFirst = (name: string): true | undefined => useContext(FirstContext) === name || undefined
+/** What to go to where the box takes no such word, as the design system has it: all of its field. */
+export const GoneTo = ({ name, children }: { name: string; children: ReactNode }) =>
+  useIsFirst(name) ? (
+    <div className={styles.goneTo} tabIndex={-1} autoFocus>
+      {children}
+    </div>
+  ) : (
+    children
+  )
 
 /** The button that a form was sent with, for as long as nothing has answered. */
 interface PressedNow {
@@ -117,7 +131,8 @@ export const Pressed = ({ children }: { children: ReactNode }) => (
  * A form that an action on the server takes. It stays as it was typed whatever
  * comes of that: refused, or never got there; and without JavaScript the page
  * comes back with what was typed. What is wrong with a box is said at the box,
- * and somebody is taken to the first; anything else is said by the button.
+ * and somebody is taken to the first; anything else is said by the button, and
+ * without JavaScript they are taken there too.
  * While a meeting is held nobody waits for an answer for ever: see `InTheRoom`.
  */
 export function SendForm({
@@ -259,7 +274,8 @@ export function SendForm({
     const [first] = Object.keys((state !== came && state.wrong) || {})
     const named = first === undefined ? null : inside.current?.elements.namedItem(first)
     const ticked = named instanceof RadioNodeList ? named[0] : named
-    if (ticked instanceof HTMLInputElement && (ticked.type === 'checkbox' || ticked.type === 'radio')) ticked.focus()
+    if (ticked instanceof HTMLInputElement && (ticked.type === 'checkbox' || ticked.type === 'radio')) return takenTo(ticked.form!, ticked)
+    return undefined
   }, [state, came])
   const now = pending ? by : undefined
   // In a room only the one that was pressed says so, in as much room as it had.
@@ -273,6 +289,8 @@ export function SendForm({
     </>
   ) : null
   const why = state.error ? <Why error={state.error} says={says} page={on.page} onLeave={onLeave} /> : null
+  // The page begins at its top: why nothing came of it stands further down.
+  const isGoneTo = came.error !== undefined && state === came
   const otherwise = useText(Locale.Wrong)
   // A word that the page has no sentence for is never shown as it is.
   const errors = useMemo(() => Object.fromEntries(Object.entries(state.wrong ?? {}).map(([box, why]) => [box, says[why] ?? (/^[a-z-]+$/.test(why) ? otherwise : why)])), [state, says, otherwise])
@@ -283,11 +301,19 @@ export function SendForm({
         <input type="hidden" name={WHOSE} value={on.whose} />
         <WrongContext value={errors}>
           {/* Each box begins with what is typed: so they begin anew with what was. */}
-          <PressedContext key={again ? 'again' : 'first'} value={isInRoom ? now : undefined}>
-            {children}
-          </PressedContext>
+          <FirstContext value={came.wrong && Object.keys(came.wrong)[0]}>
+            <PressedContext key={again ? 'again' : 'first'} value={isInRoom ? now : undefined}>
+              {children}
+            </PressedContext>
+          </FirstContext>
         </WrongContext>
-        {inline === 'row' && why ? <div className={styles.whole}>{why}</div> : why}
+        {why && (inline === 'row' || isGoneTo) ? (
+          <div className={[inline === 'row' ? styles.whole : '', isGoneTo ? styles.goneTo : ''].join(' ').trim()} {...(isGoneTo ? { tabIndex: -1, autoFocus: true } : {})}>
+            {why}
+          </div>
+        ) : (
+          why
+        )}
         {over}
         {buttons ? inline ? <div className={styles.row}>{buttons}</div> : <FormActions>{buttons}</FormActions> : null}
         {under}

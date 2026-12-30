@@ -7,11 +7,12 @@ import type { Moved } from '@fairgarden/meetings/lib/live/doing'
 import { topOf, type Held } from '@fairgarden/meetings/lib/live/held'
 import { heldAt, lastDone, takeNotes, takeSummary, undo } from '@fairgarden/meetings/lib/live/holding'
 import { sendMailings } from '@fairgarden/meetings/lib/mailings'
-import { changesOf, scheduleMeeting } from '@fairgarden/meetings/lib/meetings'
+import { changesOf, scheduleMeeting, wholeMeeting } from '@fairgarden/meetings/lib/meetings'
 import { toGiveByHand } from '@fairgarden/meetings/lib/minutes/drafting'
 import { approvedWhere, correctedSince, couldApprove, moveToCorrect, nextToAsk, putForApproval } from '@fairgarden/meetings/lib/minutes/approved-where'
-import { putElectionRight, putMotionRight, putPeopleRight } from '@fairgarden/meetings/lib/minutes/correcting'
+import { putMotionRight, putPeopleRight } from '@fairgarden/meetings/lib/minutes/correcting'
 import { moverOf } from '@fairgarden/meetings/lib/minutes/in-record'
+import { minutesEmail } from '@fairgarden/meetings/lib/minutes/mailing'
 import { approvedOf, draftOf, draftsSent, keptOf, printAndSendMinutes, putIn, rightNow, sayRight, sendDraft, waitsForTheirs, wasSentAsItIs, withoutMinutes, type DraftNow } from '@fairgarden/meetings/lib/minutes/keeping'
 import { pastMeetings } from '@fairgarden/meetings/lib/minutes/past'
 import { putRight } from '@fairgarden/meetings/lib/minutes/putting-right'
@@ -23,6 +24,7 @@ import { addDays, wallAt } from '@fairgarden/meetings/lib/times'
 import { election, formOf, useMeetings, ZONE, type Meeting } from './helpers/meeting'
 import { SITE_URL, TENANT } from './helpers/neighbors'
 import { ana, ben, dan, eva, finn } from './helpers/people'
+import { putElectionsVoteRight } from './helpers/put-right'
 
 /** The minutes, from the end of a meeting until the next one has approved them. */
 
@@ -171,7 +173,7 @@ describe('what is in the minutes', () => {
     expect(await read(await draft(its.code))).toMatchInlineSnapshot(`
       "A regular meeting of the members was held on Tuesday, January 12, 2027. It was called to order at 7:04 PM. Ana R., President, chaired it, and Ben O., Secretary, kept the minutes.
 
-      6 people who have a vote were there. That was enough to decide something: it took 4.
+      6 people who have a vote were there. That was enough to decide something: it took 5.
 
       Report of the Treasurer
 
@@ -242,7 +244,7 @@ describe('what is in the minutes', () => {
     expect(await read(await draft(its.code))).toMatchInlineSnapshot(`
       "A regular meeting of the members was held on Tuesday, January 12, 2027. It was called to order at 7:04 PM. Ana R., President, chaired it, and Ben O., Secretary, kept the minutes.
 
-      6 people who have a vote were there. That was enough to decide something: it took 4.
+      6 people who have a vote were there. That was enough to decide something: it took 5.
 
       Benches
 
@@ -576,7 +578,13 @@ describe('approving them', () => {
   it('is for another body where there is no next one of the same people, and never has all the members go over what a committee did', async () => {
     const its = await held()
     await over(its)
+    await bothSay(its.code)
+    await sendDraft(site, its.code, ben, (await draft(its.code)).digest)
+    /** The first sentence of the email, which the page has as well. */
+    const until = async () => (await minutesEmail(site, (await draftsSent(TENANT, its.code))[0], (await wholeMeeting(TENANT, its.code))!, { hasPrinted: false })).lede![0]
+    const says = (inDays: number) => `This is a draft. The meeting on ${new Date(`${addDays(wallAt(new Date(), ZONE).day, inDays)}T12:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })} approves it.`
     expect(await approvedWhere(TENANT, its.code)).toBeUndefined()
+    expect(await until()).toBe('This is a draft until a meeting approves it.')
     const board = await scheduleMeeting(site, ben, { body: 'board', kind: 'regular', title: null, purpose: null, at: { day: addDays(wallAt(new Date(), ZONE).day, 5), time: '18:30' }, lasts: 60, where: { at: 'call' }, joinUrl: 'https://meet.example.org/garden', timeZone: ZONE })
     expect((await couldApprove(TENANT, ben, { code: its.code, body: 'membership' })).map(({ code }) => code)).toEqual([board])
     expect(await couldApprove(TENANT, ben, { code: 'another', body: 'committee:tool' })).toHaveLength(1)
@@ -590,6 +598,8 @@ describe('approving them', () => {
     await putForApproval(site, ben, its.code, board)
     expect((await now(board)).items.filter(({ minutesOf }) => minutesOf === its.code)).toHaveLength(1)
     expect((await approvedWhere(TENANT, its.code))?.code).toBe(board)
+    // It is that one that everybody is told of, and not the next of the members.
+    expect(await until()).toBe(says(5))
   })
 })
 
@@ -633,7 +643,7 @@ describe('putting right what was written down', () => {
     const told = () => neighbors.kept.filter(({ path }) => /results$/.test(path)).map(({ body }) => body!.spec as { revision: number; takesOffice: { account: string }[] })
     expect(told().map(({ revision, takesOffice }) => [revision, takesOffice.map(({ account }) => account)])).toEqual([[1, [one.name === 'Dan W.' ? 'dan' : 'eva']]])
     const votes = { [`${ballot.id} ${one.id}`]: 2, [`${ballot.id} ${other.id}`]: 4 }
-    await putRight(site, its.code, ben, { of: `election:${item}`, about: 'Secretary', why: 'The two were mixed up.' }, (is) => putElectionRight(is, item, { who: [other.id], votes }))
+    await putElectionsVoteRight(site, its.code, ben, { election: item, about: 'Secretary', why: 'The two were mixed up.' }, () => ({ votes }))
     await sendTellings(site)
     expect(told().map(({ revision, takesOffice }) => [revision, takesOffice.map(({ account }) => account)]).at(-1)).toEqual([2, [other.name === 'Dan W.' ? 'dan' : 'eva']])
     expect(await read(await draft(its.code))).toContain(`${other.name} was elected`)
@@ -644,7 +654,7 @@ describe('putting right what was written down', () => {
     await over(its)
     const { attendees } = await now(its.code)
     const doing = { besides: [{ name: 'Gia B.', votes: true }], there: attendees.filter(({ name }) => name !== 'Finn L.').map(({ id }) => id) }
-    await putRight(site, its.code, ben, { of: 'people', about: null, why: 'Finn left before it began.' }, (is, how) => putPeopleRight(is, doing, { ...how, isOfficer: () => false }))
+    await putRight(site, its.code, ben, { of: 'people', about: null, why: 'Finn left before it began.' }, (is, how) => putPeopleRight(is, doing, how))
     const is = await now(its.code)
     expect(is.attendees.map(({ name, status }) => [name, status])).toEqual(expect.arrayContaining([['Finn L.', 'absent'], ['Gia B.', 'here']]))
     expect((await draft(its.code)).minutes.there).toBe(6)

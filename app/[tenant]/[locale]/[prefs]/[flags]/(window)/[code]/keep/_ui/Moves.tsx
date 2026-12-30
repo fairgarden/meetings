@@ -3,7 +3,7 @@ import { Button } from '@fairgarden/design/actions/button'
 import type from '@fairgarden/design/utils/type.module.css'
 import { openBlanks } from '@fairgarden/meetings/lib/blanks'
 import { Link } from '@fairgarden/meetings/lib/link'
-import { isOfficer, nowOf, pileOf, quorumOf, whyNotNow, type WhyNotNow } from '@fairgarden/meetings/lib/live/held'
+import { nowOf, pileOf, quorumOf, whyNotNow, type WhyNotNow } from '@fairgarden/meetings/lib/live/held'
 import { tableAt } from '@fairgarden/meetings/lib/live/table'
 import type { MotionKind } from '@fairgarden/meetings/lib/order/motions'
 import { whatNow } from '@fairgarden/meetings/lib/order/pending'
@@ -11,6 +11,7 @@ import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
 import { Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
 import { WHY } from '../../../_live/why'
 import { KIND } from '../../../_live/words'
+import { Locale as LocaleLive } from '../../../_locales'
 import { LocaleKeep as Locale } from '../_locales'
 import type { Kept } from './kept'
 
@@ -25,7 +26,7 @@ const INSTEAD: ReadonlySet<MotionKind> = new Set(['refer', 'postpone', 'postpone
 
 /** What can be moved as things are, and what can't, with why. */
 export const movesNow = async ({ here, held }: Pick<Kept, 'here' | 'held'>): Promise<{ kind: MotionKind; why?: WhyNotNow }[]> => {
-  const quorum = quorumOf(held, isOfficer)
+  const quorum = quorumOf(held)
   const table = await tableAt(here.site, held)
   const now = nowOf(held, { ...(quorum ? { quorum } : {}), onTable: table.length > 0 })
   return whatNow(now).map(({ kind }) => ({ kind, why: whyNotNow(held, kind, now) }))
@@ -52,7 +53,7 @@ export async function Moves({ kept }: { kept: Kept }): Promise<ReactNode> {
   const others = canBe.filter((kind) => !first.includes(kind))
   const not = all.filter((one): one is { kind: MotionKind; why: WhyNotNow } => one.why !== undefined)
   return (
-    <Section title={isPending ? <Locale.AlsoMoved /> : <Locale.Others />}>
+    <Section title={isPending ? <Locale.AlsoMoved /> : <LocaleLive.AboutMeeting />}>
       <Stack row>
         {first.map((kind) => (
           <To key={kind} code={code} kind={kind} />

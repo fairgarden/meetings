@@ -3,9 +3,10 @@ import { digestOn, forgetUnopened, sendFromHome, sentFromHome } from '@fairgarde
 import { cast } from '@fairgarden/meetings/lib/ballots/casting'
 import { bringDevice, deviceAt, devicesOf, passedBallot, sayWho, useTurn } from '@fairgarden/meetings/lib/ballots/devices'
 import { whoCanTell, type Picks } from '@fairgarden/meetings/lib/ballots/kinds'
-import { howMany } from '@fairgarden/meetings/lib/live/balloting'
+import { declaredLast, howMany } from '@fairgarden/meetings/lib/live/balloting'
 import { topOf, type Held } from '@fairgarden/meetings/lib/live/held'
 import { heldAt, lastDone, undo } from '@fairgarden/meetings/lib/live/holding'
+import { answerFor, refreshRoster } from '@fairgarden/meetings/lib/meetings'
 import type { Site } from '@fairgarden/meetings/lib/site'
 import { election, useMeetings, type Meeting } from './helpers/meeting'
 import { TENANT } from './helpers/neighbors'
@@ -13,7 +14,7 @@ import { ben, dan, eva } from './helpers/people'
 
 /** Ballots with a database: that everybody votes once, that nobody ever finds out what, and what is there when one is closed. */
 
-const { database, siteOf, begun, noticed, planned, inSession } = useMeetings()
+const { database, neighbors, siteOf, begun, noticed, planned, inSession } = useMeetings()
 let site: Site
 beforeAll(() => void (site = siteOf()))
 vi.mock('@fairgarden/meetings/lib/storage', () => ({ storage: async () => ({ upload: async () => undefined, download: async () => new Blob([]), delete: async () => undefined, has: () => false }) }))
@@ -266,11 +267,33 @@ describe('a ballot from home', () => {
     const its = await planned(...things)
     const { sendNotice } = await import('@fairgarden/meetings/lib/notices')
     await sendNotice(site, its.code, (await import('./helpers/people')).ben)
+    // Everybody has an account here, so that with two of the six at home there are enough.
+    await database.pool.query('update meetings_meetings set without_account = 0 where code = $1', [its.code])
     const held = await now(its.code)
     const send = async (account: string, picks: Picks | null, item = its.ids[0]) => sendFromHome(site, its.code, { account, item, digest: digestOn(await now(its.code), item)!, picks })
     return { ...its, held, send }
   }
 
+  it('counts only from whoever has a vote as it is opened: one who left since has none', async () => {
+    const { code, ids, press, send, held } = await sent(benches)
+    await send('eva', NO)
+    await send('finn', NO)
+    // Eva had said that she comes, so she is on the list still.
+    await answerFor(site, code, eva, { coming: true, reason: null }, null)
+    const all = neighbors.people
+    neighbors.people = all.filter(({ account }) => account !== 'eva')
+    await refreshRoster(site, (await now(code)).meeting, { matters: true })
+    expect((await now(code)).attendees.find(({ account }) => account === 'eva')).toMatchObject({ votes: false, onBody: false })
+    expect(await sentFromHome(TENANT, ids[0])).toEqual([personOf(held, 'finn')])
+    await inSession({ code, ids, press })
+    for (const who of ['eva', 'finn'] as const) await press('mark', { person: personOf(held, who), as: 'absent' })
+    const open = await onBenches({ code, ids, press })
+    expect([ballotIn(open).absentee, open.turns.map(({ person }) => person)]).toEqual([{ counted: true, there: false, changed: false }, [personOf(held, 'finn')]])
+    await votes(code, open, 'ana', YES)
+    await press('close-ballot', { ballot: ballotIn(open).id })
+    expect(await counts()).toEqual({ yes: 1, no: 1 })
+    neighbors.people = all
+  })
   it('that nobody opened is said before the meeting ends, and is there for as long as that can be taken back', async () => {
     const { code, ids, press, held, send } = await sent(benches)
     await send('eva', NO)
@@ -292,6 +315,16 @@ describe('a ballot from home', () => {
     await database.pool.query("update meetings_meetings set state = 'adjourned', adjourned_at = now() - interval '61 minutes' where code = $1", [code])
     await forgetUnopened()
     expect(await rows('sealed_ballots')).toEqual([])
+  })
+  it('of whoever has no vote any more is nothing that is lost either', async () => {
+    const { code, ids, press, held, send } = await sent(benches)
+    await send('eva', NO)
+    await inSession({ code, ids, press })
+    await press('mark', { person: personOf(held, 'eva'), as: 'absent' })
+    await press('step', { step: 'adjourn' })
+    await expect(press('adjourn')).rejects.toThrow(why('home-unopened'))
+    await database.pool.query("update meetings_attendees set votes = false where meeting = $1 and account = 'eva'", [code])
+    expect((await press('adjourn')).meeting.state).toBe('adjourned')
   })
   it('of whoever is here is nothing that is lost', async () => {
     const { code, ids, press, send } = await sent(benches)
@@ -465,8 +498,11 @@ describe('what is kept of a ballot', () => {
     // Both are written anew as it is closed, in an order that is not the one they came in.
     const inOrder = (table: string, by: string) => database.pool.query(`select ${by} as one from meetings_${table} order by ctid`).then(({ rows: all }) => all.map(({ one }: { one: string }) => one))
     for (const [table, by] of [['ballot_turns', 'person'], ['ballot_counts', 'choice']] as const) expect(await inOrder(table, by)).toEqual([...(await inOrder(table, by))].sort())
-    await its.press('declare-ballot', { ballot: ballotIn(closed).id })
+    expect(declaredLast(closed)).toBeUndefined()
+    const over = await its.press('declare-ballot', { ballot: ballotIn(closed).id })
     await looked('declared')
+    // Nobody knows who voted any more. That there was one on this is known until the next item.
+    expect([declaredLast(over)?.id, declaredLast(await its.press('step', { step: 'adjourn' }))]).toEqual([ballotIn(held).id, undefined])
     expect(said.filter((line) => picked.some(([, { choices, written }]) => [...choices, ...written].some((one) => line.includes(one))))).toEqual([])
     vi.restoreAllMocks()
   })

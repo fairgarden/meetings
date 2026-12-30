@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import { named } from '../agenda.ts'
-import { amendmentAt, decidesAmendments, type Amendment } from '../amendments.ts'
+import { amendmentAt, decidesAmendments, heldToOf, type Amendment } from '../amendments.ts'
 import { ifAtAll } from '../asking.ts'
 import { isBodyRef } from '../bodies.ts'
 import type { Did } from '../changes.ts'
@@ -98,9 +98,9 @@ const noted = async (site: Site, { by, ...which }: { meeting: string; item: stri
       const isMet = approvals.every(({ met }) => met)
       const isAhead = isToCome(to.state)
       const state = !isAhead ? item.state : item.state === 'waits' && isMet ? (isAgendaOpen(to, at) ? 'on' : 'asked') : item.state === 'on' && to.state === 'planned' && hasToWait(to, approvals, at) ? 'waits' : item.state
-      const now_ = { approvals, wordForWord: amendment.wordForWord ?? null, state } as const
+      const now_ = { approvals, wordForWord: amendment.wordForWord ?? null, heldTo: heldToOf(amendment), state } as const
       // Nothing changes in minutes that are approved: the next meeting has it as it is by then.
-      if (!isSame(now_, { approvals: item.approvals, wordForWord: item.wordForWord, state: item.state }) && !(await isApproved(tx, tenant, to.code))) await tx.update(items).set(now_).where(and(eq(items.tenant, tenant), eq(items.id, item.id)))
+      if (!isSame(now_, { approvals: item.approvals, wordForWord: item.wordForWord, heldTo: item.heldTo, state: item.state }) && !(await isApproved(tx, tenant, to.code))) await tx.update(items).set(now_).where(and(eq(items.tenant, tenant), eq(items.id, item.id)))
       taken.push(...(await askApprovals(tx, to, { id: item.id, approvals }, item.askedBy, timeZone)))
       return state === item.state ? [] : [{ what: state === 'waits' ? 'item-waits' : 'item-approved', detail: named(item) }]
     }

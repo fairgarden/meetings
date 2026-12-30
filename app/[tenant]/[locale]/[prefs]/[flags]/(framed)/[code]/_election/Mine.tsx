@@ -1,3 +1,4 @@
+import { isFilledAlready } from '@fairgarden/meetings/lib/ballots/filled'
 import { candidatesOf, undeclared } from '@fairgarden/meetings/lib/live/electing'
 import type { Candidate, Election, Held } from '@fairgarden/meetings/lib/live/held'
 import type { MeetingHere } from '@fairgarden/meetings/lib/meeting-here'
@@ -55,7 +56,7 @@ const waitsForThem = (all: AtElection): Candidate | undefined => {
   if (!own) return undefined
   const { here, held, election } = all
   if (own.round !== null) return own.takes === null && here.can('take-office') ? own : undefined
-  return here.can('nominate') && election.state !== 'decided' && !undeclared(held) && !own.withdrawn && own.accepts === null && own.mayServe !== false ? own : undefined
+  return here.can('nominate') && election.state !== 'decided' && !undeclared(held) && !isFilledAlready(election, here.whole.filled) && !own.withdrawn && own.accepts === null && own.mayServe !== false ? own : undefined
 }
 
 /** The question to them, before all there is to read. */
@@ -83,7 +84,7 @@ export async function Yours(all: AtElection) {
       </WithGlyph>
     ) : null
   }
-  if (!can('nominate') || state === 'decided' || undeclared(held)) return null
+  if (!can('nominate') || state === 'decided' || undeclared(held) || isFilledAlready(election, here.whole.filled)) return null
   const saying = sayingOf(all)
   const isOpen = state === 'planned' || state === 'nominating'
   const isAsked = waitsForThem(all) !== undefined

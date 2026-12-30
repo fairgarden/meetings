@@ -1,0 +1,4 @@
+/* The arrows go under a row where what it is called has no room beside them for a word as long as “Maintenance”. */
+.order > ol > li > :nth-child(2) {
+  min-inline-size: min(100% - 3rem, 8em);
+}

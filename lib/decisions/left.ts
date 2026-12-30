@@ -11,19 +11,42 @@ import type { Site } from '../site.ts'
 import { addDays, instantAt, wallAt } from '../times.ts'
 import { isTheirs } from './carrying.ts'
 import { decisionsIn, type Decision } from './reading.ts'
-import { isOpen } from './standing.ts'
+import { isOpen, type Stands } from './standing.ts'
 
 /**
  * What a meeting decided that still needs whoever keeps it. A meeting is
  * finished once its minutes are out and there is none of that: until then its
  * page says so, the two who kept it are reminded once a week, and so is the
  * next meeting of the same people, on its agenda. What somebody does by hand
- * holds nothing up, and what somebody put in the archive is let go.
+ * holds nothing up, and what somebody put in the archive is let go. A change to
+ * the documents is an officer's to put into force, and holds up nothing either;
+ * but it isn't in force by the vote alone. The page says that beside it, and the
+ * two who kept the meeting are asked to see to it.
  */
 
 export const isLeft = ({ stands, archived }: Pick<Decision, 'stands' | 'archived'>): boolean => isOpen(stands) && archived === null
 
-export const leftOf = async (site: Site, meeting: Meeting, locale: LanguageTag): Promise<Decision[]> => (await decisionsIn(site, [meeting], locale)).filter(isLeft)
+/** A change to the documents that was adopted, and that Procedure doesn't have in force. */
+export interface NotInForce {
+  decision: string
+  title: string
+  /** Where an officer puts it into force. Null as long as Procedure hasn't heard of it. */
+  url: string | null
+  /** An officer can do that now: it waits for nothing else, as for an approval or the minutes. */
+  isReady: boolean
+}
+const IS_CHANGE: ReadonlySet<string> = new Set(['amendment', 'setting', 'draft'])
+const NOT_YET: ReadonlySet<Stands> = new Set(['officer', 'waiting', 'on-its-way'])
+export const notInForceOf = ({ id, title, ways: its, each, archived }: Pick<Decision, 'id' | 'title' | 'ways' | 'each' | 'archived'>): NotInForce[] =>
+  archived !== null ? [] : its.flatMap(({ does, says }, nth) => (IS_CHANGE.has(does.what) && NOT_YET.has(each[nth]) ? [{ decision: id, title: says?.draft?.title ?? title, url: says?.draft?.editUrl ?? says?.url ?? null, isReady: each[nth] === 'officer' }] : []))
+/** How many of them wait for nothing but an officer. */
+const forOfficerIn = (those: readonly Decision[]): number => those.flatMap(notInForceOf).filter(({ isReady }) => isReady).length
+
+/** How much of what a meeting decided needs whoever kept it, and how many changes wait for an officer. */
+export const leftOf = async (site: Site, meeting: Meeting, locale: LanguageTag): Promise<{ left: number; forOfficer: number }> => {
+  const all = await decisionsIn(site, [meeting], locale)
+  return { left: all.filter(isLeft).length, forOfficer: forOfficerIn(all) }
+}
 
 export interface Before {
   code: string
@@ -63,6 +86,8 @@ const isForThem = ({ sub }: Who, { ways: its, each }: Decision): boolean => {
 export interface Waiting {
   /** The meetings they keep of which something is left, each with how much. */
   kept: { meeting: Meeting; count: number }[]
+  /** The meetings they keep that adopted a change to the documents which waits for an officer, each with how many. */
+  forOfficer: { meeting: Meeting; count: number }[]
   /** What is theirs to do by hand, and is not done yet. */
   theirs: Decision[]
 }
@@ -74,6 +99,10 @@ export const waitingFor = async (site: Site, who: Who, roles: readonly string[],
   const over = (await meetingsOver(tenant, who, 500)).filter((meeting) => keeps(who, meeting) || byHand.some((one) => one.meeting === meeting.code))
   const all = await decisionsIn(site, over, locale)
   return {
+    forOfficer: over.flatMap((meeting) => {
+      const count = keeps(who, meeting) ? forOfficerIn(all.filter((one) => one.meeting.code === meeting.code)) : 0
+      return count > 0 ? [{ meeting, count }] : []
+    }),
     kept: over.flatMap((meeting) => {
       const left = keeps(who, meeting) ? all.filter((one) => one.meeting.code === meeting.code && isLeft(one)) : []
       return left.some((one) => isForThem(who, one)) ? [{ meeting, count: left.length }] : []
@@ -87,7 +116,7 @@ const IN_THE_MORNING = '09:00'
 /** For as long as that is of use: by then the next meetings have heard of it often enough. */
 const WEEKS = 26
 
-/** Once a meeting is over: whoever ran it and whoever kept its minutes are reminded once a week of what is left of it. Each of those emails says nothing where nothing is by then. */
+/** Once a meeting is over: whoever ran it and whoever kept its minutes are reminded once a week of what is left of it, and of what an officer has yet to put into force. Each of those emails says nothing where nothing is by then. */
 export const remindOfLeft = async (site: Site, { code, startsAt, startedAt, chair, secretary }: Pick<Meeting, 'code' | 'startsAt' | 'startedAt' | 'chair' | 'secretary'>, now = new Date()): Promise<void> => {
   const { tenant } = site
   const zone = (await timeZoneOf(tenant)) ?? 'UTC'

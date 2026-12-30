@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Blank } from '@fairgarden/meetings/lib/blanks'
-import { carriedOver, onTheTable, type LastItem, type LastMeeting, type Line } from '@fairgarden/meetings/lib/carry-over'
+import { carriedOver, endedWith, onTheTable, type LastItem, type LastMeeting, type Line } from '@fairgarden/meetings/lib/carry-over'
 
 /** The agenda of a new meeting, from what became of the last one. */
 
@@ -87,6 +87,16 @@ describe('an agenda that starts from the last one', () => {
     expect(onTheTable(last).map(({ id }) => id)).toEqual(['gate', 'sign'])
     expect(onTheTable(last, ['gate', null]).map(({ id }) => id)).toEqual(['sign'])
     expect(onTheTable(undefined)).toEqual([])
+  })
+
+  it('has whoever keeps the next one choose again, a long time later, whoever waits for it', () => {
+    const asked = { what: 'report', body: 'membership', bodyName: null, by: null } as unknown as LastItem['asks']
+    const last = meeting([item('gate', 41, { outcome: 'tabled' }), item('pond', 42, { outcome: 'tabled', asks: asked }), item('shed', 43, { outcome: 'unreached', asks: asked }), item('older', 11, { kind: 'minutes', title: 'older', minutesOf: 'aaaaa2', outcome: 'tabled' })], { day: '2026-10-12' })
+    // A committee is waited for all the same, so what it only didn't get to goes on by itself.
+    expect(read(carriedOver(last, { day: '2027-03-08' })).filter((line) => / (?:gate|pond|shed|older) /.test(line))).toEqual(['motion shed unreached'])
+    expect(endedWith(last, '2027-03-08').map(({ id }) => id)).toEqual(['older', 'gate', 'pond'])
+    expect(endedWith(last, '2027-03-08', ['pond']).map(({ id }) => id)).toEqual(['older', 'gate'])
+    expect(endedWith(last, '2026-11-09')).toEqual([])
   })
 
   it('has a report that was sent to a committee as a report of that committee, and not again once it was given', () => {

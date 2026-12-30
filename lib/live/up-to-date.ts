@@ -1,6 +1,7 @@
 import type { Acting } from '../acting.ts'
 import { languageOf } from '../href.ts'
 import { NotDone } from '../not-done.ts'
+import { isSame } from '../same.ts'
 import { draftNow } from '../sent.ts'
 import type { Held } from './held.ts'
 import { hold } from './holding.ts'
@@ -20,7 +21,8 @@ export const upToDate = async ({ site, code, who, place }: Acting & { code: stri
   const now = await draftNow(site, item.draft)
   const version = now.sent.version ?? motion.version ?? sent
   const wordForWord = now.wordForWord ?? item.wordForWord
+  const heldTo = now.heldTo ?? item.heldTo
   const reads = now.sent.version
-  if (version === motion.version && wordForWord === item.wordForWord && reads === item.version) return held
-  return hold(site, code, who, 'keep', { locale: languageOf(place), deed: 'bring-up-to-date' }, (room) => ({ ...room, motions: room.motions.map((one) => (one.id === id ? { ...one, version } : one)), items: room.items.map((one) => (one.id === item.id ? { ...one, wordForWord, version: reads } : one)) }))
+  if (version === motion.version && wordForWord === item.wordForWord && isSame(heldTo, item.heldTo) && reads === item.version) return held
+  return hold(site, code, who, 'keep', { locale: languageOf(place), deed: 'bring-up-to-date' }, (room) => ({ ...room, motions: room.motions.map((one) => (one.id === id ? { ...one, version } : one)), items: room.items.map((one) => (one.id === item.id ? { ...one, wordForWord, heldTo, version: reads } : one)) }))
 }

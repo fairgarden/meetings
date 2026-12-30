@@ -1,10 +1,10 @@
-import { createsCommittees, electsAnybody, isPositionOf, type Whose } from './ballots/whose.ts'
+import { createsCommittees, electsAnybody, fillsOf, isPositionOf, type Whose } from './ballots/whose.ts'
 import { bodiesOf, isBodyRef, isSameBody, nameOfBody, type Body } from './bodies.ts'
 import { lineIn, numberIn, wordsIn } from './form-fields.ts'
 import type { Effect, Named } from './kinds.ts'
 import type { Attendee } from './meetings.ts'
 import { personCalled, type Named as Person } from './naming.ts'
-import { positionsOf } from './planning-rules.ts'
+import { positionsAsRead } from './planning-rules.ts'
 import type { Site } from './site.ts'
 
 /** What somebody writes of something for an agenda, as a form posts it. What is wrong is a word for each box, which the page has a sentence for. */
@@ -69,26 +69,30 @@ export const isOfOffice = (how: EffectHow): how is 'filled' | 'resigned' | 'remo
 export interface Changeable extends Whose {
   /** The committees there are, by the id each has in the documents. */
   committees: { id: string; name: string }[]
+  /** They can't be read just now, so there may be positions that are not in this. */
+  isUnread?: true
 }
 const OF_COMMITTEE = 'committee:'
 const committeesOf = (bodies: readonly Body[]) => bodies.flatMap(({ ref }) => (ref.startsWith(OF_COMMITTEE) ? [{ id: ref.slice(OF_COMMITTEE.length), name: nameOfBody(ref, bodies) ?? ref }] : []))
 export const changeableAt = async (site: Site): Promise<Changeable> => {
-  const [positions, bodies] = await Promise.all([positionsOf(site), bodiesOf(site)])
-  return { positions, bodies, committees: committeesOf(bodies) }
+  const [read, bodies] = await Promise.all([positionsAsRead(site), bodiesOf(site)])
+  const positions = read ?? []
+  return { positions, bodies, fills: await fillsOf(site, positions), committees: committeesOf(bodies), ...(read ? {} : { isUnread: true }) }
 }
 
 /** What of all that is a body's own to change, and in which ways: see `ballots/whose.ts`. */
 export interface TheirsToChange extends Pick<Changeable, 'committees'> {
   hows: EffectHow[]
+  /** That something can be said of in the way it is asked for: a body can fill what it elects nobody to. */
   positions: Named[]
 }
-export const theirsOf = (body: string, there: Changeable): TheirsToChange => {
+export const theirsOf = (body: string, there: Changeable, how?: EffectHow): TheirsToChange => {
   const isOne = body.startsWith(OF_COMMITTEE)
   const own = there.committees.filter(({ id }) => isSameBody(`${OF_COMMITTEE}${id}`, body))
   const itself = isBodyRef(body) ? { id: body.slice(OF_COMMITTEE.length), name: nameOfBody(body, there.bodies as Body[]) ?? body } : undefined
   return {
-    hows: EFFECTS.filter((how) => (how === 'created' ? createsCommittees(body) : !isOfOffice(how) || electsAnybody(body))),
-    positions: there.positions.filter((one) => isPositionOf(body, one, there)),
+    hows: EFFECTS.filter((one) => (one === 'created' ? createsCommittees(body) : !isOfOffice(one) || electsAnybody(body) || there.positions.some((position) => isPositionOf(body, position, there, one)))),
+    positions: there.positions.filter((one) => isPositionOf(body, one, there, how && isOfOffice(how) ? how : undefined)),
     committees: !isOne ? there.committees : own.length > 0 || !itself ? own : [itself],
   }
 }

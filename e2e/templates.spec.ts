@@ -155,6 +155,8 @@ test('an event has a day after the meeting, and a special meeting is told of a b
   await title(ben, 'Seed swap')
   await box(ben, 'The date').fill(inDays(60))
   await button(ben, 'Fill It In').click()
+  // The button says something else as soon as it is pressed: what it does is done once the page has no blank.
+  await expect(main(ben).getByText('To be filled in at the meeting')).toHaveCount(0)
   await expect(button(ben, 'Fill It In')).toHaveCount(0)
   await ben.goto(`/${code}/notice`)
   await expect(ben.getByText('still has a blank')).toHaveCount(0)

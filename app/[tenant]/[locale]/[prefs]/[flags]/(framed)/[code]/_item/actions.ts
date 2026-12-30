@@ -3,7 +3,7 @@
 import { act, NotTaken, orderingOf, orToNotice, type Acting } from '@fairgarden/meetings/lib/acting'
 import { addItem, changeItem, describeFile, fillItem, moveLine, putBack, removeFile, reportOn, setAside, takeBack, type Written } from '@fairgarden/meetings/lib/agenda'
 import { stepIn } from '@fairgarden/meetings/lib/agenda-order'
-import { amendmentAt } from '@fairgarden/meetings/lib/amendments'
+import { amendmentAt, heldToOf } from '@fairgarden/meetings/lib/amendments'
 import { choiceIn } from '@fairgarden/meetings/lib/decisions/choosing'
 import { PEOPLE, peopleChosen } from '@fairgarden/meetings/lib/decisions/people'
 import { tiesOf, withoutTie, withTie } from '@fairgarden/meetings/lib/decisions/ties'
@@ -23,7 +23,7 @@ import { NotDone, whoIs, wholeMeeting, type Item, type WholeMeeting } from '@fai
 import { whatTheySay, type TheySay } from '@fairgarden/meetings/lib/motion-rules'
 import { peopleToName } from '@fairgarden/meetings/lib/naming'
 import { standingOf } from '@fairgarden/meetings/lib/people'
-import { positionsOf } from '@fairgarden/meetings/lib/planning-rules'
+import { positionsAsRead } from '@fairgarden/meetings/lib/planning-rules'
 import { recommendedIn, saysFor } from '@fairgarden/meetings/lib/referrals/saying'
 import { addWork, changeWork, tasksWritten, workWritten } from '@fairgarden/meetings/lib/referrals/working'
 import { keeps, may } from '@fairgarden/meetings/lib/rights'
@@ -183,10 +183,11 @@ export async function addAmendment(place: Place, code: string, _before: Answer, 
     if (!draft) wrong.address = address ? 'no-such-draft' : 'needs-draft'
     const { minutes = null } = orWrong(takesIn(form), wrong)
     refuse(wrong)
-    const { title, approvals, wordForWord = null } = await amendmentAt(site, draft!).catch((error: unknown) => {
+    const amendment = await amendmentAt(site, draft!).catch((error: unknown) => {
       throw error instanceof SaidNo ? new NotTaken({ address: 'no-such-draft' }) : new NotTaken('not-asked')
     })
-    return added(acting, code, { ...BLANK, kind: 'amendment', title: title.slice(0, MOST.title), draft: draft!, approvals, wordForWord, about: wordsIn(form, 'about', MOST.about), minutes, ...moversIn(form, await meetingOf(acting, code)) })
+    const { title, approvals, wordForWord = null } = amendment
+    return added(acting, code, { ...BLANK, kind: 'amendment', title: title.slice(0, MOST.title), draft: draft!, approvals, wordForWord, heldTo: heldToOf(amendment), about: wordsIn(form, 'about', MOST.about), minutes, ...moversIn(form, await meetingOf(acting, code)) })
   })
 }
 
@@ -216,7 +217,9 @@ export async function askForWork(place: Place, code: string, _before: Answer, fo
 export async function addElection(place: Place, code: string, which: string, _before: Answer, form: FormData): Promise<Answer> {
   return act(place, `/${code}/add/election/${encodeURIComponent(which)}`, form, async (acting) => {
     const wrong: Wrong = {}
-    const [positions, { whole }] = await Promise.all([positionsOf(acting.site), meetingOf(acting, code)])
+    const [read, { whole }] = await Promise.all([positionsAsRead(acting.site), meetingOf(acting, code)])
+    if (!read && which !== OTHER_POSITION) throw new NotDone('not-asked')
+    const positions = read ?? []
     const position = which === OTHER_POSITION ? positionIn(form, 'position', positions) : positions.find(({ id }) => id === which)
     if (!position && which !== OTHER_POSITION) throw new NotDone('gone')
     if (!position) wrong.position = 'needs-position'

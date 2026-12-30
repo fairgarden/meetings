@@ -55,6 +55,23 @@ take-up = Take It Up
 not-reached = Not reached in { DATETIME($date, month: "long") }
 not-reached-note = That is more than three months ago, so it ended with that meeting. Put it on the agenda, and somebody moves it again.
 put-on = Put It on the Agenda
+# What committees were to be asked for at a meeting before this one, and nobody did.
+# Variables:
+#   $date (Date) - When that meeting was, or was to be.
+late-work = Work that nobody was asked for in { DATETIME($date, month: "long") }
+# Variables:
+#   $was (String) - "off" where that meeting was called off, and "ended" where it didn't get to it, long ago.
+late-work-note = { $was ->
+    [off] That meeting was called off, and by this one these are late. Add what is still worth doing. It goes to the committee without a day.
+   *[other] That meeting didn’t get to these, more than three months ago. Add what is still worth doing.
+  }
+ask-late = Add It
+# Read out once something was put on the agenda.
+# Variables:
+#   $name (String) - What it is called.
+added = Added: { $name }
+# On an agenda whose notice is scheduled.
+late-work-set = Some work for the committees is late, as nobody was asked for it. Once the notice has gone out, you can add it here.
 # What whoever kept the last agenda took off of what the organization has every year.
 taken-off = Taken off in { DATETIME($date, month: "long") }
 

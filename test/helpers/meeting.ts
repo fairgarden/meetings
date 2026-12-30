@@ -7,6 +7,7 @@ import { topOf, type Held } from '@fairgarden/meetings/lib/live/held'
 import { heldAt } from '@fairgarden/meetings/lib/live/holding'
 import { scheduleMeeting } from '@fairgarden/meetings/lib/meetings'
 import { draftOf, sayRight, sendDraft } from '@fairgarden/meetings/lib/minutes/keeping'
+import { putForApproval } from '@fairgarden/meetings/lib/minutes/approved-where'
 import { sendNotice } from '@fairgarden/meetings/lib/notices'
 import type { Who } from '@fairgarden/meetings/lib/rights'
 import { resolveSite, type Site } from '@fairgarden/meetings/lib/site'
@@ -30,6 +31,15 @@ export const formOf = (says: Record<string, string | string[]>): FormData => {
   return form
 }
 
+/** Do something with a form, as somebody who reads what comes of it, where it asks them to, and ticks that. */
+export const ticking = <Done>(form: FormData, what: (form: FormData) => Promise<Done>): Promise<Done> =>
+  what(form).catch((error: { says?: { wrong?: Record<string, string> } }) => {
+    const comes = error.says?.wrong?.comes
+    if (!comes || form.has('comes')) throw error
+    form.set('comes', comes)
+    return what(form)
+  })
+
 export interface Meeting {
   code: string
   /** Its items, in the order they were given. */
@@ -38,11 +48,19 @@ export interface Meeting {
   press: (does: string, says?: Record<string, string | string[]>, who?: Who) => Promise<Held>
 }
 
+/** Two days from now; or today still, where that would be another month and has to be this one. */
+const soon = (isThisMonth: boolean) => {
+  const { day: today } = wallAt(new Date(), ZONE)
+  const day = addDays(today, 2)
+  return isThisMonth && day.slice(0, 7) !== today.slice(0, 7) ? { day: today, time: '23:59' } : { day, time: '18:30' }
+}
+
 /**
  * A database, the services beside this one, and a site. A file that sends a
- * notice says itself what is in the place of `lib/storage`.
+ * notice says itself what is in the place of `lib/storage`; and one that goes
+ * by what each month brings, that its meetings are planned for this one.
  */
-export const useMeetings = () => {
+export const useMeetings = ({ isThisMonth = false } = {}) => {
   const database = useDatabase()
   const neighbors = useNeighbors()
   const its = { site: undefined as unknown as Site }
@@ -58,7 +76,7 @@ export const useMeetings = () => {
   const acting = (who: Who = ben) => ({ site: its.site, place: { tenant: `host~${TENANT}`, locale: 'en' }, who, roles: [], session: undefined as never })
   /** One of a body of the garden that begins in half an hour, with a section and whatever else, kept by whoever schedules it. */
   const plannedOf = async (body: BodyRef, by: Who, ...things: Partial<Written>[]): Promise<Meeting> => {
-    const code = await scheduleMeeting(its.site, by, { body, kind: 'regular', title: null, purpose: null, at: { day: addDays(wallAt(new Date(), ZONE).day, 2), time: '18:30' }, lasts: 120, where: { at: 'call' }, joinUrl: 'https://meet.example.org/garden', timeZone: ZONE })
+    const code = await scheduleMeeting(its.site, by, { body, kind: 'regular', title: null, purpose: null, at: soon(isThisMonth), lasts: 120, where: { at: 'call' }, joinUrl: 'https://meet.example.org/garden', timeZone: ZONE })
     await addSection(its.site, code, by, 'New business', { mayOrder: null })
     const ids: string[] = []
     for (const thing of things) ids.push((await addItem(its.site, code, by, { ...BLANK, ...thing })).id)
@@ -102,14 +120,15 @@ export const useMeetings = () => {
     await sayRight(its.site, code, ben, 'secretary', digest)
     await sendDraft(its.site, code, ben, digest)
   }
-  /** The next meeting, at the minutes of this one. */
-  const approving = async (of: string) => {
-    const code = await scheduleMeeting(its.site, ben, { body: 'membership', kind: 'regular', title: null, purpose: null, at: { day: addDays(wallAt(new Date(), ZONE).day, 9), time: '18:30' }, lasts: 120, where: { at: 'call' }, joinUrl: 'https://meet.example.org/garden', timeZone: ZONE })
+  /** The next meeting, at the minutes of this one; or one of others who approve them. */
+  const approving = async (of: string, body: BodyRef = 'membership') => {
+    const code = await scheduleMeeting(its.site, ben, { body, kind: 'regular', title: null, purpose: null, at: { day: addDays(wallAt(new Date(), ZONE).day, 9), time: '18:30' }, lasts: 120, where: { at: 'call' }, joinUrl: 'https://meet.example.org/garden', timeZone: ZONE })
     await database.pool.query("update meetings_meetings set starts_at = now() + interval '30 minutes', ends_at = now() + interval '2 hours' where code = $1", [code])
     const press: Meeting['press'] = async (does, says = {}, who = ben) => {
       await doIt({ ...acting(who), code, form: formOf({ do: does, ...says }) } as Press)
       return now(code)
     }
+    if (body !== 'membership') await putForApproval(its.site, ben, of, code)
     await inSession({ code, ids: [], press })
     const item = (await now(code)).items.find(({ kind, minutesOf }) => kind === 'minutes' && minutesOf === of)!.id
     await press('step', { step: `item:${item}` })
@@ -119,17 +138,16 @@ export const useMeetings = () => {
       press,
       item,
       corrections,
-      /** What the page posts of one: each box that there is, as it is by now but for `says`. */
+      /** What the page posts of one: each box that there is, as it is by now but for `says`. What comes of it is ticked. */
       correct: async (about: string, says: Record<string, string | string[]>, which: string | null = null) => {
-        const form = new FormData()
-        for (const [name, value] of Object.entries(says)) for (const one of [value].flat()) form.append(name, one)
-        await correctRecord({ ...acting(), code, form } as Press, item, about, which)
+        await ticking(formOf(says), (form) => correctRecord({ ...acting(), code, form } as Press, item, about, which))
         return (await corrections()).at(-1)!
       },
-      /** Nobody objects to any of them, and then to the minutes. */
-      approve: async () => {
-        for (const { id, end } of await corrections()) if (!end) await press('settled', { item, which: id, end: 'agreed' })
-        return press('approve-minutes', { item })
+      /** Nobody objects to any of them, and then to the minutes, once somebody has read what comes of it all. */
+      approve: async (says: Record<string, string> = {}) => {
+        for (const { id, end, isDone } of await corrections()) if (!end && !isDone) await press('settled', { item, which: id, end: 'agreed' })
+        await ticking(formOf({ do: 'approve-minutes', item, ...says }), (form) => doIt({ ...acting(), code, form } as Press))
+        return now(code)
       },
       over: async () => {
         await press('step', { step: 'adjourn' })

@@ -71,6 +71,14 @@ export const seatsOf = async (site: Site, { member, roles }: Pick<Standing, 'mem
   }
 }
 
+/** Which of these positions make somebody one of those whom the documents ask for some of at a meeting: on the executive committee, where the members meet, and an officer at any other. Undefined of a committee, where they ask for none. */
+export const sitsAt = async (site: Site, body: string, positions: readonly string[]): Promise<string[] | undefined> => {
+  if (body.startsWith(OF_COMMITTEE)) return undefined
+  const each = [...new Set(positions)]
+  const seats = await Promise.all(each.map((role) => seatsOf(site, { member: true, roles: [role] })))
+  return each.filter((_, nth) => (body === MEMBERSHIP ? seats[nth].bodies.includes(EXECUTIVE) : seats[nth].officer))
+}
+
 /*
  * By what the roles are called, for an organization whose documents don't say
  * it of a role: as the members service reads them (`lib/seats.ts` there), so

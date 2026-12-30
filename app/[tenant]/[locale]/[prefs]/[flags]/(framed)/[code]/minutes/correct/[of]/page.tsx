@@ -6,12 +6,14 @@ import { itemInWords, nameOfWho } from '@fairgarden/meetings/lib/in-words'
 import { Link } from '@fairgarden/meetings/lib/link'
 import type { Held, HeldMotion } from '@fairgarden/meetings/lib/live/held'
 import { heldAt } from '@fairgarden/meetings/lib/live/holding'
+import { MOST } from '@fairgarden/meetings/lib/item-forms'
 import { meetingHere, titleOf, type MeetingHere } from '@fairgarden/meetings/lib/meeting-here'
 import { isApproved } from '@fairgarden/meetings/lib/minutes/approving'
 import { datesKept, saidMotion } from '@fairgarden/meetings/lib/minutes/drafting'
 import { saidInWords } from '@fairgarden/meetings/lib/minutes/written'
 import { db } from '@fairgarden/meetings/lib/db'
 import { TextField } from '@fairgarden/meetings/lib/ui/fields'
+import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
 import { Note, Page, Section } from '@fairgarden/meetings/lib/ui/Page'
 import { SendForm } from '@fairgarden/meetings/lib/ui/SendForm'
 import type { PageProps } from '@fairgarden/meetings/lib/viewer'
@@ -27,7 +29,7 @@ export const generateMetadata = (props: Props) => titleOf(props, () => Locale.Co
 
 const saysOf = async () => ({ ...(await why()), ...(await wordsOfRecord()), 'needs-why': await Locale.NeedsWhy.text() })
 
-/** What every one of these ends with: what was wrong, and that whoever was told is told again. */
+/** What every one of these ends with: why it is changed, that whoever was told is told again, and what there is no box for. */
 const Ending = ({ isTold }: { isTold: boolean }) => (
   <>
     <TextField name="why" label={<Locale.CorrectWhy />} note={<Locale.CorrectWhyNote />} most={300} />
@@ -36,6 +38,9 @@ const Ending = ({ isTold }: { isTold: boolean }) => (
         <Locale.CorrectingTold />
       </Note>
     ) : null}
+    <Folded name={<Locale.CorrectNoBox />}>
+      <TextField name="correction" label={<Locale.CorrectNoBoxWhat />} note={<Locale.CorrectNoBoxNote />} optional lines={2} most={MOST.note} />
+    </Folded>
   </>
 )
 const back = (code: string) => (
@@ -49,7 +54,7 @@ interface Correcting {
   held: Held
 }
 
-async function OfMotion({ here: { place, whole, around, on }, held, motion }: Correcting & { motion: HeldMotion }) {
+async function OfMotion({ here: { site, place, whole, around, on }, held, motion }: Correcting & { motion: HeldMotion }) {
   const { code } = held.meeting
   const { locale } = around
   const item = held.items.find(({ id }) => id === motion.item)
@@ -63,7 +68,7 @@ async function OfMotion({ here: { place, whole, around, on }, held, motion }: Co
       </Section>
       <Section title={<Locale.AsItWas />}>
         <SendForm action={correctMotion.bind(null, place, code, motion.id, about)} on={on} says={await saysOf()} submit={<Locale.CorrectSave />} besides={back(code)}>
-          <RecordOfMotion held={held} motion={motion} locale={locale} />
+          <RecordOfMotion site={site} held={held} motion={motion} locale={locale} />
           <Ending isTold={!item || effectOf(item) !== null || item.kind === 'amendment'} />
         </SendForm>
       </Section>

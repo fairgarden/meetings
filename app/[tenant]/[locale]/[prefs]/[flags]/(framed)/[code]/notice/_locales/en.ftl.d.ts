@@ -177,6 +177,34 @@ export interface Messages {
     by: Date | DateValue
   }>
   /**
+   * Where the meeting has a link to a call.
+   *
+   * ```ftl
+   * elsewhere-no = The notice says how to join from somewhere else, and your documents don’t have anybody take part that way.
+   * ```
+   */
+  ElsewhereNo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * elsewhere-call = The notice says how to join from somewhere else. Your documents have a whole meeting on a call, and don’t say that somebody can join one at a place that way.
+   * ```
+   */
+  ElsewhereCall: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * elsewhere-unread = The notice says how to join from somewhere else. Your documents can’t be read just now, so nobody can tell whether they have that.
+   * ```
+   */
+  ElsewhereUnread: Message<Record<never, never>>
+  /**
+   * Where it goes by email.
+   *
+   * ```ftl
+   * by-post = Your documents have a notice go by post or by hand, and not by email. Print it, and give it to everybody that way too.
+   * ```
+   */
+  ByPost: Message<Record<never, never>>
+  /**
    * ```ftl
    * when = When does it go out?
    * ```
@@ -318,6 +346,14 @@ export interface Messages {
      */
     days: number | NumberValue
   }>
+  /**
+   * Over the button, once: the page was opened before it was late.
+   *
+   * ```ftl
+   * late-since = It has become late since you opened this page: the time that your documents ask for is over. Press the button again to go on.
+   * ```
+   */
+  LateSince: Message<Record<never, never>>
   /**
    * ```ftl
    * schedule = Schedule the Notice
@@ -490,7 +526,7 @@ export interface Messages {
   BackNobody: Message<Record<never, never>>
   /**
    * ```ftl
-   * going-back = The service that delivers it could not be told yet. That is tried again until it can be, and the notice can be scheduled again after that.
+   * going-back = The service that delivers it could not be told yet, so it could still go out at its time. That is tried again by itself, and the notice can be scheduled again after that.
    * ```
    */
   GoingBack: Message<Record<never, never>>
@@ -651,6 +687,24 @@ export interface Messages {
    */
   Quoted: Message<{
     title: string
+  }>
+  /**
+   * Over what a vote takes longer for than a meeting: changes to the bylaws, each by its title.
+   * Variables:
+   *   $count (Number) - How many there are.
+   *
+   * ```ftl
+   * longer-for = { $count ->
+   *     [one] A change to the bylaws takes longer.
+   *    *[other] Changes to the bylaws take longer.
+   *   }
+   * ```
+   */
+  LongerFor: Message<{
+    /**
+     * How many there are.
+     */
+    count: number | NumberValue
   }>
   /**
    * ```ftl

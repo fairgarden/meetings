@@ -1,6 +1,4 @@
-import { after } from 'next/server'
 import { redirect } from 'next/navigation'
-import { refresh } from '@fairgarden/meetings/lib/decisions/telling'
 import { isLeft } from '@fairgarden/meetings/lib/decisions/left'
 import { afterwards } from '@fairgarden/meetings/lib/afterwards'
 import { href } from '@fairgarden/meetings/lib/href'
@@ -24,10 +22,10 @@ export default async function DecidedPage(props: Props) {
   const { site, place, who, whole, name, around } = here
   const { meeting } = whole
   if (!keeps(who, meeting)) redirect(href('/decisions', place))
-  const { all, left, isOut } = await decidedAt(here)
+  const { all, ...its } = await decidedAt(here)
+  const { left } = its
   const rest = all.filter((one) => !isLeft(one))
   afterwards(site)
-  after(() => refresh(site, all.flatMap(({ ways }) => ways)))
   return (
     <Page
       trail={[
@@ -40,7 +38,7 @@ export default async function DecidedPage(props: Props) {
       {all.length === 0 ? (
         <Empty title={<LocaleMeeting.DecidedNothing />}>{meeting.state === 'adjourned' ? <LocaleMeeting.DecidedNothingNote /> : <LocaleMeeting.DecidedNotOver />}</Empty>
       ) : (
-        <HowFar left={left} isOut={isOut} />
+        <HowFar {...its} />
       )}
       {left.length > 0 ? (
         <Section title={<LocaleMeeting.DecidedStill />}>

@@ -7,7 +7,7 @@ import { MONTHS, monthOn, wallAt } from '../times.ts'
 import { yearAhead, type YearAhead } from './bringing.ts'
 import type { YearLine } from './business.ts'
 import { isSameTurn, type Turn } from './kinds.ts'
-import { isYearOf } from './planning.ts'
+import { isYearOf, wasSentBy } from './planning.ts'
 
 /** The year ahead of whoever meets, month by month: each meeting, planned or not, with what comes before it; and what there is in a month in which nobody plans to meet. */
 
@@ -38,12 +38,12 @@ const MONTHS_AHEAD = 12
 export const turnIn = ({ routine, line }: YearLine, month: string): Turn => ({ routine, line, months: [month] })
 export const isIn = (line: YearLine, month: string, { items }: YearAhead) => line.months.includes(MONTHS[Number(month.slice(5)) - 1]) && isYearOf(line, month, items)
 
-/** Whether something of the year is on the agenda of one of these meetings, was, or was taken off of it; or is about to be, as soon as somebody opens it. */
+/** Whether something of the year is on the agenda of one of these meetings, was, or was taken off of it; or is about to be, as soon as somebody opens it. What a committee is to do and the meeting didn't get to, nobody asked of it. */
 export const isSeenTo = ({ items }: YearAhead, meetings: YearAhead['meetings'], turn: Turn): boolean => {
   const has = (tasks: readonly { year?: Turn }[]) => tasks.some(({ year }) => year && isSameTurn(year, turn))
   return meetings.some(
     ({ meeting: { code }, plan }) =>
-      items.some(({ meeting, year, state, work }) => meeting === code && state !== 'withdrawn' && ((year !== null && isSameTurn(year, turn)) || work?.some(({ tasks }) => has(tasks)) || year?.off?.some((one) => isSameTurn(one, turn)))) ||
+      items.some((one) => one.meeting === code && one.state !== 'withdrawn' && ((one.year !== null && isSameTurn(one.year, turn)) || (wasSentBy(one) && one.work?.some(({ tasks }) => has(tasks))) || one.year?.off?.some((off) => isSameTurn(off, turn)))) ||
       plan?.bring.some(({ year }) => isSameTurn(year, turn)) ||
       plan?.work?.work.some(({ tasks }) => has(tasks))
   )
@@ -59,7 +59,9 @@ const linesAt = async ({ there, plan }: YearAhead['meetings'][number], timeZone:
   const now = there.filter(({ id }) => !plan?.drop.some((one) => one.id === id)).map((one) => ({ ...one, ...plan?.change.find(({ id }) => id === one.id)?.to }))
   // That somebody approves the minutes is a matter of that meeting alone, and nothing to plan by.
   const those = [...now.map(({ id, ...one }) => ({ ...one, id })), ...(plan?.bring ?? []).map((one) => ({ ...one, id: `${one.year.routine}/${one.year.line}/${one.year.position ?? ''}` }))].filter(({ year }) => year && year.as !== 'minutes' && !(year.as === 'task' && year.line === 'work'))
-  const work = plan?.work ? plan.work.work : there.flatMap((one) => (one.work && one.year?.as !== 'motion' ? one.work : []))
+  const works = there.filter(({ work, year }) => work && year?.as !== 'motion')
+  const isPlanned = (id: string) => [plan?.work, ...(plan?.besides ?? [])].find((one) => one?.on?.id === id)?.work
+  const work = [...(plan?.work && !plan.work.on ? plan.work.work : []), ...works.flatMap(({ id, work }) => isPlanned(id) ?? work!)]
   return {
     lines: await Promise.all(
       those.map(async ({ id, kind, title, effect, year, reporter }) => ({

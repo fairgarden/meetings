@@ -71,11 +71,34 @@ export const joins = async (sub: string, body: string, code: string) => {
   expect((await fetch(`${MOCK_ID}/test/joined?${new URLSearchParams({ sub, body })}`, { method: 'POST' })).status).toBe(200)
   await isDueNow("update meetings_meetings set roster_at = now() - interval '1 hour' where code = $1", [code])
 }
+/** They are off the list of who is on the body, as this meeting has it. */
+export const leave = async (code: string, ...those: string[]) => {
+  for (const sub of those) await isDueNow('delete from meetings_attendees where meeting = $1 and account = $2', [code, sub])
+}
 /** A committee is told of what a meeting sent it some minutes after that is over: they have gone by. And whether a draft has its approval is looked up again. */
 export const minutesLater = (code: string) => isDueNow('update meetings_referrals set next_at = now() where meeting = $1 and next_at is not null', [code])
 
 /** Whoever brings something without words is asked for them two weeks before the agenda closes: that is now. */
 export const asksNow = (code: string) => isDueNow(`update meetings_items set year = jsonb_set(year, '{askedAt}', to_jsonb($2::text)) where meeting = $1 and year ? 'askedAt'`, [code, new Date(Date.now() - 60_000).toISOString()])
+
+/** The election at one meeting is what another began and didn't come to the end of: whoever is elected there by now has the position. */
+export const comesFrom = (code: string, before: string) => isDueNow("update meetings_items set from_item = (select id from meetings_items where meeting = $2 and kind = 'election') where meeting = $1 and kind = 'election'", [code, before])
+/** Somebody's name is another: at one meeting. */
+export const isCalled = (code: string, name: string, now: string) => isDueNow('update meetings_attendees set name = $3 where meeting = $1 and name = $2', [code, name, now])
+
+/** Many more who were there and answered as the roll was called, every other one with yes, beginning with that. */
+export const crowded = async (code: string, many: number) => {
+  await isDueNow("insert into meetings_attendees (tenant, meeting, name, votes, status) select tenant, code, 'Neighbor ' || nth || ' ' || chr(64 + 1 + nth % 26) || '.', true, 'here' from meetings_meetings, generate_series(1, $2::int) nth where code = $1", [code, String(many)])
+  await isDueNow("insert into meetings_votes (tenant, motion, person, answer) select m.tenant, m.id, a.id, case split_part(a.name, ' ', 2)::int % 2 when 1 then 'yes' else 'no' end from meetings_motions m join meetings_attendees a on a.tenant = m.tenant and a.meeting = m.meeting where m.meeting = $1 and m.method = 'roll-call' and a.name like 'Neighbor %'", [code])
+}
+
+/** What is written of a meeting's agenda is nothing that a page can be made of, or can be again: nobody else reads that meeting. Its next `revision` with it, as one that is held is kept ready for as long as that is the same. */
+const written = async (code: string, filled: string) => {
+  await isDueNow(`update meetings_items set filled = ${filled} where meeting = $1 and motion is not null`, [code])
+  await isDueNow('update meetings_meetings set revision = revision + 1 where code = $1', [code])
+}
+export const breaks = (code: string) => written(code, "'7'")
+export const isWhole = (code: string) => written(code, 'null')
 
 export interface New {
   name: string

@@ -5,11 +5,11 @@ import { lineIn, oneOf, wordsIn } from '../form-fields.ts'
 import { languageOf } from '../href.ts'
 import { MOST } from '../item-forms.ts'
 import * as balloting from '../live/balloting.ts'
-import { countedAt, presentAt, stillSo } from '../live/comes.ts'
+import { countedAt, presentAt, stillSo, takesNow, takingPartIn } from '../live/comes.ts'
 import type { Doing } from '../live/doing.ts'
 import { heard, lacksOf } from '../live/doing.ts'
 import * as electing from '../live/electing.ts'
-import { isMain, isOfficer, topOf, wouldChange, type Ballot, type Held } from '../live/held.ts'
+import { isMain, topOf, wouldChange, type Ballot, type Held } from '../live/held.ts'
 import { heldAt, hold } from '../live/holding.ts'
 import type { DeedName } from '../live/needs.ts'
 import { upToDate } from '../live/up-to-date.ts'
@@ -134,7 +134,9 @@ export const BALLOT_DEEDS: Record<string, Deed> = {
     const tellers = [lineIn(form, 'teller-1', MOST.name), lineIn(form, 'teller-2', MOST.name)].filter((one) => one !== null)
     if (method === 'paper' && new Set(tellers).size < 2) throw new NotTaken({ 'teller-2': 'needs-tellers' })
     const by = new Set(tellers.map((one) => one.toLocaleLowerCase()))
-    if (motion) await upToDate(press, before, motion.id)
+    const ready = motion && (await upToDate(press, before, motion.id))
+    const up = ready?.motions.find(({ id }) => id === motion?.id)
+    const needs = ready && up && (await takesNow(press.site, ready, up))?.needs
     const opened: { id?: string } = {}
     const how = (now: Held, doing: Doing): Held => {
       if (motion) {
@@ -147,7 +149,7 @@ export const BALLOT_DEEDS: Record<string, Deed> = {
         const isIts = its.isItems && its.item !== null && isMain(its.kind)
         const words = (isIts ? wordsOn(now, its.item!, locale) : undefined) ?? its.words ?? its.title ?? its.kind
         const digest = (isIts ? digestOn(now, its.item!, its.version) : undefined) ?? digestOf(words)
-        const is = balloting.openOnMotion(now, its.id, { method, words, digest, tellers }, doing)
+        const is = balloting.openOnMotion(now, its.id, { method, words, digest, tellers, needs }, doing)
         opened.id = is.ballots.at(-1)!.id
         return is
       }
@@ -156,7 +158,7 @@ export const BALLOT_DEEDS: Record<string, Deed> = {
       const standing = electing.standing(now, election.id)
       if (standing.some(({ name }) => by.has(name.toLocaleLowerCase()))) throw new NotTaken({ 'teller-1': 'teller-stands' })
       if (electing.seatsLeft(now, election) > MOST_SEATS) throw new NotDone('too-far')
-      const is = balloting.openOnElection(now, election.id, { method, words: election.title, digest: digestOn(now, election.id)!, choices: standing.map(({ id, name }) => ({ id, name })), tellers }, { ...doing, isOfficer })
+      const is = balloting.openOnElection(now, election.id, { method, words: election.title, digest: digestOn(now, election.id)!, choices: standing.map(({ id, name }) => ({ id, name })), tellers }, doing)
       opened.id = is.ballots.at(-1)!.id
       return is
     }
@@ -200,14 +202,15 @@ export const BALLOT_DEEDS: Record<string, Deed> = {
       const motion = held.motions.find((one) => one.id === ballot.motion)
       if (motion && adopted === 'yes') await mustNotBeOthers(site, held.meeting.body, wouldChange(held, motion))
       const comes = motion && (await countedAt(press, held, motion, balloting.countOfMotion(ballot, held.counts)))
-      if (comes && comes.adopted !== (adopted === 'yes')) throw new NotTaken(comes.adopted ? 'differs-adopted' : 'differs-lost')
+      if (comes && comes.adopted !== (adopted === 'yes')) throw new NotTaken(!comes.adopted ? 'differs-lost' : comes.unmet ? 'differs-not-yet' : 'differs-adopted')
       const isSo = stillSo((now) => {
         const its = now.motions.find((one) => one.id === ballot.motion)
         return [count(now), its?.takes, its?.told]
       }, held)
+      const { for: inFavor, against, abstained } = balloting.countOfMotion(ballot, held.counts)
       const declare = (now: Held, by: Doing) => {
         isSo(now)
-        return balloting.declareMotion(now, id, adopted === 'yes', by)
+        return balloting.declareMotion(now, id, { adopted: adopted === 'yes', ...(comes?.unmet ? { unmet: comes.unmet } : {}), takingPart: takingPartIn(now, ballot.motion!, inFavor + against + abstained) }, by)
       }
       await done(press, { deed: 'declare-ballot', about: id, undo: 'decision' }, declare, (tx, is) => declared(tx, is, id))
       return

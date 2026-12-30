@@ -6,7 +6,7 @@ says. None has to be there.
 
 | Service | Asked | At |
 | --- | --- | --- |
-| Members | Who is on a body | `POST /rosterreviews` |
+| Members | Who is on a body; and of the members how many have no account, and how many are suspended | `POST /rosterreviews` |
 | Members | How many are free, and when | `POST /availabilityreviews` |
 | Members | [Told who is on a committee from now on](/overview/told) | `POST /committeeresults` |
 | Procedure | A draft that changes a document | `GET /amendments/{draft}` |
@@ -78,7 +78,9 @@ A draft stays in Procedure. This service reads its title, its state, and each te
 changes as it is and as it would be. `version` says which words those are. A vote is told
 with the version it was on, and Procedure says no where the draft has changed since.
 
-It says two more things of a draft. `wordForWord` is whether everybody has to have had its words
+It says more of a draft. `heldTo` is [what a vote on it is about](/overview/votes#what-it-takes), as the documents
+are asked it. `noticedOn` is the day on which everybody was sent its words, and `voteFrom` the first day on which a
+vote on it counts. `wordForWord` is whether everybody has to have had its words
 before the meeting, as for the bylaws. `approvals` is [whose approval it takes](/overview/committees#a-draft-that-a-committee-approves-first)
 before it goes on the members' agenda, and whether that is there.
 
@@ -98,8 +100,16 @@ that person, which the id service asks to see before it tells Delivery their add
 What an email is about is written down in the same transaction as what brought it about. It goes
 once whoever did that has their answer, so nobody waits for it. One that does not go is tried
 again right away, then after half a minute, then twice as long each time. That is for three
-days, or until the meeting begins for what everybody is sent. `/api/webhooks/due` sends what is
-left over, and `vercel.json` has a schedule call it every five minutes.
+days, or until the meeting begins for what everybody is sent. Whoever opens a page has what is
+left over sent. For when nobody does there is `/api/webhooks/due`, and `vercel.json` has a
+schedule call it every 30 minutes. Vercel's Hobby plan runs them at most every 15 minutes, and
+5,000 times a month for all of a team's together. On Pro, make it every 5.
+
+Some of it is of no use to anybody later on: that a meeting is cancelled or has changed, and
+that a notice that waits at Delivery is not to go. Whichever request finds that Delivery is away
+goes on with those after its answer: after 2 seconds, half a minute, one minute, and two. In
+between nothing is held, and whoever is there first sends it. For that every page may run for
+300 seconds, by `maxDuration` in the root layout.
 
 A notice that goes at a set time is handed in as it is scheduled, with `sendAt`, and with
 `timeZone` for Delivery to say that time in. What is signed for each person is good for 60

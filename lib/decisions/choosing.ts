@@ -1,6 +1,6 @@
 import { readAmount } from '@fairgarden/design/forms/currency-field'
 import { NotTaken } from '../acting.ts'
-import { amendmentsOf } from '../amendments.ts'
+import { amendmentsOf, type ListedAmendment } from '../amendments.ts'
 import { CouldNotAsk, SaidNo } from '../asking.ts'
 import { BOARD, EXECUTIVE, isSameName, MEMBERSHIP } from '../bodies.ts'
 import { CURRENCY, moneyInWords, numberTyped, valueInWords, type Blank, type BlankKind, type Filled } from '../blanks.ts'
@@ -234,7 +234,7 @@ const beginsIn = (form: FormData, { blanks, day, locale }: Around, wrong: Wrong)
   return { begins: { is: on, says: valueInWords({ date: on }, locale) } }
 }
 
-export type Chosen = { setting: Setting } | { action: ServiceAction } | { drafts: readonly { draft: string; title: string; bylaws?: boolean; wordForWord?: boolean }[] } | { what: 'write' | 'keep' }
+export type Chosen = { setting: Setting } | { action: ServiceAction } | { drafts: readonly Pick<ListedAmendment, 'draft' | 'title' | 'bylaws' | 'wordForWord' | 'heldTo'>[] } | { what: 'write' | 'keep' }
 
 /** What there is at an address that somebody posts to, as it is by now. */
 const chosenAt = async (site: Site, body: string | null, where: Where, [how, ...rest]: readonly string[], locale: LanguageTag): Promise<Chosen | undefined> => {
@@ -277,7 +277,7 @@ export const tieIn = async (form: FormData, chosen: Chosen, around: Around): Pro
       const picked = lineIn(form, 'draft', 200)
       const found = chosen.drafts.find(({ draft }) => draft === picked)
       if (!found) wrong.draft = 'needs-draft'
-      return { what: 'draft', draft: found?.draft ?? '', title: found?.title ?? '', ...(found?.bylaws || found?.wordForWord ? { bylaws: true } : {}) }
+      return { what: 'draft', draft: found?.draft ?? '', title: found?.title ?? '', ...(found?.bylaws || found?.wordForWord ? { bylaws: true } : {}), ...(found?.heldTo ? { heldTo: found.heldTo } : {}) }
     }
     return { what: chosen.what }
   })()

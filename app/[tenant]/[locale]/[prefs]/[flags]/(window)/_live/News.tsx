@@ -39,7 +39,7 @@ export const whatIsOn = (screen: Screen): ReactNode => {
       </>
     )
   if (motion) return <MotionWords pieces={motion.reads} />
-  if (up) return up.item.title
+  if (up) return up.apart ? <>{up.item.title}. {up.apart}</> : up.item.title
   // One that is not open yet is at no step.
   return STEP[step ?? 'welcome'] ?? section
 }

@@ -6,6 +6,7 @@ import { Said } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]
 import type { Correction } from '@fairgarden/meetings/lib/live/kinds'
 import type { Item } from '@fairgarden/meetings/lib/meetings'
 import { toCorrect } from '@fairgarden/meetings/lib/minutes/to-correct'
+import { agreedSoFar } from '@fairgarden/meetings/lib/minutes/worked-out'
 import { Section } from '@fairgarden/meetings/lib/ui/Page'
 import { SendForm } from '@fairgarden/meetings/lib/ui/SendForm'
 import { Locale as LocaleAll } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
@@ -34,7 +35,9 @@ export async function SayWhatIsRight({ kept, item, of, one }: { kept: Kept; item
   const { here, held } = kept
   const { site, place, around } = here
   const { code } = held.meeting
-  const what = await oneToCorrect(site, item.minutesOf, of, around.locale, one)
+  // What the boxes begin with is what they are read against.
+  const so = item.minutesOf ? await agreedSoFar(site, item.minutesOf, item.corrections.filter((other) => other.id !== one?.id), { by: '', now: new Date(), locale: around.locale }) : undefined
+  const what = await oneToCorrect(site, item.minutesOf, of, around.locale, one, so?.now)
   if (!what) notFound()
   const page = `/${code}/keep/correct/${[item.id, of, ...(one ? [one.id] : [])].map(encodeURIComponent).join('/')}`
   const form = (

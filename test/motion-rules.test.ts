@@ -80,4 +80,21 @@ describe('the documents of an organization', () => {
       for (const from of ['buy', 'project', 'event']) expect(await whatTheySay(site, { from, blanks: [costs(40), on('2027-05-15')] }, MEETING, ZONE)).toBeUndefined()
     }
   })
+
+  it('are said to be unread where they can’t be, and not to say nothing', async () => {
+    const { site, whatTheySay } = await load({ ...garden.env, FG_POLICY_BUNDLE: '/nowhere/at-all.tar.br' })
+    for (const from of ['buy', 'project', 'event']) expect(await whatTheySay(site, { from, blanks: [costs(40), on('2027-05-15')] }, MEETING, ZONE)).toEqual({ proposal: [], project: [], isUnread: true })
+    expect(await whatTheySay(site, { from: 'b1f0', blanks: [costs(40)] }, MEETING, ZONE)).toBeUndefined()
+  })
+
+  it('have positions nobody can read then, which isn’t having none', async () => {
+    const read = async (env: Record<string, string>) => {
+      const { site } = await load(env)
+      const { positions, isUnread } = await (await import('@fairgarden/meetings/lib/item-forms')).changeableAt(site)
+      return { any: positions.length > 0, isUnread: isUnread === true }
+    }
+    expect(await read(garden.env)).toEqual({ any: true, isUnread: false })
+    expect(await read({ FG_POLICY_BUNDLE: 'none' })).toEqual({ any: false, isUnread: false })
+    expect(await read({ ...garden.env, FG_POLICY_BUNDLE: '/nowhere/at-all.tar.br' })).toEqual({ any: false, isUnread: true })
+  })
 })

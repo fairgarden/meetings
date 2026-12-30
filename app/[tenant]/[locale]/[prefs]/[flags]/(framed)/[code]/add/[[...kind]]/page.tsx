@@ -3,7 +3,7 @@ import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { Button } from '@fairgarden/design/actions/button'
 import { IndexRow, IndexRowDek, IndexRowMeta, IndexRows, IndexRowTitle } from '@fairgarden/design/content/index-rows'
-import { amendmentsOf, decidesAmendments } from '@fairgarden/meetings/lib/amendments'
+import { amendmentsOf, decidesAmendments, heldToOf } from '@fairgarden/meetings/lib/amendments'
 import { ifAtAll } from '@fairgarden/meetings/lib/asking'
 import { seatsToElect } from '@fairgarden/meetings/lib/ballots/offered'
 import { holdersNow, wayFor } from '@fairgarden/meetings/lib/ballots/serving'
@@ -36,6 +36,7 @@ import { Note, Page, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
 import { RowLink, RowsList } from '@fairgarden/meetings/lib/ui/Rows'
 import { SendForm } from '@fairgarden/meetings/lib/ui/SendForm'
 import type { PageProps } from '@fairgarden/meetings/lib/viewer'
+import { draftCounts } from '@fairgarden/meetings/lib/when-it-counts'
 import { Locale as LocaleApp } from '@fairgarden/meetings/app/_locales'
 import { Locale } from '../../../../_locales'
 import { TemplateWords } from '../../../_motion/TemplateWords'
@@ -48,6 +49,7 @@ import { FromTemplate } from '../../_item/FromTemplate'
 import { HeldBy, ItemStanding } from '../../_item/Standing'
 import { knownAt, wordsOfBlanks } from '../../_item/blanks'
 import { AttachedCount } from '../../_ui/Attached'
+import { Counts } from '../../_ui/Counts'
 import { NewWork } from '../../_item/WorkFields'
 import { add, addAmendment, addElection, addFrom, ask, askForWork } from '../../_item/actions'
 import styles from '../../_item/item.module.css'
@@ -199,9 +201,15 @@ async function Amendment({ here: { site, place, whole, on, around }, says, over 
     const { who, count } = yetToApprove({ approvals }, around.locale)
     return <LocaleMeeting.DraftApprovedFirst who={capital(who, around.locale)} count={count} />
   }
-  const items: Choice[] = (drafts ?? [])
-    .filter(({ draft }) => !taken.has(draft))
-    .map(({ draft, title, state, approvals }) => ({ value: draft, label: title, note: <>{state === 'review' ? <LocaleMeeting.DraftReview /> : <LocaleMeeting.DraftOpen />} {first(approvals)}</> }))
+  const items: Choice[] = await Promise.all(
+    (drafts ?? [])
+      .filter(({ draft }) => !taken.has(draft))
+      .map(async (one) => {
+        const { draft, title, state, approvals } = one
+        const counts = await draftCounts(site, whole.meeting, whole.timeZone, heldToOf(one))
+        return { value: draft, label: title, note: <>{state === 'review' ? <LocaleMeeting.DraftReview /> : <LocaleMeeting.DraftOpen />} {first(approvals)} {counts ? <Counts {...counts} /> : null}</> }
+      })
+  )
   const mayWait = decidesAmendments(whole.meeting.body) && isAgendaOpen(whole.meeting, new Date())
   return (
     <SendForm action={addAmendment.bind(null, place, whole.meeting.code)} on={on} says={says} submit={<LocaleMeeting.Send />} sending={<LocaleMeeting.Sending />} over={over}>
@@ -235,27 +243,28 @@ async function Work({ here: { site, place, whole, on, around }, says, over }: Fo
 }
 
 /** The positions that somebody can be elected to at a meeting of these. */
-const positionsToFill = async (site: MeetingHere['site'], body: string): Promise<Position[]> => {
-  const [positions = [], bodies] = await Promise.all([positionsAsRead(site), bodiesOf(site)])
-  return positions.filter((one) => isPositionOf(body, one, { positions, bodies }))
+const positionsToFill = async (site: MeetingHere['site'], body: string): Promise<{ positions: Position[]; isUnread: boolean }> => {
+  const [read, bodies] = await Promise.all([positionsAsRead(site), bodiesOf(site)])
+  const positions = read ?? []
+  return { positions: positions.filter((one) => isPositionOf(body, one, { positions, bodies })), isUnread: read === undefined }
 }
 
 /** An election to one position; or, before it is said which, all there are. */
 async function Election({ here: { site, place, whole, around, on }, says, over, which }: FormProps & { which: string | undefined }) {
   const { meeting, timeZone } = whole
-  const [positions, holders] = await Promise.all([positionsToFill(site, meeting.body), holdersNow(site)])
+  const [{ positions, isUnread }, holders] = await Promise.all([positionsToFill(site, meeting.body), holdersNow(site)])
   const elected = positions.filter((one) => one.elected)
   if (which === undefined && elected.length > 0) return <WhichPosition code={meeting.code} positions={elected} holders={holders} around={around} />
   const position = positions.find(({ id }) => id === which)
-  if (!position && which !== undefined && which !== OTHER_POSITION) notFound()
+  if (!position && !isUnread && which !== undefined && which !== OTHER_POSITION) notFound()
   return (
-    <SendForm action={addElection.bind(null, place, meeting.code, which ?? OTHER_POSITION)} on={on} says={{ ...says, ...(await wordsOfPlanning()) }} submit={<LocaleMeeting.Send />} sending={<LocaleMeeting.Sending />} over={over}>
+    <SendForm action={addElection.bind(null, place, meeting.code, position?.id ?? OTHER_POSITION)} on={on} says={{ ...says, ...(await wordsOfPlanning()) }} submit={<LocaleMeeting.Send />} sending={<LocaleMeeting.Sending />} over={over}>
       {position ? (
         <p>
           <HeldBy position={position.id} holders={holders} around={around} />
         </p>
       ) : (
-        <TextField name="position" label={<LocaleMeeting.Position />} note={<LocaleMeeting.PositionNote />} most={MOST.name} />
+        <TextField name="position" label={<LocaleMeeting.Position />} note={<>{isUnread ? <Locale.PositionsUnread /> : null} <LocaleMeeting.PositionNote /></>} most={MOST.name} />
       )}
       <ElectionFields seats={position && seatsToElect(position, holders, wallAt(meeting.startsAt, timeZone).day)} years={position && (position.term ?? (await wayFor(site, position.id)).term)} />
       <About label={<LocaleMeeting.AboutElection />} />
@@ -348,7 +357,7 @@ export default async function AddPage(props: Props) {
   const isMotion = kind === 'motion' || template !== undefined
   const asked = isMotion ? [] : items.filter((item) => isTheirs(item) && item.kind !== 'minutes' && !expected.includes(item))
   const trail = [{ label: <Locale.Meetings />, href: '/' }, { label: name, href: `/${meeting.code}` }, ...(isMotion ? [{ label: <LocaleMeeting.Add />, href: `/${meeting.code}/add` }] : []), ...(which === undefined ? [] : [{ label: <LocaleMeeting.Election />, href: `/${meeting.code}/add/election` }])]
-  const elects = which === undefined ? undefined : (await positionsToFill(site, meeting.body)).find(({ id }) => id === which)
+  const elects = which === undefined ? undefined : (await positionsToFill(site, meeting.body)).positions.find(({ id }) => id === which)
   const { title, lede } = elects ? { title: <LocaleApp.ItemElection position={elects.title} />, lede: undefined } : typeof kind === 'string' ? SAYS[kind] : template ? { title: template.name, lede: undefined } : { title: <LocaleMeeting.Add />, lede: <LocaleMeeting.AddLede /> }
   return (
     <Page trail={trail} title={title} lede={lede}>

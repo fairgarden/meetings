@@ -32,7 +32,13 @@
   inline-size: 1024px;
   block-size: 576px;
   overflow: clip;
-  zoom: 0.3;
+  zoom: 0.25;
+}
+
+@media (min-width: 360px) {
+  .small {
+    zoom: 0.3;
+  }
 }
 
 @media (min-width: 768px) {
@@ -146,9 +152,9 @@
   max-inline-size: 36rem;
 }
 
-/* The four of the roll: two by two, or in one line, and never three and one. */
+/* The four of the roll: two by two, or in one line, and never three and one, as three are more than there is room for. One under the other where the text is that large. */
 .four {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8rem, 34%)), 1fr));
 }
 
 @media (min-width: 768px) {

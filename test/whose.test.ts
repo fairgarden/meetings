@@ -16,6 +16,7 @@ import { addDays, wallAt } from '@fairgarden/meetings/lib/times'
 import { BLANK, election, formOf, useMeetings, ZONE } from './helpers/meeting'
 import { TENANT } from './helpers/neighbors'
 import { ben, dan, finn } from './helpers/people'
+import { putMotionsVoteRight } from './helpers/put-right'
 
 /** Whose it is to say who does what: the members, or a committee of its own people. */
 
@@ -114,6 +115,34 @@ describe('a committee', () => {
     // Nothing is stuck by that: the meeting goes on, and is over.
     await one.press('step', { step: 'adjourn' })
     expect((await one.press('adjourn')).meeting.state).toBe('adjourned')
+  })
+
+  it('has no motion written down as adopted afterwards that gives away what is the members’', async () => {
+    for (const count of [null, { for: 2, against: 0 }]) {
+      const one = await planned({ title: 'Our president', motion: 'Eva be our president.', mover: 'dan' })
+      const [item] = one.ids
+      await one.begin()
+      await one.press('step', { step: `item:${item}` })
+      const motion = topOf((await one.press('put', { item })).motions)!.id
+      await one.press('second', { motion })
+      await one.press('put-to-vote', { motion, method: count ? 'counted' : 'voice' })
+      await one.press('decide', { motion, adopted: 'no', ...(count ? { for: '0', against: '2' } : {}) })
+      await one.press('step', { step: 'adjourn' })
+      await one.press('adjourn')
+      await puts(item, gives(PRESIDENT))
+      const right = () => putMotionsVoteRight(siteOf(), one.code, dan, { motion, about: 'It', why: 'It was adopted.' }, () => ({ text: 'Eva be our president.', count, ...(count ? {} : { outcome: 'adopted' as const }) }))
+      await expect(right(), JSON.stringify(count)).rejects.toMatchObject({ why: 'not-theirs' })
+      expect((await now(one.code)).motions[0].outcome).toBe('lost')
+      await puts(item, gives(HEAD))
+      await right()
+      expect((await now(one.code)).motions[0].outcome).toBe('adopted')
+      // Once it was adopted there, its count can be put right whosever it is by now.
+      if (count) {
+        await puts(item, gives(PRESIDENT))
+        await putMotionsVoteRight(siteOf(), one.code, dan, { motion, about: 'It', why: 'One abstained.' }, () => ({ text: 'Eva be our president.', count: { for: 1, against: 0 } }))
+        expect((await now(one.code)).motions[0]).toMatchObject({ outcome: 'adopted', for: 1 })
+      }
+    }
   })
 
   it('adopts no motion that gives away what is the members’, whenever it came to change that', async () => {

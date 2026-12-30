@@ -1,10 +1,10 @@
-import { and, asc, eq, exists, gt, inArray, or, sql } from 'drizzle-orm'
+import { and, asc, eq, exists, gt, gte, inArray, or, sql } from 'drizzle-orm'
 import { inLine, putAfter } from './agenda-order.ts'
 import { isSameName } from './bodies.ts'
 import { USUAL } from './bookers.ts'
 import { db, type Transaction } from './db.ts'
 import { TO_COME } from './kinds.ts'
-import { NotDone, writeDown, type Meeting } from './meetings.ts'
+import { NotDone, timeZoneOf, writeDown, type Meeting } from './meetings.ts'
 import { seeWhoOpens } from './opening.ts'
 import { addPlaceTo, isPlaceOpen, settle, tellBookers, type KnownPlace, type PlaceSaid } from './placing.ts'
 import { mayBook } from './planning-rules.ts'
@@ -12,6 +12,7 @@ import { remindOfPlace } from './planned-ahead.ts'
 import type { Who } from './rights.ts'
 import { bookings, keptPlaces, meetings, places, settings } from './schema.ts'
 import type { Site } from './site.ts'
+import { wallAt } from './times.ts'
 import { isFor } from './usable.ts'
 import { endOf, isWaiting, saysNow, takeBackIfOther, turnOver } from './waiting-notice.ts'
 
@@ -62,9 +63,11 @@ export const placesFor = async (tenant: string, { code, placeId }: Pick<Meeting,
   return database.select().from(places).where(and(eq(places.tenant, tenant), or(eq(places.listed, true), asked, placeId ? eq(places.id, placeId) : undefined)))
 }
 
-/** What each place keeps for the regular meetings of a body, as long as it does. */
-export const keptAtPlace = async (tenant: string, place?: string): Promise<KeptPlace[]> =>
-  (await db()).select().from(keptPlaces).where(and(eq(keptPlaces.tenant, tenant), place ? eq(keptPlaces.place, place) : undefined, sql`${keptPlaces.until} >= current_date`)).orderBy(asc(keptPlaces.body))
+/** What each place keeps for the regular meetings of a body, as long as it does: to the end of its last day, where the organization is. */
+export const keptAtPlace = async (tenant: string, place?: string): Promise<KeptPlace[]> => {
+  const today = wallAt(new Date(), (await timeZoneOf(tenant)) ?? 'UTC').day
+  return (await db()).select().from(keptPlaces).where(and(eq(keptPlaces.tenant, tenant), place ? eq(keptPlaces.place, place) : undefined, gte(keptPlaces.until, today))).orderBy(asc(keptPlaces.body))
+}
 
 export const addPlace = async ({ tenant }: Site, said: PlaceSaid, by: string): Promise<string> => (await (await db()).transaction((tx) => addPlaceTo(tx, tenant, said, by))).id
 

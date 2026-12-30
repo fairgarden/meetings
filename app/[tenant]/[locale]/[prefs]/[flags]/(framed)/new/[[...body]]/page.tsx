@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { IndexRow, IndexRowMeta, IndexRows, IndexRowTitle } from '@fairgarden/design/content/index-rows'
-import { FormRow } from '@fairgarden/design/forms/form'
 import { isBodyRef, type Body } from '@fairgarden/meetings/lib/bodies'
 import { href, pathToSchedule, type Place } from '@fairgarden/meetings/lib/href'
 import { nameOfMeeting, nameOfWho } from '@fairgarden/meetings/lib/in-words'
@@ -18,7 +17,7 @@ import { regularFacts } from '@fairgarden/meetings/lib/season'
 import { membersUrl, type Site } from '@fairgarden/meetings/lib/site'
 import { asDate, type Regular } from '@fairgarden/meetings/lib/times'
 import { Empty } from '@fairgarden/meetings/lib/ui/Empty'
-import { RadioField, Sure, TextField, type Choice } from '@fairgarden/meetings/lib/ui/fields'
+import { DayAndTime, RadioField, Sure, TextField, type Choice } from '@fairgarden/meetings/lib/ui/fields'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
 import { Page, Note } from '@fairgarden/meetings/lib/ui/Page'
 import { RowLink, RowsList } from '@fairgarden/meetings/lib/ui/Rows'
@@ -28,6 +27,7 @@ import { Locale } from '../../../_locales'
 import { LocaleNew } from '../_locales'
 import { ByKind, KindField } from '../_ui/ByKind'
 import { inHours, lengthsWith } from '../_ui/lengths'
+import { LinkField } from '../_ui/LinkField'
 import { TimeZoneField } from '../_ui/TimeZoneField'
 import { WhenFree } from '../_ui/WhenFree'
 import { WhereField } from '../_ui/WhereField'
@@ -86,9 +86,9 @@ const choicesFrom = ({ offers, regular }: Offers, locale: LanguageTag): Choice[]
 
 const KINDS: Record<MeetingKind, ReactNode> = { regular: <LocaleNew.KindRegular />, annual: <LocaleNew.KindAnnual />, special: <LocaleNew.KindSpecial /> }
 
-async function NewForm({ site, place, who, body, locale }: { site: Site; place: Place; who: Who; body: Body; locale: LanguageTag }) {
+async function NewForm({ site, place, who, body, day: picked, locale }: { site: Site; place: Place; who: Who; body: Body; /** The day of it, where they come from the year ahead. */ day: string | undefined; locale: LanguageTag }) {
   const { ref, name } = body
-  const offered = await offersFor(site, ref)
+  const offered = await offersFor(site, ref, new Date(), picked)
   const { timeZone, notice, regular, dayAlone, offers, lasts, week, last } = offered
   const [says, called, length, lengths] = await Promise.all([
     Promise.all([LocaleNew.NeedsPurpose.text(), Locale.NeedsDay.text(), Locale.NeedsTime.text(), Locale.IsPast.text(), Locale.NotALink.text(), LocaleNew.NeedsZone.text(), Locale.WhereNotForThis.text(), Locale.WhereNobodyOpens.text()]),
@@ -101,7 +101,7 @@ async function NewForm({ site, place, who, body, locale }: { site: Site; place: 
   return (
     <SendForm
       action={schedule.bind(null, place, ref)}
-      on={{ page: pathToSchedule(ref), whose: who.sub }}
+      on={{ page: pathToSchedule(ref, picked), whose: who.sub }}
       says={{ 'needs-purpose': purpose, 'needs-day': day, 'needs-time': time, 'is-past': past, 'not-a-link': link, 'needs-zone': zone, 'not-for-this': notForThis, 'nobody-to-open-it': nobodyOpens }}
       submit={<LocaleNew.Schedule />}
       sending={<LocaleNew.Scheduling />}
@@ -129,10 +129,10 @@ async function NewForm({ site, place, who, body, locale }: { site: Site; place: 
           />
         ) : null}
         <div className={styles.other}>
-          <FormRow>
+          <DayAndTime>
             <TextField name="day" label={<Locale.Day />} type="date" defaultValue={dayAlone ?? undefined} note={dayAlone && regular ? <ByDocuments regular={regular} locale={locale} /> : undefined} />
             <TextField name="time" label={<Locale.Time />} type="time" />
-          </FormRow>
+          </DayAndTime>
         </div>
         <Sure name="all-the-same">
           <Locale.OutOfSeasonYes />
@@ -142,13 +142,16 @@ async function NewForm({ site, place, who, body, locale }: { site: Site; place: 
         </Folded>
         <RadioField name="lasts" label={<Locale.Lasts />} beside defaultValue={String(lasts)} items={lengths} />
         <WhereField site={site} who={who} body={ref} locale={locale} last={last} />
-        <TextField name="link" label={<Locale.Link />} note={<Locale.LinkNote />} optional type="url" most={MOST.link} defaultValue={last?.joinUrl} />
+        <LinkField site={site} body={ref} defaultValue={last?.joinUrl} />
         {timeZone === null ? <TimeZoneField name="zone" /> : null}
         <TextField name="title" label={<Locale.Name />} note={<Locale.NameNote name={called} />} optional most={MOST.title} />
       </ByKind>
     </SendForm>
   )
 }
+
+/** What comes last in the address of a meeting on a day of the documents. */
+const A_DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /** Schedule a meeting: of the one body whose meetings they keep, or of the one they pick. */
 export default async function NewPage(props: PageProps<{ body?: string[] }>) {
@@ -157,7 +160,8 @@ export default async function NewPage(props: PageProps<{ body?: string[] }>) {
   const { site, place, standing } = await memberOf(props, ['/new', ...(segments ?? []).map(encodeURIComponent)].join('/'))
   const who = await whoIs(site, standing)
   const bodies = await bodiesKept(site, who)
-  const ref = segments?.map(decodeURIComponent).join(':')
+  const day = segments?.at(-1)?.match(A_DAY)?.[0]
+  const ref = (day ? segments?.slice(0, -1) : segments)?.map(decodeURIComponent).join(':')
   if (ref !== undefined && !isBodyRef(ref)) notFound()
   if (bodies.length === 0) {
     return (
@@ -180,7 +184,7 @@ export default async function NewPage(props: PageProps<{ body?: string[] }>) {
   if (!body) notFound()
   return (
     <Page trail={TRAIL} eyebrow={nameOfWho(ref, body.name, { locale })} title={<LocaleNew.Title />}>
-      <NewForm site={site} place={place} who={who} body={body} locale={locale} />
+      <NewForm site={site} place={place} who={who} body={body} day={day} locale={locale} />
     </Page>
   )
 }

@@ -159,7 +159,10 @@ test('is chosen afterwards without JavaScript, and goes once the chair has agree
   await ana.reload()
   await expect(ana.getByText(/^It takes effect on March 1, /)).toBeVisible()
   await goTo(ana, `/${code}`)
-  await expect(ana.getByText('Nothing it decided is left open. The meeting is finished once its minutes are out.')).toBeVisible()
+  // An officer has yet to press it, in Procedure: that is said, with the way there.
+  await expect(ana.getByText('One change to your documents was adopted, and isn’t in force yet. An officer puts it into force in Procedure.')).toBeVisible()
+  await expect(ana.getByRole('link', { name: `“${what}” in Procedure` })).toHaveAttribute('href', /^https?:/)
+  await expect(ana.getByText('Nothing it decided is left open.')).toHaveCount(0)
 })
 
 test('is something that Members does, and is done', async ({ browser }) => {

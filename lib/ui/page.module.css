@@ -53,11 +53,21 @@
   order: -1;
 }
 
+/* What a page that came back is opened at, or that is there in place of another: nothing to press, so nothing says that it is what is pressed next. */
+.goneTo {
+  scroll-margin-block: var(--size-px-9);
+}
+
+:is(.goneTo, .title):focus {
+  outline: none;
+}
+
 .note {
   color: var(--role-muted);
 }
 
 /* The parts in it are set out as any others are. */
+.going,
 .here {
   display: contents;
 }

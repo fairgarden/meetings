@@ -24,6 +24,7 @@ import { sayFor, sayTasksFor } from '@fairgarden/meetings/lib/referrals/reportin
 import { seeToReferrals } from '@fairgarden/meetings/lib/referrals/telling'
 import type { Site } from '@fairgarden/meetings/lib/site'
 import { db } from '@fairgarden/meetings/lib/db'
+import { chanceOf } from './helpers/chance'
 import { election, formOf, useMeetings, type Meeting } from './helpers/meeting'
 import { TENANT } from './helpers/neighbors'
 import { ana, ben, dan } from './helpers/people'
@@ -48,20 +49,9 @@ let site: Site
 const MANY = Number(process.env.FG_MEETINGS_TEST_MANY ?? 8)
 const FIRST = Number(process.env.FG_MEETINGS_TEST_FIRST ?? 1)
 
-/** The same for the same number: what goes wrong once goes wrong again. */
-const chanceOf = (seed: number) => {
-  let state = seed * 2654435761
-  const next = (): number => {
-    state = (state + 0x6d2b79f5) | 0
-    let value = Math.imul(state ^ (state >>> 15), 1 | state)
-    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
-  }
-  const below = (many: number) => Math.floor(next() * many)
-  // At every third, people go home early.
-  return { isLate: seed % 3 === 0, below, is: (part: number) => next() < part, one: <Of>(those: readonly Of[]): Of | undefined => those[below(those.length)] }
-}
-type Chance = ReturnType<typeof chanceOf>
+/** At every third, people go home early. */
+const eveningOf = (seed: number) => ({ ...chanceOf(seed), isLate: seed % 3 === 0 })
+type Chance = ReturnType<typeof eveningOf>
 
 /** Every row of a motion as it was and as it is, with who was there then. */
 interface Row {
@@ -377,7 +367,7 @@ const again = async () => {
 
 describe('whatever anybody presses', () => {
   it.each(Array.from({ length: MANY }, (_, nth) => FIRST + nth))('at meeting %i', async (seed) => {
-    const chance = chanceOf(seed)
+    const chance = eveningOf(seed)
     await database.pool.query('truncate meetings_referrals')
     const quiet = { ...neighbors.drafts.get('plot-sizes')!, approvals: [{ from: TOOLS, name: 'the Tool Committee', met: false }], wordForWord: false }
     neighbors.drafts.set('quiet-hours', quiet)

@@ -1,8 +1,8 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test'
-import { about, begin, begun, BENCHES, choose, choosePlain, goTo, heading, noErrors, onTo, press } from './held'
+import { about, begin, begun, BENCHES, choose, choosePlain, end, goTo, heading, noErrors, onTo, press } from './held'
 import type { Kept } from './neighbors'
 import { MOCK_ID } from './sign-in'
-import { as, button, deviceOf, fits, PHONE, RUN, sectionOf, sendNow, withLetters } from './steps'
+import { as, button, comesFrom, deviceOf, fits, PHONE, RUN, sectionOf, sendNow, withLetters } from './steps'
 
 /** Votes where nobody sees how anybody else votes, and elections: each person with a browser of their own. */
 
@@ -220,6 +220,59 @@ test('elects a secretary in the second round, of three who stand', async ({ brow
   await expect(button(keep, 'Say Who Is Elected')).toBeVisible()
   await press(keep, 'Say Who Is Elected')
   await expect(room.getByText('Dan W. is elected', { exact: false }).first()).toBeVisible()
+})
+
+test('holds no election for what is filled by now, unless the meeting wants to all the same', async ({ browser }) => {
+  test.setTimeout(150_000)
+  const [keep, dan, finn] = await Promise.all([as(browser, 'ben'), as(browser, 'dan', PHONE), as(browser, 'finn')])
+  // Who was elected there turns out only once it is over.
+  const before = await begin(keep, await about(keep, { name: `Left open ${RUN}`, elections: ['treasurer'] }), AWAY, 'Treasurer')
+  await press(keep, 'Ask for Nominations')
+  await goTo(dan, `/${before}/live`)
+  await press(dan, 'I’ll Stand')
+  await expect(keep.getByRole('heading', { name: 'Dan W.' })).toBeVisible()
+  await press(keep, 'Nominations Are Closed')
+  await press(keep, 'Declare Them Elected')
+  await end(keep)
+
+  const code = await about(keep, { name: `Filled by now ${RUN}`, elections: ['treasurer'] })
+  await goTo(finn, new URL(keep.url()).pathname)
+  await button(finn, 'I’ll Stand').click()
+  await expect(finn.getByText('You stand in this election.')).toBeVisible()
+  await comesFrom(code, before)
+  await goTo(dan, new URL(keep.url()).pathname)
+  await expect(dan.getByText('This is filled by now: Dan W. was elected on', { exact: false })).toBeVisible()
+  await expect(button(dan, 'I’ll Stand')).toHaveCount(0)
+
+  await begin(keep, code, AWAY, 'Treasurer')
+  const room = await finn.context().newPage()
+  await goTo(room, `/${code}/screen`)
+  await goTo(dan, `/${code}/live`)
+  await expect(keep.getByText('This is filled by now: Dan W. was elected on', { exact: false }).filter({ visible: true })).toHaveCount(1)
+  await expect(keep.getByText('Say aloud:')).toHaveCount(0)
+  await expect(button(keep, 'Ask for Nominations')).toBeHidden()
+  // The one button that stands out is the way on.
+  const own = async (name: string) => button(keep, name).evaluate((it) => getComputedStyle(it).backgroundColor)
+  expect(await own('Next')).not.toBe(await own('Back'))
+  for (const page of [room, dan]) await expect(page.getByText('This is filled by now: Dan W. was elected on', { exact: false }).first()).toBeVisible()
+  for (const page of [room, dan]) for (const words of ['We elect one person.', 'Finn L.']) await expect(page.getByText(words, { exact: false })).toHaveCount(0)
+  await expect(button(dan, 'I’ll Stand')).toHaveCount(0)
+  await expect(dan.getByRole('link', { name: 'Nominate Somebody' })).toHaveCount(0)
+  await fits(dan)
+
+  await keep.getByText('Hold the election all the same').first().click()
+  await press(keep, 'Ask for Nominations')
+  await expect(button(dan, 'I’ll Stand')).toBeVisible()
+  await expect(room.getByText('Finn L.')).toBeVisible()
+  expect(await own('Next')).toBe(await own('Back'))
+  await button(keep, 'Undo: the change to who stands').click()
+  await expect(button(dan, 'I’ll Stand')).toHaveCount(0)
+
+  // As the meeting ends it is among what nothing was decided about, and there is no guessing why.
+  await onTo(keep, 'Adjourn')
+  await expect(keep.getByRole('listitem').filter({ hasText: 'Election of the Treasurer' }).getByText(/^Filled by now/)).toBeVisible()
+  await button(keep, 'Let It Go: Election of the Treasurer').click()
+  await press(keep, 'End the Meeting')
 })
 
 test('has one device go round, on which each has their own turn', async ({ browser }) => {
@@ -441,6 +494,65 @@ test('elects two directors at once, with a ballot from home, and tells who they 
     await expect(told.getByText(/^Told on /)).toBeVisible({ timeout: 1_000 })
   }).toPass()
 })
+
+for (const isPlain of [false, true])
+  test(`tells whoever has not voted as it is closed that they can ask the chair, ${isPlain ? 'without' : 'with'} scripts`, async ({ browser }) => {
+    test.setTimeout(150_000)
+    const keep = await as(browser, 'ben')
+    const code = await begun(keep, { name: `Closed before, ${isPlain ? 'plain' : 'by script'} ${RUN}`, items: [BENCHES] }, AWAY)
+    const its = { ...PHONE, javaScriptEnabled: !isPlain }
+    const [dan, eva, finn] = [await as(browser, 'dan', its), await as(browser, 'eva', its), await as(browser, 'finn', its)]
+    const room = await as(browser, 'ana')
+    await room.goto(`/${code}/screen`)
+    /** Pressed, and what comes of it. */
+    const does = async (page: Page, name: string) => {
+      if (isPlain) await Promise.all([page.waitForEvent('load'), button(page, name).first().click()])
+      else await press(page, name)
+    }
+    const picks = async (page: Page) => {
+      await goTo(page, `/${code}/live`)
+      await page.getByRole('link', { name: 'Vote Now' }).click()
+      await (isPlain ? choosePlain : choose)(page, 'Yes')
+      await does(page, 'Cast Your Ballot')
+      await expect(heading(page)).toHaveText('Is this right?')
+    }
+    await putByBallot(keep)
+    await press(keep, 'Open the Ballot')
+    await picks(eva)
+    await does(eva, 'Yes, Cast It')
+    await picks(dan)
+    // Finn would rather not vote, and only follows it.
+    await goTo(finn, `/${code}/live`)
+    await expect(finn.getByRole('link', { name: 'Vote Now' })).toBeVisible()
+
+    await press(keep, 'Close the Ballot')
+    // It is closed as Dan presses, a moment too late.
+    await does(dan, 'Yes, Cast It')
+    const LATE = 'The ballot closed before you voted. If you still want to vote, ask the chair now.'
+    for (const page of [dan, finn]) {
+      await expect(page.getByText(LATE)).toBeVisible({ timeout: 20_000 })
+      await page.reload()
+      await expect(page.getByText(LATE)).toBeVisible()
+      await expect(page.getByText('You have voted.')).toHaveCount(0)
+      await fits(page)
+    }
+    await goTo(eva, `/${code}/live`)
+    await expect(eva.getByText('You have voted.')).toBeVisible()
+    await expect(eva.getByText(LATE)).toHaveCount(0)
+    // Nobody else is told who that is.
+    expect(await room.locator('main').innerText()).not.toMatch(/Dan W\.|Finn L\.|before you voted/)
+    expect(JSON.stringify((({ roll: _, ...rest }) => rest)(await shownTo(finn, code)))).not.toMatch(/Dan W\.|Finn L\./)
+
+    // Once the chair has said what came of it, nobody knows any more who voted: everybody reads the same, until the next item.
+    await press(keep, 'Adopted')
+    const SINCE = 'If the last ballot closed before you voted, tell the chair now.'
+    for (const page of [dan, finn, eva]) {
+      await goTo(page, `/${code}/live`)
+      await expect(page.getByText(SINCE)).toBeVisible()
+      await expect(page.getByText(LATE)).toHaveCount(0)
+      await fits(page)
+    }
+  })
 
 test('can be voted in without JavaScript, on one’s own device and on the one that goes round', async ({ browser }) => {
   test.setTimeout(150_000)

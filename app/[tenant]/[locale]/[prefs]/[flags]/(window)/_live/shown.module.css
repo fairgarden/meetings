@@ -18,12 +18,21 @@
 }
 
 .top,
-.foot,
-.with {
+.foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 0.5rem;
+}
+
+/* A glyph is beside the first line of what it is for, however long that is. */
+.with {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.with > svg {
+  margin-block-start: calc((1lh - 1em) / 2);
 }
 
 .top {

@@ -88,7 +88,8 @@ declared.
 
 Where something somebody voted on from home isn't voted on by ballot at all, their vote isn't
 counted. `/keep` says so while there is still time to open one, and asks once more before the
-meeting ends. What was not opened is deleted an hour after the meeting ended, since it can go on again until then.
+meeting ends. The meeting can go on again for an hour after it ended. What was not opened by
+then is deleted as somebody next opens a page, or as [the schedule](/overview/services#email) comes by.
 
 That isn't enough where the others vote on paper. The two people who count know what the
 slips came to, and everybody has the whole afterwards, so what is over is what was sent from
@@ -111,6 +112,12 @@ have it before them, and it would not be in anybody's handwriting.
 Everybody has it once the chair has said what came of it: *Adopted*, *Not Adopted*,
 *Say Who Is Elected*, or *Say That You Vote Again*.
 
+From the closing until the chair says that, everybody who may vote reads on their own page either that they
+have voted, or *The ballot closed before you voted*, with that they can ask the chair now to open it again. Whoever chose not
+to vote reads the same. Nobody else is told who that is. Once it is declared nobody knows any more
+who voted. From then until the next item everybody who might vote reads *If the last ballot closed before you
+voted, tell the chair now.*
+
 A blank ballot is not a vote cast. One that can't be read is, for nobody, so it counts in how
 many votes it takes.
 
@@ -130,7 +137,7 @@ it can't be corrected after that. It can be held again.
 | `ballot_counts` | How many votes there were for each choice |
 | `ballot_turns` | Who has voted, and on what: their own device, the one that goes round, or from home. They are gone once the ballot is declared |
 | `devices` | The devices that go round. They are gone once the ballot is closed |
-| `sealed_ballots` | What was sent from home, encrypted with `FG_MEETINGS_SECRET`. It is gone once the ballot is declared, the meeting is called off, or an hour after it ended |
+| `sealed_ballots` | What was sent from home, encrypted with `FG_MEETINGS_SECRET`. It is gone once the ballot is declared or the meeting is called off, and else from an hour after it ended, as somebody next comes by |
 
 How somebody voted is in none of them. A vote is one more in the count of what it was for,
 and a row that says that this person has voted. Neither has a time. As the ballot is closed
