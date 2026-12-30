@@ -115,8 +115,8 @@ test('a decision has a later one in its place once whoever kept the meeting says
   await choose(ben, instead)
   await button(ben, 'It Took Its Place').click()
   await button(ben.getByRole('alertdialog'), 'It Took Its Place').click()
-  // In those letters: the form that is still there while it is sent has the same words.
-  await expect(ben.getByText(/^A later decision took its place: /).filter({ visible: true }).first()).toBeVisible()
+  // In those letters: the form that is still there while it is sent has the same words, in capitals.
+  await expect(ben.getByText('A later decision took its place', { exact: true }).filter({ visible: true }).first()).toBeVisible()
   await goTo(finn, at)
   // Said once, and with the way to it.
   await expect(finn.getByText('took its place', { exact: false }).filter({ visible: true })).toHaveCount(1)
