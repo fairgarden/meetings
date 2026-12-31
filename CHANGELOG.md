@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.1.0-alpha.2
+
 ## 0.1.0-alpha.1
 
 - Fixed: whoever had the page of the notice open over midnight could send it late, while the page still said that it was the last day for it. They are told once that it has become late since, and then it goes ([#2](https://github.com/fairgarden/meetings/pull/2))
