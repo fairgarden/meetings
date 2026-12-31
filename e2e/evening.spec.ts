@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { about, begin, begun, BENCHES, callRoll, end, goTo, heading, noErrors, onTo, press, SEEDS, typeOn } from './held'
 import { everyWordIsWhole } from './room'
 import { MOCK_ID } from './sign-in'
-import { as, button, fits, PHONE, RUN, schedule, sectionOf, sendNow, title, withLetters } from './steps'
+import { as, button, fits, isTaken, PHONE, RUN, schedule, sectionOf, sendNow, title, withLetters } from './steps'
 
 /** What a whole evening asks of the pages, besides going through: that whoever keeps it, whoever follows it, and whoever looks at the wall find what they need as they need it. */
 
@@ -90,6 +90,7 @@ test('has a vote by name with each answer beside its name, and says what comes n
   const line = (name: string) => room.getByRole('listitem').filter({ hasText: name })
   for (let nth = 0; nth < 4; nth += 1) await press(keep, nth === 1 ? 'No' : 'Yes')
   await expect(room.getByRole('listitem').filter({ hasText: 'No' })).toHaveCount(1)
+  await expect(line('Dan W.').getByText(/^(?:Yes|No)$/)).toBeVisible()
   const [name, answer] = [await line('Dan W.').getByText('Dan W.').boundingBox(), await line('Dan W.').getByText(/^(?:Yes|No)$/).boundingBox()]
   // Beside it, and as large.
   expect(Math.abs(name!.y + name!.height / 2 - (answer!.y + answer!.height / 2))).toBeLessThan(name!.height)
@@ -130,6 +131,14 @@ test('keeps what is typed in the notes while people move, second, and vote', asy
   await expect(notes).toHaveValue(/One is of steel\./)
 })
 
+/** Where the page of the notice asks once more, that is what they want: it is gone from there then. */
+const isSure = (page: Page) =>
+  expect(async () => {
+    const sure = button(page.getByRole('alertdialog'), 'Send the Notice')
+    if (await sure.isVisible()) await sure.click()
+    await expect(button(page, 'Send the Notice').or(page.locator('form[aria-busy="true"]'))).toHaveCount(0, { timeout: 1_000 })
+  }).toPass()
+
 /** Say whose a motion is, as the secretary writes it down. */
 const whoMovedIt = async (page: Page, name: string) => {
   await page.getByLabel('Who moved it?').fill(name)
@@ -163,7 +172,7 @@ for (const { what, viewport, letters } of [
     await press(keep, 'Somebody Seconds It')
     for (const path of ['keep', 'live']) {
       await goTo(keep, `/${code}/${path}`)
-      await keep.waitForLoadState('networkidle')
+      await isTaken(keep.locator('main').getByRole('button').first())
       const covered: string[] = []
       for (const [key, times] of [['Tab', 45], ['Shift+Tab', 45]] as const) {
         for (let nth = 0; nth < times; nth += 1) {
@@ -313,8 +322,7 @@ test('has voting from home where whoever can’t come looks for it, and nowhere 
   await expect(eva.getByRole('link', { name: /^Vote from Home/ })).toHaveCount(0)
   await keep.goto(`/${code}/notice`)
   await sendNow(keep)
-  const sure = button(keep.getByRole('alertdialog'), 'Send the Notice')
-  if (await sure.isVisible().catch(() => false)) await sure.click()
+  await isSure(keep)
   await expect(keep.getByRole('heading', { level: 1, name: 'The notice' })).toBeVisible()
   const [says, vote] = [eva.getByText('If you can’t come, you can vote from home', { exact: false }), 'Vote from Home: Election of the Secretary']
   // Once everybody has the notice, which is printed before it goes.
@@ -337,8 +345,7 @@ test('has a notice that the delivery service has not taken as waiting, wherever 
   const code = await schedule(keep, { name, days: 20 })
   await keep.goto(`/${code}/notice`)
   await sendNow(keep)
-  const sure = button(keep.getByRole('alertdialog'), 'Send the Notice')
-  if (await sure.isVisible().catch(() => false)) await sure.click()
+  await isSure(keep)
   await expect(async () => {
     await goTo(keep, `/${code}/notice`)
     await expect(button(keep, 'Try Again')).toBeVisible({ timeout: 2_000 })

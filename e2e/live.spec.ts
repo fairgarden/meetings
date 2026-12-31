@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { changesAt, SHORT_CHANGES } from './changes'
 import { about, begun, BENCHES, callRoll, end, goTo, heading, noErrors, onTo, openScreen, press, SEEDS, tick, typeOn } from './held'
 import { MOCK_ID } from './sign-in'
-import { as, button, fits, inDays, PHONE, RUN, sectionOf, title, withLetters } from './steps'
+import { as, button, fits, inDays, isTaken, PHONE, RUN, sectionOf, title, withLetters } from './steps'
 import { MOST_OF_ALL, RULE } from './votes'
 
 /** A meeting while it is held: by whoever keeps it, on everybody's phone, and on the screen in the room. */
@@ -490,14 +490,15 @@ test('has every word of a short change to the documents on the screen for as lon
       await room.setViewportSize({ width, height })
       for (const title of titles) await expect(room.getByText(title), `${when} at ${width}`).toBeInViewport({ ratio: 1 })
       await expect(room.locator('ins, del').last(), `${when} at ${width}`).toBeInViewport({ ratio: 1 })
-      const seen = await room.evaluate(() => {
+      const look = () => room.evaluate(() => {
         const { scrollHeight, clientHeight } = document.documentElement
         // One that is as wide has letters as large, however high it is.
         const high = Math.min(innerHeight, (innerWidth * 9) / 16)
         return { below: scrollHeight - clientHeight, part: parseFloat(getComputedStyle(document.querySelector('ins, del')!).fontSize) / high }
       })
-      expect(seen.below, `${when} at ${width}`).toBe(0)
-      expect(seen.part, `${when} at ${width}`).toBeGreaterThan(1 / 32)
+      // It looks at itself again once the window is another.
+      await expect.poll(async () => (await look()).below, `${when} at ${width}`).toBe(0)
+      expect((await look()).part, `${when} at ${width}`).toBeGreaterThan(1 / 32)
     }
   }
   for (const [kind, texts] of kinds) {
@@ -616,6 +617,7 @@ test('says when a press has no answer, keeps the notes meanwhile, and does nothi
   /** The one that was pressed says so, and nothing moves for that. */
   const presses = async (page: Page, name: string) => {
     const [one, pressed] = [button(page, name).first(), page.getByRole('button', { name: new RegExp(`^${name} ?…$`) })]
+    await isTaken(one)
     await one.scrollIntoViewIfNeeded()
     const was = await one.boundingBox()
     await one.click()
@@ -683,7 +685,7 @@ test('has room on a phone for what somebody types with its keyboard open', async
   await keep.setViewportSize({ width: 390, height: 420 })
   await notes.scrollIntoViewIfNeeded()
   await typeOn(notes, 'Two of us would pay for one.')
-  expect(await inView(notes)).toEqual({ isIn: true, isFree: true })
+  await expect.poll(() => inView(notes)).toEqual({ isIn: true, isFree: true })
   await fits(keep)
 
   await keep.getByRole('link', { name: 'A Motion Was Made' }).click()
@@ -693,7 +695,7 @@ test('has room on a phone for what somebody types with its keyboard open', async
   await expect(amount).toHaveAttribute('inputmode', 'decimal')
   await amount.fill('60')
   await amount.scrollIntoViewIfNeeded()
-  expect((await amount.boundingBox())!.y).toBeLessThan(420)
+  await expect.poll(async () => (await amount.boundingBox())!.y).toBeLessThan(420)
   await fits(keep)
   await keep.setViewportSize({ width: 390, height: 844 })
   await press(keep, 'Put It on the Screen')

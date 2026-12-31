@@ -15,11 +15,12 @@ const AWAY = { 'Cleo M.': 'Absent', 'Vera K.': 'Excused' } as const
 
 /** The motion that is before the meeting is voted on by ballot, or the election it is at: say how. */
 const openBallot = async (keep: Page, way: string) => {
-  const isMotion = await button(keep, 'Put It to a Vote').isVisible()
-  if (isMotion) {
+  const [motion, election] = [button(keep, 'Put It to a Vote'), keep.getByRole('link', { name: /^(?:Vote on It|Vote All the Same)$/ })]
+  await expect(motion.or(election).first()).toBeVisible()
+  if (await motion.isVisible()) {
     await keep.getByRole('radio', { name: 'By ballot' }).click()
     await press(keep, 'Put It to a Vote')
-  } else await keep.getByRole('link', { name: /^(?:Vote on It|Vote All the Same)$/ }).click()
+  } else await election.click()
   await choose(keep, way)
 }
 /** It is moved, seconded, and voted on by ballot. */
@@ -127,7 +128,7 @@ test('has a motion voted on by ballot, each on their own device and one of them 
   await second.route('**/api/v1alpha1/meetings/*/screen', (route) => route.abort())
   await vote(finn, 'Yes')
   await press(second, 'Yes, Cast It')
-  await expect(second.getByText(/^You have voted/)).toBeVisible()
+  await expect(second.getByText('You have voted already, and each of us votes once.', { exact: false })).toBeVisible()
   await haveVoted(keep, 3, 5)
 
   // Whoever keeps the meeting sees who has not, and nobody else does.
@@ -416,7 +417,7 @@ test('elects two directors at once, with a ballot from home, and tells who they 
   await sendNow(keep)
   const sure = button(keep.getByRole('alertdialog'), 'Send the Notice')
   await sure.click()
-  await expect(sure).toHaveCount(0)
+  await expect(keep.getByRole('heading', { level: 1, name: 'The notice', exact: true })).toBeVisible()
   await goTo(eva, item)
 
   const send = async (page: Page, ...whom: string[]) => {

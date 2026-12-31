@@ -18,6 +18,15 @@ export const CALL = 'https://meet.example.org/garden'
 
 export const title = (page: Page, name: string) => expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible()
 export const button = (where: Page | Locator, name: string) => where.getByRole('button', { name, exact: true })
+/** The page's scripts have what is there, or it has none: before that the browser itself sends a form, and gets another page. */
+export const isTaken = (what: Locator): Promise<void> =>
+  expect.poll(() => what.evaluate((node) => !('__next_f' in window) || Object.keys((node as Partial<HTMLButtonElement>).form ?? node).some((key) => key.startsWith('__react')))).toBe(true)
+/** Do something that the page saves by itself, and wait until it is. */
+export const isSaved = async (page: Page, does: () => Promise<unknown>) => {
+  const answer = page.waitForResponse((response) => response.request().method() === 'POST')
+  await does()
+  expect(await (await answer).finished()).toBeNull()
+}
 /** What is under a heading. */
 export const sectionOf = (page: Page, name: string) => page.locator('section', { has: page.getByRole('heading', { name, exact: true }) })
 /** Nothing runs over the side of the page. */
@@ -35,6 +44,8 @@ export const deviceOf = async (browser: Browser, { isMobile, ...options }: Brows
     await Promise.all(browsers.map((one) => one.close()))
   }
   const context = await browser.newContext({ timezoneId: 'America/New_York', ...options, ...(isMobile && browser.browserType().name() !== 'firefox' ? { isMobile } : {}) })
+  const slower = Number(process.env.E2E_SLOWER ?? 1)
+  if (slower > 1) context.on('page', async (page) => (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: slower }).catch(() => undefined))
   there.browsers.push(context)
   return context.newPage()
 }
@@ -132,10 +143,11 @@ export const schedule = async (page: Page, { name, body = 'membership', purpose,
     await page.getByLabel('What is it called for?').fill(purpose)
   }
   // One the documents have a day for, or whose people said when they are free, is offered that first.
-  const another = page.getByText('Another day', { exact: true })
+  const [another, first] = [page.getByText('Another day', { exact: true }), page.getByLabel('Day', { exact: true })]
+  await expect(another.or(first).filter({ visible: true }).first()).toBeVisible()
   if (await another.isVisible()) await another.click()
   const [day, time] = minutes === undefined ? [inDays(days), '18:30'] : inMinutes(minutes)
-  await page.getByLabel('Day', { exact: true }).fill(day)
+  await first.fill(day)
   await page.getByLabel('Starts at').fill(time)
   // By its words, which is how it is picked without a script as well.
   await page.getByText(new RegExp(`^${where}`)).first().click()
@@ -185,7 +197,8 @@ export const early = async (page: Page, path: string): Promise<() => Promise<voi
   return async () => {
     letGo()
     await expect.poll(taken).not.toContain(false)
-    await page.waitForLoadState('networkidle')
+    // What comes late is there too. Firefox doesn't always say so, though all of it is.
+    await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
     await page.unrouteAll({ behavior: 'wait' })
   }
 }

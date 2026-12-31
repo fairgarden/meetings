@@ -249,8 +249,8 @@ test('have the answers of a roll call put right one by one, of sixty people on a
     await title(page, 'Correct what happened')
     await fits(page)
     const boxes = page.getByRole('combobox', { name: /^(?:Neighbor \d+ [A-Z]\.|Bartholomew .*|(?:Ana R|Ben O|Cleo M|Dan W|Eva S|Finn L)\.)$/ })
-    const many = await boxes.count()
-    expect(many).toBeGreaterThanOrEqual(58)
+    // Each has its name from the label beside it once the page's scripts have it.
+    await expect.poll(() => boxes.count()).toBeGreaterThanOrEqual(58)
     // Each has its own name before it on its line, also a long one; it is large enough for a thumb, and none is over another.
     const lines = await linesOf(boxes)
     for (const [nth, { name, box }] of lines.entries()) {

@@ -116,7 +116,7 @@ test('the agenda is put in order with the keyboard', async ({ browser }) => {
   // Each is sent once the one before it was taken.
   await expect.poll(() => saved, { timeout: 20_000 }).toBe(3)
   await page.reload()
-  expect(await order(page)).toEqual(['A gate', 'Locks', 'New business', 'Benches'])
+  await expect.poll(() => order(page)).toEqual(['A gate', 'Locks', 'New business', 'Benches'])
 
   await page.goto(`/${code}`)
   await expect(page.getByRole('region', { name: 'New business' }).getByRole('link')).toHaveText('Benches')

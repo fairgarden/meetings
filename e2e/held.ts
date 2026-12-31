@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { add, button, schedule, title } from './steps'
+import { add, button, isTaken, schedule, title } from './steps'
 
 /** What tests of a meeting do while it is held. */
 
@@ -18,7 +18,9 @@ export const noErrors = () => {
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 }).filter({ visible: true })
 /** A button, and what comes of it: whoever presses two at once has the second go to where the first was. */
 export const press = async (page: Page, name: string) => {
-  await button(page, name).first().click()
+  const one = button(page, name).first()
+  await isTaken(one)
+  await one.click()
   await expect(page.locator('form[aria-busy="true"]')).toHaveCount(0)
 }
 /** Tick a box as from a keyboard: that finds it wherever the page has got to by then. */

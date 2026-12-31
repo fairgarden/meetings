@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { begun, BENCHES, goTo, heading, press } from './held'
-import { add, as, button, fits, inDays, pdf, PHONE, RUN, schedule, sectionOf, title } from './steps'
+import { add, as, button, fits, inDays, isSaved, isTaken, pdf, PHONE, RUN, schedule, sectionOf, title } from './steps'
 
 /**
  * Motions that are made from a template, with blanks to fill in, and the
@@ -228,9 +228,11 @@ test('whoever keeps the meetings makes templates, and what was made from one sta
   // Put in order, by its row and on its own page.
   const order = () => vera.getByRole('button', { name: /^Move .* up$/ }).evaluateAll((buttons) => buttons.map((one) => (one.getAttribute('aria-label') ?? one.textContent!).replace(/^Move | up$/g, '')))
   await expect.poll(order).toEqual(['Buy something', 'Take on a project', 'Hold an event', ...PEOPLE, LEND])
-  await vera.getByRole('button', { name: `Move ${LEND} up` }).click()
-  await expect.poll(order).toEqual(['Buy something', 'Take on a project', 'Hold an event', PEOPLE[0], LEND, PEOPLE[1]])
-  await vera.waitForLoadState('networkidle')
+  await isTaken(vera.getByRole('button', { name: `Move ${LEND} up` }))
+  await isSaved(vera, async () => {
+    await vera.getByRole('button', { name: `Move ${LEND} up` }).click()
+    await expect.poll(order).toEqual(['Buy something', 'Take on a project', 'Hold an event', PEOPLE[0], LEND, PEOPLE[1]])
+  })
   await vera.getByRole('link', { name: LEND }).click()
   await expect(vera.getByText('Number 5 of 6.')).toBeVisible()
   await button(vera, 'Move Down').click()
