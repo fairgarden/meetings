@@ -4,9 +4,10 @@ import type { Attendee } from '../meetings.ts'
 import { NotDone } from '../not-done.ts'
 import { addsUp } from '../order/elections.ts'
 import type { Count } from '../order/votes.ts'
-import { decide, putToVote, type Doing } from './doing.ts'
+import { decide, putToVote, type Decision, type Doing } from './doing.ts'
 import { electionAt, noBallot, roundOf, seatsLeft } from './electing.ts'
 import { quorumOf, votersOf, type Ballot, type BallotCount, type Held } from './held.ts'
+import type { Needs } from './kinds.ts'
 import { itemOf } from './steps.ts'
 
 /**
@@ -38,6 +39,17 @@ export const votesOn = ({ method }: Pick<Ballot, 'method'>, { status, votes }: P
   return status === 'here' ? (method === 'own-devices' ? 'own' : method === 'passed' ? 'passed' : undefined) : undefined
 }
 
+/**
+ * The last one on what the meeting is at, once it was declared: until the next
+ * item. By then nobody knows any more who voted on it, so whoever was too late
+ * is told what to do about that together with everybody else.
+ */
+export const declaredLast = ({ meeting, ballots, motions }: Pick<Held, 'meeting' | 'ballots' | 'motions'>): Ballot | undefined => {
+  const item = itemOf(meeting.step)
+  const last = ballots.findLast(({ election, motion }) => (election ?? motions.find(({ id }) => id === motion)?.item) === item)
+  return last?.state === 'declared' ? last : undefined
+}
+
 /** Who may vote on it now, or has: whoever came since is one of them. */
 export const votersOn = (held: Pick<Held, 'attendees' | 'turns'>, { id }: Pick<Ballot, 'id'>): Attendee[] => {
   const turns = new Set(held.turns.filter(({ ballot }) => ballot === id).map(({ person }) => person))
@@ -66,6 +78,8 @@ export interface Opening {
   /** Of an election: who can be picked. */
   choices?: readonly Choice[]
   tellers?: readonly string[]
+  /** Of a motion: how many votes it takes, and what the documents ask besides. */
+  needs?: Needs | null
 }
 
 const rowFor = (held: Held, what: Pick<Ballot, 'election' | 'motion' | 'round' | 'seats' | 'choices'>, { method, words, digest, tellers = [] }: Opening, { by, now }: Pick<Doing, 'by' | 'now'>): Ballot => ({
@@ -107,15 +121,16 @@ export const openOnMotion = (held: Held, motion: string, how: Opening, doing: Pi
   mayBe(held, how.method)
   if (how.method === 'hands') throw new NotDone('wrong')
   const row = rowFor(held, { election: null, motion, round: roundOn(held, motion), seats: 1, choices: [{ id: 'yes', name: 'yes' }, { id: 'no', name: 'no' }] }, how, doing)
-  return { ...putToVote(held, motion, 'ballot'), ballots: [...held.ballots, row] }
+  return { ...putToVote(held, motion, 'ballot', how.needs), ballots: [...held.ballots, row] }
 }
 
 /** The next round of an election. */
-export const openOnElection = (held: Held, election: string, how: Opening, doing: Pick<Doing, 'by' | 'now' | 'isOfficer'>): Held => {
+export const openOnElection = (held: Held, election: string, how: Opening, doing: Pick<Doing, 'by' | 'now'>): Held => {
   const its = electionAt(held, election)
   if (held.meeting.state !== 'inSession' || itemOf(held.meeting.step) !== election) throw new NotDone('not-pending')
   if (its.state !== 'closed') throw new NotDone(its.state === 'decided' ? 'not-pending' : 'nominations-open')
-  if (quorumOf(held, doing.isOfficer)?.enough === false) throw new NotDone('no-quorum')
+  const quorum = quorumOf(held)
+  if (quorum?.enough === false) throw new NotDone(quorum.outOfReach ? 'never-enough' : 'no-quorum')
   mayBe(held, how.method)
   if (how.method === 'hands' && !how.choices?.length) throw new NotDone('nobody-stands')
   const row = rowFor(held, { election, motion: null, round: roundOf(held, election), seats: seatsLeft(held, its), choices: [...(how.choices ?? [])] }, how, doing)
@@ -201,11 +216,11 @@ export const countOfMotion = (ballot: Pick<Ballot, 'id' | 'blank'>, counts: read
 }
 
 /** The chair says what came of a motion by ballot. */
-export const declareMotion = (held: Held, id: string, adopted: boolean, doing: Doing): Held => {
+export const declareMotion = (held: Held, id: string, came: Pick<Decision, 'adopted' | 'unmet' | 'takingPart'>, doing: Doing): Held => {
   const ballot = ballotAt(held, id)
   if (ballot.state !== 'closed' || ballot.motion === null) throw new NotDone('not-pending')
   const count = countOfMotion(ballot, held.counts)
-  return decide(patched(held, id, { state: 'declared', declaredAt: doing.now }), ballot.motion, { adopted, count }, doing)
+  return decide(patched(held, id, { state: 'declared', declaredAt: doing.now }), ballot.motion, { ...came, count }, doing)
 }
 
 /** Of a ballot's counts, those that are for nobody. */

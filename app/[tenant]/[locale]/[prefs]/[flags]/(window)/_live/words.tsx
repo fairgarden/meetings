@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { MotionKind, Takes } from '@fairgarden/meetings/lib/order/motions'
 import type { Method } from '@fairgarden/meetings/lib/order/votes'
+import type { Needs } from '@fairgarden/meetings/lib/live/kinds'
 import type { Screen, ShownMotion } from '@fairgarden/meetings/lib/live/screen-shape'
 import { Locale as LocalePages } from '../../_locales'
 import { OUTCOME } from '../../_outcome/outcomes'
@@ -86,7 +87,22 @@ export const TAKES: Record<Takes, ReactNode> = {
   demand: <Locale.TakesDemand />,
   chair: <Locale.TakesChair />,
 }
-export const takesInWords = ({ kind, takes, asks, told }: Pick<ShownMotion, 'kind' | 'takes' | 'asks' | 'told'>): ReactNode => (kind === 'inquiry' ? <Locale.TakesQuestion /> : asks ? <Locale.TakesRules rule={asks} /> : takes === 'more-if-untold' && told ? TAKES.majority : TAKES[takes])
+/** What it takes and how many votes that is, in one sentence: where they go by how many there are, and not by how many vote. */
+const shareInWords = (needs: Partial<Pick<Needs, 'votes' | 'by'>> | null | undefined): ReactNode => {
+  if (!needs?.by || needs.votes == null) return null
+  const { votes, by: { whose, share, all } } = needs
+  const its = { share, all, votes }
+  return { members: <Locale.NeedsOfMembers {...its} />, voters: <Locale.NeedsOfVoters {...its} />, seats: <Locale.NeedsOfSeats {...its} />, here: <Locale.NeedsOfHere {...its} /> }[whose]
+}
+/** How many votes that is with those who are there, while they vote: nothing where what it takes has said it. */
+export const needsInWords = ({ needs }: Pick<ShownMotion, 'needs'>): ReactNode => (!needs || shareInWords(needs) ? null : needs.votes === null ? <Locale.NeedsMoreOfUs of={needs.of} /> : needs.always ? <Locale.NeedsAlways votes={needs.votes} /> : <Locale.NeedsVotes votes={needs.votes} of={needs.of} />)
+/** The same in one sentence, where there is no room to say first what it takes. Where nobody knows how many are there, it is that. */
+export const needsAlone = (motion: Pick<ShownMotion, 'kind' | 'takes' | 'asks' | 'told' | 'needs'>): ReactNode => {
+  const { needs } = motion
+  if (!needs || shareInWords(needs)) return takesInWords(motion)
+  return needs.votes === null || needs.always ? needsInWords(motion) : <Locale.NeedsAlone votes={needs.votes} of={needs.of} />
+}
+export const takesInWords = ({ kind, takes, asks, told, needs }: Pick<ShownMotion, 'kind' | 'takes' | 'asks' | 'told'> & { needs?: Partial<Pick<Needs, 'votes' | 'by'>> | null }): ReactNode => shareInWords(needs) ?? (kind === 'inquiry' ? <Locale.TakesQuestion /> : asks ? <Locale.TakesRules rule={asks} /> : takes === 'more-if-untold' && told ? TAKES.majority : TAKES[takes])
 
 /** What everybody does to vote. */
 export const HOW: Record<Method, ReactNode> = {
@@ -131,6 +147,7 @@ export const resultOf = ({ kind, takes, outcome, why }: Pick<ShownMotion, 'kind'
 
 /** What that means for what is before the meeting. */
 export const meansOf = ({ kind, outcome, committee }: Pick<ShownMotion, 'kind' | 'outcome' | 'committee'>): ReactNode => {
+  if (outcome === 'not-yet') return <Locale.MeansNotYet />
   const adopted = outcome === 'adopted'
   switch (kind) {
     case 'amend':

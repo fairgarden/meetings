@@ -18,9 +18,15 @@ short as it is, and a QR code that leads to `/{code}/live`. The code is there in
 
 The size of everything goes by the size of the window, so a wall and a laptop show the same
 page. A short motion is as large as there is space for, and a long one so large that all of
-it is there. The roll and the agenda go into columns by how many lines there are.
+it is there. The roll and the agenda go into columns by how many lines there are, and what is said
+beside a list counts among them.
 
-What is still too long is in pages. Of more than 45 names the roll has the part with whoever
+Nobody can scroll on a wall. So once a page is drawn it is looked at again: where the end of it would
+be below the edge, everything on it is made smaller until that is there too, in steps of two in a hundred.
+`useFits` does that on a window that is at least 768 pixels wide. It is seldom as much as a quarter, and with a
+short agenda and a short motion it is nothing.
+
+What is still too long is in pages. Of more than 36 names the roll has the part with whoever
 is called. The secretary turns the pages of the minutes of a long meeting. The photos beside an item take turns,
 until the secretary stops at one. `lib/live/screen-pages.ts` has what goes on which page. It goes by how much
 there is and not by how it comes out, so the page is right before its script is there.
@@ -48,9 +54,12 @@ That is so where all of it fits on one screen in letters that can be read from t
 420 letters in one paragraph, and fewer in several. Of a long paragraph with a short change in it, the
 sentences that change are enough.
 
-A change that is longer than that is never made smaller. The screen has its name, the sections
+A change that is longer than that is not squeezed in. The screen has its name, the sections
 it touches, and where all of it can be read. When somebody asks for the words, the secretary
 shows them page by page, and takes them off again.
+
+What a vote takes is under the motion before anybody votes: what the documents ask, in their words, or
+the vote by Robert's Rules. What stands in the way of a vote that would count is there too.
 
 Either way it says where all of it is, and, where the notice had these very words, that
 everybody was sent them. On `/live` a change is there whole, however long it is.
@@ -81,7 +90,7 @@ in between, so it changes at once and where the network is slow. It goes over
 something else, asks `GET /api/v1alpha1/meetings/{code}/screen` every second and a half.
 With the `ETag` of what it has, the answer is 304 as long as nothing was done, for the price
 of one row. Where nothing answers it asks less and less often. The page keeps what it had,
-and says that it may be old.
+and says that it may be old, in a line of its own under everything else.
 
 The page that opened it is heard every two seconds. After five without a word the screen
 asks the API, until it hears from it again.
@@ -93,4 +102,5 @@ looked at like an answer from the API.
 
 ## Without JavaScript
 
-The page loads itself again every ten seconds.
+The page loads itself again every ten seconds. Nothing makes what is on it smaller then, so in its
+fullest states, as with a long motion, what stands in its way, and hands that are up, it has to be scrolled.

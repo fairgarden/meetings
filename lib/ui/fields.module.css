@@ -8,12 +8,26 @@
   margin: 0;
 }
 
+/* The box they are taken to isn't at the very top of the window: what is wrong is over it. */
+.wrong ~ [role='group'] :is(input, [role='checkbox']) {
+  scroll-margin-block-start: 9rem;
+}
+
 .note {
   color: var(--role-muted);
 }
 
 .beside > * {
   flex: 0 1 auto;
+}
+
+/* A day and a time are next to each other where all of both can be read, and else one under the other: a box cuts off what is too long for it. */
+.dayTime > * {
+  flex-basis: 9em;
+}
+
+.dayTime > :last-child:not(:first-child) {
+  flex-basis: 8em;
 }
 
 /* One under the other at any width: a list that has an order of its own. */
@@ -50,4 +64,28 @@
   .scripted {
     display: none;
   }
+}
+
+/* A name and its box in one line. The name takes as many lines as it needs beside the box, and only where the letters are so large that neither could be read is the box under it. */
+.inLine {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--size-px-1) var(--size-px-3);
+}
+
+.inLine > :first-child {
+  flex: 1 1 6rem;
+  align-self: center;
+  min-inline-size: 0;
+  margin-block-end: 0;
+  overflow-wrap: anywhere;
+}
+
+.inLine > :is(.plain, .scripted) {
+  flex: 0 0 8rem;
+  inline-size: 8rem;
+}
+
+.inLine .plain select {
+  inline-size: 100%;
 }

@@ -33,7 +33,6 @@ which order. Holding one asks the rest.
 | `meetings/when-the-members-meet`, `meetings/when-the-board-meets` | | Words, with the day in their terms |
 | `meetings/notice` | `notice-days`, `annual-meeting`, `nominees-listed`, `special-meeting`, `purpose-stated` | Whether it is enough |
 | `meetings/board-notice` | `fixed-by-the-board`, `regular-meeting`, `must-be-held-sooner`, `notice-hours`, `agenda-sent`, `waived` | Whether it is enough |
-| `meetings/materials` | `business-days-ahead`, `voter-list-ready` | Whether they are in time |
 | `meetings/agenda` | `days-before-meeting`, `urgent`, `members-agreed` | Whether something may still be added |
 | `meetings/ordering-the-agenda` | `roles`, `body` | Whether they may put it in order |
 | `meetings/place-keepers` | | Words, with [whose job it is to book a place](/overview/place#whose-job-it-is) in their terms |
@@ -41,6 +40,8 @@ which order. Holding one asks the rest.
 | `meetings/order-of-business` | | Words, with the order in their terms |
 | `meetings/next-agenda` | | Words |
 | `meetings/recurring-business` | `body` | Words, with [everything that comes up every year](/overview/year#what-the-year-brings) in their terms: its title, its months, what it is, who brings it, and for whom it is |
+| `meetings/enough-there` | `body`, `present`, `entire-body`, how many of those there hold an office, or are on the executive committee, and `in-office` for a board with an empty seat | [Whether there are enough](/overview/holding#the-roll) for that body to decide anything |
+| `meetings/enough-votes` | The same, `matters`, `votes-for`, `votes-against`, `members-told`, `all-members`, and what else is known of the vote | [Whether it is enough](/overview/votes#what-it-takes), and what the documents ask beside the count |
 | `meetings/quorum` | `members-present`, `voting-members`, `executive-present` | Whether enough are there |
 | `meetings/board-quorum` | `present`, `entire-body`, `officers-present` | Whether enough are there |
 | `meetings/deciding` | `members-present`, `voting-members`, `votes-for`, `votes-against`, `votes-cast`, `committee-size`, `committee-present`, `quorum-present` | Whether it passes |
@@ -48,15 +49,15 @@ which order. Holding one asks the rest.
 | `meetings/supermajority` | `quorum-present`, `votes-for`, `votes-cast`, `quorum-votes` | Whether it passes |
 | `meetings/elections` | `candidate-may-serve`, `nominated`, `quorum-present`, `secret-ballot`, `candidate-votes`, `votes-cast`, `most-votes` | Whether they are elected |
 | `meetings/holding-elections` | `position` | Words, with [how that one is held](/overview/elections#the-vote) in their terms |
-| `meetings/remote-participation` | `all-can-hear` | Whether people may join from elsewhere |
-| `meetings/meeting-from-elsewhere` | | Words |
-| `meetings/presiding` | `president-present`, `vice-president-present`, `treasurer-present`, `secretary-present` | Who presides |
+| `meetings/remote-participation` | `all-can-hear` | [Whether people may join from elsewhere](/overview/planning#from-somewhere-else) |
+| `meetings/meeting-from-elsewhere` | | Words, with the same in their terms for the members and for every other body, and whether notices go by email |
 | `meetings/chair-votes` | `tied` | Whether the chair votes |
 | `meetings/absentee-voting` | `matter`: `bylaws-amendment`, `election` or `other` | Whether somebody may vote beforehand |
 | `meetings/minutes` | | Words, with [until when, and whether names are in them](/overview/minutes#until-when), in their terms |
 | `membership/voting` | `in-good-standing`, `time-since-joined`, `voting-member`, `present`, `through-representative`, `by-absentee-ballot`, `bylaws-amendment`, `at-the-meeting` | Whether somebody votes |
 | `membership/holding-office` | `in-good-standing`, `holds-another-office`, `is-director`, `served-two-terms` | [Whether somebody may be an officer](/overview/elections#who-may-serve) |
 | `membership/directorship` | `served-two-terms` | Whether somebody may be on the board |
+| `membership/filling-an-office` | `position` | [Who fills it](/overview/elections#whose-it-is-to-elect) while it is empty |
 | `finances/spending-approval` | `expense-cost`, `in-budget`, `routine`, `emergency` | [Who approves that much](/overview/motions#what-the-documents-say) |
 | `projects/proposals` | `answers-` and each part of a proposal | Whether it says enough |
 | `projects/project-approval` | `regular-upkeep`, `proposal-complete`, `steward-named`, `funded`, `project-approved` | Whether it can start |
@@ -66,13 +67,32 @@ which order. Holding one asks the rest.
 | `authorities/positions` | | Words, with every position in their terms, and who elects it |
 | `authorities/bodies` | | Words, with every body in their terms, and [the day it meets](/overview/planning#which-day) |
 
-In the code each goes by its last part, but for the book, which is `rules-of-order`.
+In the code each goes by its last part, but for the book, which is `rules-of-order`. All
+of them are in one list, `lib/standards.ts`, and nothing is asked that isn't in it.
+
+What a vote and a quorum come to is worked out once, in Procedure, as `enough-there` and
+`enough-votes`: two policies that put together whatever the documents say of it. So what is
+said at a meeting is what Procedure says of the same vote. `quorum`, `board-quorum`,
+`deciding`, `board-decisions`, and `supermajority` are asked only where the site's
+documents are from a Procedure that is older than those two. Where not even everybody is enough,
+`outOfReach` in `lib/live/rules.ts` finds out how many there would have to be, by asking
+about a body with more people.
 
 ## Which documents
 
 Those that the service was built with (`fg-dist policy use`), until Procedure says that
 others are in force. It says so with `POST /api/v1alpha1/policydeliveries`, signed with
 its own keys. This service fetches them from there, keeps them, and goes by them at once.
+
+What decides in the documents it fetches has only what this service asks, by that list.
+All of them are kept beside it, for the page to show. After an upgrade that asks more,
+they are fetched again, as somebody next comes by or the schedule does, though nobody has
+adopted anything. Until they are here, or for as long as Procedure can't be reached, the
+service asks all of the documents that it was given last, and leaves nothing out.
+
+What was adopted last is gone by, whichever release or deployment it was given to. So a site
+that goes back to an older release, and forward again, never goes by what it had itself in
+between, and a delivery that comes late takes nothing newer away.
 
 ## What is written down
 

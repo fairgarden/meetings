@@ -1,0 +1,1 @@
+ALTER TABLE "meetings_motions" ADD COLUMN "words_voted_on" jsonb;

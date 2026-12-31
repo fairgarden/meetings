@@ -18,10 +18,15 @@ const Asks = ({ title, asks }: { title: ReactNode; asks: readonly string[] }) =>
   )
 
 /** What the organization's documents have about a motion, in their own words as far as they have any for it. */
-export function Said({ said: { spending, proposal, project, event }, locale, isMade = false }: { said: TheySay; locale: string; /** The motion is on an agenda already. */ isMade?: boolean }) {
+export function Said({ said: { spending, proposal, project, event, isUnread }, locale, isMade = false }: { said: TheySay; locale: string; /** The motion is on an agenda already. */ isMade?: boolean }) {
   const amount = spending && moneyInWords(spending.amount, spending.currency, locale)
   return (
     <Stack tight>
+      {isUnread ? (
+        <p>
+          <LocaleMeeting.TheySayUnread />
+        </p>
+      ) : null}
       {spending ? (
         <p>
           {spending.inBudget === spending.other ? (

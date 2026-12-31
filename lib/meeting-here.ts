@@ -17,7 +17,8 @@ import { approvalsAfter } from './referrals/approving'
 import { lookAtDrafts } from './sent'
 import type { Site } from './site'
 import { memberOf, viewerOf, type PageProps } from './viewer'
-import { bringYearIfAtAll, isOpenToYear } from './year/bringing'
+import { bringYearIfAtAll } from './year/bringing'
+import { isOpenToYear } from './year/touched'
 
 /** What every page of one meeting is given: the meeting, who is looking, and what they may do with it. */
 export interface MeetingHere {
@@ -50,7 +51,7 @@ const look = cache(async (segment: string, locale: string, code: string): Promis
   if (!found) return undefined
   // Until everybody is told of it, its agenda is as the documents have the year by now.
   const whole = isOpenToYear(found.meeting) && (await bringYearIfAtAll(site, found.meeting.body)) ? ((await wholeMeeting(site.tenant, code)) ?? found) : found
-  const { meeting, attendees, timeZone, items, standing: stands } = whole
+  const { meeting, attendees, timeZone, items, standing: stands, filled } = whole
   const mine = attendees.find(({ account }) => account === who.sub)
   const now = new Date()
   const theirs = { sub: who.sub, roles: standing.roles, body: meeting.body }
@@ -60,7 +61,7 @@ const look = cache(async (segment: string, locale: string, code: string): Promis
   if (!can('see') && !isForBooking(can, who, meeting)) return undefined
   const reading = { locale: locale as LanguageTag, timeZone }
   const [name, dates] = await Promise.all([nameOfMeeting(meeting, reading), datesOf(site.tenant, items.map(({ minutesOf }) => minutesOf))])
-  return { site, who, whole, name, mine, can, around: { ...reading, dates, names: namesAt(attendees), body: meeting.body, bodyName: meeting.bodyName, stands } }
+  return { site, who, whole, name, mine, can, around: { ...reading, dates, names: namesAt(attendees), body: meeting.body, bodyName: meeting.bodyName, stands, filled } }
 })
 
 /** The page `below` a meeting's own, for a member who may see it: for anybody else there is no such page. With `toBook` it is for whoever books its place as well. */

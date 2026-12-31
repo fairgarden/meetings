@@ -978,7 +978,7 @@ export interface Messages {
   AsItWas: Message<Record<never, never>>
   /**
    * ```ftl
-   * correct-why = What was wrong
+   * correct-why = Why you change it
    * ```
    */
   CorrectWhy: Message<Record<never, never>>
@@ -988,6 +988,26 @@ export interface Messages {
    * ```
    */
   CorrectWhyNote: Message<Record<never, never>>
+  /**
+   * What there is no other box for: folded away under the first, with one box in it.
+   *
+   * ```ftl
+   * correct-no-box = Something else is wrong that has no box here
+   * ```
+   */
+  CorrectNoBox: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * correct-no-box-what = What else is wrong
+   * ```
+   */
+  CorrectNoBoxWhat: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * correct-no-box-note = In your own words. The meeting that approves the minutes has it before it, as a correction to settle. Everybody who can read the minutes sees it with your name.
+   * ```
+   */
+  CorrectNoBoxNote: Message<Record<never, never>>
   /**
    * ```ftl
    * correct-save = Save the Correction
@@ -1008,7 +1028,7 @@ export interface Messages {
   BackToWriting: Message<Record<never, never>>
   /**
    * ```ftl
-   * needs-why = Write what was wrong.
+   * needs-why = Write why you change it.
    * ```
    */
   NeedsWhy: Message<Record<never, never>>

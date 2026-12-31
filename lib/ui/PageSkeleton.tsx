@@ -9,6 +9,7 @@ import { Page, Stack } from './Page'
 /** The pages the sidebar lists, by what is the same on each whatever there is on it. */
 const TITLES: Record<string, { title: ReactNode; lede?: ReactNode }> = {
   '/': { title: <Locale.Meetings />, lede: <Locale.MeetingsLede /> },
+  '/year': { title: <Locale.YearAhead />, lede: <Locale.YearAheadLede /> },
   '/past': { title: <Locale.PastMeetings />, lede: <Locale.PastMeetingsLede /> },
   '/decisions': { title: <Locale.Decisions />, lede: <Locale.DecisionsLede /> },
   '/places': { title: <Locale.Places /> },

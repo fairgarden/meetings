@@ -34,8 +34,9 @@ const adopt = async (one: Pick<Meeting, 'code' | 'press'>, moved: Moved) => {
 }
 /** It is no more adopted by three to two than it was at first. */
 const isTwoThirds = async ({ code, press }: Pick<Meeting, 'code' | 'press'>, version: string) => {
-  const top = topOf((await now(code)).motions)!
-  expect(top).toMatchObject({ kind: 'main', takes: 'two-thirds', version })
+  const held = await now(code)
+  const top = topOf(held.motions)!
+  expect({ ...top, takes: takesOf(held, top) }).toMatchObject({ kind: 'main', takes: 'two-thirds', version })
   if (!top.seconded) await press('second', { motion: top.id })
   await press('put-to-vote', { motion: top.id, method: 'counted' })
   await expect(press('decide', { motion: top.id, adopted: 'yes', for: '3', against: '2' })).rejects.toThrow(NotTaken)
@@ -115,7 +116,10 @@ describe('a motion that would change the bylaws takes two-thirds, and a count', 
     if (!top.seconded) await press('second', { motion: top.id })
     // What everybody was sent is another matter.
     if (notSentOf(held, top)) await press('let-through', { motion: top.id, ruling: 'Everybody read it on Monday.' })
-    for (const method of ['voice', 'hands', 'standing', 'consent']) await expect(press('put-to-vote', { motion: top.id, method })).rejects.toThrow(expect.objectContaining({ says: { error: 'must-count' } }) as never)
+    // As nobody objects, everybody is for it: anything else has to be counted.
+    await press('put-to-vote', { motion: top.id, method: 'consent' })
+    await press('stop-vote', { motion: top.id })
+    for (const method of ['voice', 'hands', 'standing']) await expect(press('put-to-vote', { motion: top.id, method })).rejects.toThrow(expect.objectContaining({ says: { error: 'must-count' } }) as never)
     await press('put-to-vote', { motion: top.id, method: 'counted' })
     await expect(press('decide', { motion: top.id, adopted: 'yes', for: '3', against: '2' })).rejects.toThrow(NotTaken)
     await press('decide', { motion: top.id, adopted: 'yes', for: '4', against: '2' })
@@ -176,8 +180,9 @@ describe('a motion that would change the bylaws takes two-thirds, and a count', 
   it('or what the documents ask of whatever takes that, in their words', async () => {
     documents.supermajority = ({ 'votes-for': votes, 'votes-cast': cast }) => (votes * 4 >= cast * 3 ? { answered: true, allow: true } : { answered: true, allow: false, reasons: { enough: 'Three quarters of the votes.' } })
     const one = await marked()
-    const top = topOf((await now(one.code)).motions)!
-    expect(top).toMatchObject({ takes: 'two-thirds', asks: 'Three quarters of the votes.' })
+    const held = await now(one.code)
+    const top = topOf(held.motions)!
+    expect([takesOf(held, top), top.asks]).toEqual(['two-thirds', 'Three quarters of the votes.'])
     await one.press('let-through', { motion: top.id, ruling: 'Everybody read it on Monday.' })
     await one.press('put-to-vote', { motion: top.id, method: 'counted' })
     await expect(one.press('decide', { motion: top.id, adopted: 'yes', for: '4', against: '2' })).rejects.toThrow(NotTaken)

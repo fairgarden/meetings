@@ -4,8 +4,8 @@ import { lineIn } from '../form-fields.ts'
 import { languageOf } from '../href.ts'
 import { inTheirWords, itemInWords, namesAt, whoInSentence } from '../in-words.ts'
 import { moverIn } from '../item-forms.ts'
-import { asksOfItem } from '../live/asks-of.ts'
-import { presentAt } from '../live/comes.ts'
+import { asksOfItem, asksOfMotion } from '../live/asks-of.ts'
+import { heardAt, presentAt, stillSo, takingPartIn } from '../live/comes.ts'
 import type { Task } from '../kinds.ts'
 import type { Deed, Press, TakenBack } from '../live/deeds.ts'
 import * as doing from '../live/doing.ts'
@@ -13,7 +13,6 @@ import type { Held } from '../live/held.ts'
 import { heldAt, hold } from '../live/holding.ts'
 import type { DeedName } from '../live/needs.ts'
 import { asText } from '../live/rewording.ts'
-import { asksOf } from '../live/rules.ts'
 import { datesOf, timeZoneOf, type Item } from '../meetings.ts'
 import { NotDone } from '../not-done.ts'
 import { capital } from '../motion-words.ts'
@@ -65,7 +64,7 @@ export const COMMITTEE_DEEDS: Record<string, Deed> = {
     const { recommends, report } = read.says
     if (!recommends) return void (await done(press, { deed: 'recommend', about: item.id, undo: 'report' }, (now) => doing.foundOut(now, item.id, report)))
     const locale = languageOf(place)
-    const [words, asks] = await Promise.all([whoInSentence(held.meeting, locale), asksOf(site, presentAt(held), 'main', { isOfDocuments: false })])
+    const [words, asks] = await Promise.all([whoInSentence(held.meeting, locale), asksOfMotion(site, held, { kind: 'main', recommends })])
     const moved = await recommendationMoved(recommends, { committee: words, title: await calledAt(press, held, item) }, locale)
     await done(press, { deed: 'recommend', about: item.id, undo: 'motion' }, (now, by) => doing.recommend(now, item.id, { recommends: { ...recommends, ...(report ? { report } : {}) }, words: moved, ...moverIn(form, now.attendees), ...asks }, by))
   },
@@ -103,9 +102,18 @@ export const COMMITTEE_DEEDS: Record<string, Deed> = {
   },
   /** All that goes to committees, by one question. */
   'no-objection': async (press) => {
+    const { site, who, place } = press
     const { held, item } = await itsItem(press)
-    const asks = await asksOfItem(press.site, held, item)
-    await done(press, { deed: 'no-objection', about: item.id, undo: 'decision' }, (now, by) => doing.noObjection(now, item.id, by, asks))
+    const asks = await asksOfItem(site, held, item)
+    const { up, motion } = doing.askForAll(held, item.id, { by: who.sub, now: new Date(), locale: languageOf(place) }, asks)
+    // That nobody objects is everybody here for it, and they can ask for more than that.
+    const comes = await heardAt(site, up, motion, { isConsent: true })
+    if (comes && !comes.adopted) throw new NotTaken('few-for-all')
+    const isSo = stillSo((now) => presentAt(now), held)
+    await done(press, { deed: 'no-objection', about: item.id, undo: 'decision' }, (now, by) => {
+      isSo(now)
+      return doing.noObjection(now, item.id, by, asks, { takingPart: takingPartIn(now), ...(comes?.unmet ? { unmet: comes.unmet } : {}) })
+    })
   },
   /** What somebody objects to or asks about: each of these is a motion of its own, and the others are still asked for at once. All of it is moved as it is. */
   'by-itself': async (press) => {

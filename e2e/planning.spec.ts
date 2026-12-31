@@ -116,7 +116,7 @@ test('the agenda is put in order with the keyboard', async ({ browser }) => {
   // Each is sent once the one before it was taken.
   await expect.poll(() => saved, { timeout: 20_000 }).toBe(3)
   await page.reload()
-  expect(await order(page)).toEqual(['A gate', 'Locks', 'New business', 'Benches'])
+  await expect.poll(() => order(page)).toEqual(['A gate', 'Locks', 'New business', 'Benches'])
 
   await page.goto(`/${code}`)
   await expect(page.getByRole('region', { name: 'New business' }).getByRole('link')).toHaveText('Benches')
@@ -283,6 +283,8 @@ test('the notice goes to everybody once, with the agenda, and a correction after
 
 test('a meeting is called off with a reason, and its agenda is on the next one', async ({ browser }) => {
   const page = await as(browser, 'ana')
+  // The next one is there already: what is called off would go to a sooner one of another test otherwise.
+  const later = await schedule(page, { name: `Later ${RUN}`, body: 'executive', days: 37 })
   const code = await schedule(page, { name: `Early ${RUN}`, body: 'executive', days: 30 })
   await add(page, code, 'The key box', 'the organization have a key box.')
   await page.goto(`/${code}/change`)
@@ -299,7 +301,7 @@ test('a meeting is called off with a reason, and its agenda is on the next one',
   await expect(page.getByText('The hall is closed that week.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Add to the Agenda' })).toHaveCount(0)
 
-  await schedule(page, { name: `Later ${RUN}`, body: 'executive', days: 37 })
+  await page.goto(`/${later}`)
   await expect(page.getByRole('link', { name: 'The key box' })).toBeVisible()
 })
 

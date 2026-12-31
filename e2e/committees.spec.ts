@@ -45,8 +45,11 @@ test('a motion and some work go from the members to a committee, and come back w
   }
 
   await begin(ben, first, {}, hoses)
+  // The button that was pressed is gone each time: whoever hears the page goes on from what it says now.
   await press(ben, 'It Was Moved')
+  await expect(heading(ben)).toBeFocused()
   await press(ben, 'Somebody Seconds It')
+  await expect(heading(ben)).toBeFocused()
   await goTo(ben, `/${first}/keep/motion/refer`)
   await ben.getByRole('radio', { name: 'Tool Committee' }).click()
   await ben.getByLabel('What it should do').fill('look at this, and at what others pay.')
@@ -56,8 +59,10 @@ test('a motion and some work go from the members to a committee, and come back w
   await expect(says(ben, /^The Tool Committee doesn’t meet before /)).toBeVisible()
   await expect(ben.getByRole('button', { name: /^Report on / }).first()).toBeVisible()
   await press(ben, 'Put It to a Vote')
+  await expect(heading(ben)).toBeFocused()
   await press(ben, 'Adopted')
   await expect(says(ben, 'Sent to the Tool Committee')).toBeVisible()
+  await expect(heading(ben)).toBeFocused()
   // One question of the chair's for all of the work there is.
   await onTo(ben, 'Work for the committees')
   const room = await openScreen(ben)
@@ -65,10 +70,21 @@ test('a motion and some work go from the members to a committee, and come back w
   await fits(room)
   // Somebody has a question about one of them, which is a motion of its own then: the other goes all the same.
   await button(ben, 'Somebody Objects').click()
+  // With nothing picked it says so over the boxes, and at the first of them.
+  await press(ben, 'Take It Out and Vote on It Next')
+  await expect(ben.getByText('Pick what they object to, or vote on all of it.', { exact: true })).toBeVisible()
+  await expect(ben.getByRole('checkbox').first()).toBeFocused()
+  await expect(ben.getByRole('checkbox').first()).toHaveAccessibleDescription(/Pick what they object to/)
   const piles = ben.getByRole('checkbox', { name: /^Turning the piles/ })
   await piles.click()
-  await press(ben, 'Vote on It')
+  await press(ben, 'Take It Out and Vote on It Next')
   await expect(piles).toHaveCount(0)
+  // The boxes are gone, and what becomes of it is said where they go on from, and in the room.
+  const apart = 'Voted on by itself, right after this: Turning the piles.'
+  await expect(ben.locator('div[tabindex="-1"]', { hasText: apart })).toBeFocused()
+  await expect(button(ben, 'Vote on All of It Now')).toHaveCount(0)
+  await expect(room.getByText(apart, { exact: true })).toBeVisible()
+  await fits(room)
   await press(ben, 'No Objection')
   await onTo(ben, 'Turning the piles')
   await press(ben, 'It Was Moved')
@@ -133,7 +149,11 @@ test('a motion and some work go from the members to a committee, and come back w
   await expect(button(ben, 'Somebody Seconds It')).toHaveCount(0)
   await press(ben, 'Put It to a Vote')
   await press(ben, 'Adopted')
+  // Whoever keeps the meeting has it in front of them all the while, to read it out.
+  await expect(says(ben, 'The Tool Committee recommends it with other words.')).toBeVisible()
   await press(ben, 'Put It to a Vote')
+  await expect(button(ben, 'Adopted')).toBeVisible()
+  await expect(says(ben, 'The Tool Committee recommends it with other words.')).toBeVisible()
   await press(ben, 'Adopted')
   await end(ben)
   await goTo(finn, `/${second}/items/${new URL(finn.url()).pathname.split('/').at(-1)}`)

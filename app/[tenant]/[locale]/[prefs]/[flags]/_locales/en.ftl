@@ -73,6 +73,8 @@ theme-system = System
 theme-light = Light
 theme-dark = Dark
 sign-out = Sign Out
+# A page, and the links to it: the meetings of the next twelve months, and what the documents have for each.
+year-ahead = The year ahead
 past-meetings = Past meetings
 decisions = Decisions
 # The list of where meetings are held.
@@ -139,11 +141,20 @@ nothing-here-note = Part of a link may be missing. The meetings to come and the 
 go-to-meetings = Go to Meetings
 go-to-past-meetings = Go to Past Meetings
 
+## A page that failed
+
+# In place of a page that the server could not make, with the button that loads it again.
+trouble = This page can’t be shown right now
+trouble-lede = Nothing that was saved is lost. Load the page again.
+# Under the button, on any page about meetings to come and the ones that are over.
+trouble-framed = If that doesn’t help, try again in a few minutes. If a meeting is about to begin, go on from the notice that everybody was sent: the agenda is in it.
+
 ## The lists of meetings, and of what was decided at them
 
 meetings-lede = The next one first.
 no-meetings = No meeting is planned
 no-meetings-note = The next one shows here with its date, its place, and its agenda.
+year-ahead-lede = The meetings of the next twelve months, and what your documents have for each.
 past-meetings-lede = The latest first, with their minutes.
 decisions-lede = What was adopted at a meeting, in the words it was adopted in.
 our-rules-lede = What the organization has decided about its meetings, in its own words.
@@ -232,6 +243,13 @@ waits-decisions = { $count ->
     [one] One decision is not carried out yet
    *[other] { $count } decisions are not carried out yet
   }
+# To the same two: it was adopted, and somebody else puts it into force.
+# Variables:
+#   $count (Number) - How many changes to the documents.
+waits-for-officer = { $count ->
+    [one] A change to your documents waits for an officer to put it into force
+   *[other] { $count } changes to your documents wait for an officer to put them into force
+  }
 # To whoever keeps the minutes.
 # Variables:
 #   $count (Number) - How many corrections somebody suggested.
@@ -304,12 +322,17 @@ waits-words = Say what there is to vote on by { DATETIME($by, month: "long", day
 waits-due = Due in { DATETIME($month, month: "long") }: { $what }
 waits-was-due = Was due in { DATETIME($month, month: "long") }: { $what }
 waits-to-do = To be done in { DATETIME($month, month: "long") }: { $what }
+# Over a list of such things, where one meeting would do for all of them.
+# Variables:
+#   $who (String) - "the executive committee"
+waits-meeting = No meeting of { $who } is planned in time for this
 # Under each of these.
 # Variables:
 #   $who (String) - "the executive committee", "the Tool Committee"
 waits-due-note = No meeting of { $who } is planned in time for it.
 waits-was-due-note = No meeting of { $who } is planned, and the month went by.
 waits-to-do-note = This is for { $who } to do.
+waits-work-note = No meeting of { $who } is planned in time to ask a committee for it.
 
 coming-up = Coming up
 # Over the meetings of a month.
@@ -318,8 +341,6 @@ month = { DATETIME($date, month: "long", year: "numeric") }
 day-of = { DATETIME($date, weekday: "short", month: "short", day: "numeric") }
 at = { DATETIME($date, hour: "numeric", minute: "2-digit") }
 schedule = Schedule a Meeting
-# A page, and the link to it: the meetings of the next twelve months, and what the documents have for each.
-year-ahead = The year ahead
 
 ## How far a meeting is, and whether somebody comes to it
 
@@ -372,6 +393,12 @@ hours = { $hours ->
 minutes = { $minutes } minutes
 link = Link to the call
 link-note = From Zoom, Google Meet, or another. Everybody who is invited sees it.
+# Under that, where the documents have something against it. A link can be put there all the same.
+elsewhere-no = Your documents don’t have anybody take part from somewhere else. You can put a link here if it was decided otherwise. If somebody uses it, the minutes say that your documents don’t have it.
+elsewhere-call = Your documents have a whole meeting on a call. They don’t say that somebody can join one at a place that way. If somebody does, the minutes say so.
+elsewhere-unsaid = Your documents don’t say whether people can take part from somewhere else. By Robert’s Rules, they can only where the bylaws let them.
+elsewhere-unread = Your documents can’t be read just now, so nobody can tell whether they let people take part from somewhere else.
+elsewhere-says = What your documents say
 name = A name of its own
 # Variables:
 #   $name (String) - What it is called without one: "General meeting".
@@ -677,6 +704,8 @@ result-referred = Sent to a committee
 #   $committee (String) - "Tool Committee"
 result-referred-to = Sent to the { $committee }
 result-postponed = Put off to the next meeting
+# Enough voted for it, and the documents ask something besides that is not so yet. It is neither adopted nor lost.
+result-not-yet = It has the votes, but it doesn’t count yet
 result-dropped = Dropped
 result-tabled = Set aside
 result-unreached = Not reached
@@ -835,6 +864,8 @@ decision-stands-to-write = Needs its policy written
 decision-stands-unsaid = Nobody wrote down how it was voted on, so no other app was told
 decision-stands-refused-members = Members said no
 decision-stands-refused-procedure = Procedure said no
+# Nobody was asked: a later decision about the same person was carried out before this one could be.
+decision-stands-later-first = Not carried out: a later decision went first
 # Variables:
 #   $what (String) - What in the documents it goes against, by its title: "What a committee may spend".
 decision-stands-against = Goes against: { $what }
@@ -852,6 +883,18 @@ decision-stands-waiting-service = Not done yet
 decision-stands-members-on = Members does it on { DATETIME($date, dateStyle: "long") }
 # Work that committees were sent, as long as not all of it is done.
 decision-stands-with-them = With the committees
+# That others approve the minutes of that meeting, as long as they haven’t.
+# Variables:
+#   $who (String) - "the executive committee"
+decision-stands-handed = For { $who } to approve at its next meeting
+# The same where that is planned.
+# Variables:
+#   $who (String) - "the executive committee"
+#   $date (Date) - The day of the meeting.
+decision-stands-handed-on = On the agenda of { $who } for { DATETIME($date, dateStyle: "long") }
+# Variables:
+#   $date (Date) - The day they were approved.
+decision-stands-approved = Approved on { DATETIME($date, dateStyle: "long") }
 decision-stands-officer = Waiting for an officer to put it into force
 # Nothing here keeps it, or the minutes were approved before anybody was told: it is written down by hand where it is kept.
 decision-stands-recorded = Recorded. Somebody writes it down by hand where that is kept.
@@ -918,6 +961,10 @@ decision-archived-by-hand = Archived on { DATETIME($date, dateStyle: "long") }
 decision-archived-by-hand-why = Archived on { DATETIME($date, dateStyle: "long") }: { $why }
 decision-archived-day-past = Archived on { DATETIME($date, dateStyle: "long") }: its day is past.
 decision-archived-done = Archived on { DATETIME($date, dateStyle: "long") }: it is done.
+# Of minutes that others were to approve.
+# Variables:
+#   $date (Date) - Since when.
+decision-archived-approved = Archived on { DATETIME($date, dateStyle: "long") }: the minutes are approved.
 decision-archived-wont = Archived on { DATETIME($date, dateStyle: "long") }: it won’t happen.
 # Variables:
 #   $date (Date) - Since when.
@@ -946,7 +993,9 @@ motion-says = The motion says “{ $words }”.
 people-joined = Somebody Joins a Committee
 people-left = Somebody Leaves a Committee
 people-created = There Is a New Committee
-people-filled = Somebody Is Given a Position
+people-filled = Somebody Fills an Empty Position
+# Where a position is typed, as the ones in the documents are not there to pick.
+positions-unread = Your documents can’t be read just now, so there are no positions to pick from.
 people-resigned = Somebody Resigns From a Position
 people-removed = Somebody Is Removed From a Position
 people-position = Which position?
@@ -1120,6 +1169,16 @@ record-by-count = Counted
 record-by-ballot = By ballot
 record-for = For
 record-against = Against
+# A roll call: each name with what they answered.
+record-answers = Who answered what
+record-answers-note = As the roll was called. The numbers follow from the answers. If somebody is missing here, correct who was there first.
+# The same for whoever was there and has no answer written down, folded away.
+record-more-answers = Somebody Else Answered
+record-more-answers-note = These people were there, and no answer is written down for them.
+record-answered-yes = Yes
+record-answered-no = No
+record-abstained = Abstained
+record-no-answer = No answer
 record-elected = Who was elected
 # Variables:
 #   $count (Number)
@@ -1128,7 +1187,7 @@ record-elected-note = { $count ->
    *[other] No more than { $count }.
   }
 record-people = Who was there
-record-people-note = Tick everybody who was in the room or on the call, also whoever left early.
+record-people-note = Tick everybody who was in the room or on the call, also whoever left early. What the chair said was decided stays decided.
 record-besides = Somebody else who was there
 record-besides-note = Their name, if they are not on the list.
 record-besides-votes = Could they vote?
@@ -1144,8 +1203,42 @@ record-needs-number = Write a number.
 record-too-many-votes = That is more votes than there were people.
 record-too-many-elected = That is more than there were seats.
 record-nothing-other = Nothing is different from what is there.
+# Where the votes were counted, in the place of what came of it.
+record-by-votes = What came of it follows from these numbers and our documents. If it is wrong, correct the numbers.
+record-by-answers = What came of it follows from these answers and our documents. If it is wrong, correct the answers.
+record-elected-by-votes = Who was elected follows from these votes and our documents. If it is wrong, correct the votes.
+# The box to tick under what other votes come to, or that our documents could not be read, which stands over it as a sentence: "It was lost, and not adopted."
+record-comes-sure = I have read that, and want it saved like this
+# How many members were suspended at the meeting, where a rule asks for a share of all members.
+record-suspended = Members who were suspended then
+record-suspended-note = How many, and nobody’s name. Our documents count all members for this vote, with those who can’t vote.
+record-by-today = That goes by our documents as they are today. They have changed since this meeting.
+# Of a motion that sent something to a committee, or ended the meeting, and of one that something like that was done with.
+record-done-there = What came of it was carried out at the meeting, so nobody can change that here. If it is wrong, say in your own words what happened.
+# Variables:
+#   $name (String) - Somebody who was written in on a ballot.
+record-may = May { $name } serve?
+record-may-note = They were written in, and nobody has said that yet. It matters only where they are elected.
+record-needs-may = By these votes they were elected. Say whether they may serve.
+record-not-on-roll = Only somebody who was there and could vote can have answered. Correct who was there first.
+# Refused, as the count or our documents say something else.
+came-adopted = By that count it was adopted. If it wasn’t, the count is what is wrong.
+came-lost = By that count and our documents it wasn’t adopted. If it was, the count is what is wrong.
+came-not-yet = By that count it had the votes, though it doesn’t count yet. If it didn’t, the count is what is wrong.
+came-must-count = Our documents have this counted, so nobody can say without a count that it was adopted.
+came-elected = By the votes somebody else was elected, or nobody was. If that is wrong, the votes are what is wrong.
+came-earlier = By those votes the ballots after it would have been about something else. Say in your own words what happened.
+# As the minutes are approved, or a suggestion is put into the record.
+came-otherwise = One of the corrections says what came of a vote, and by the votes and our documents that was something else. Change that one, or turn it down.
+corrections-clash = Two of the corrections say something different about the same thing. Change one of them, or turn it down.
+# As the minutes are approved with a correction of what something changed, and that change is not on the list any more.
+# As the minutes are approved.
+too-many-together = With all the corrections there were more votes than people who could vote. Change one of them, or turn it down.
+way-is-gone = One of the corrections is about a change that was taken off the list since. Say it again, or turn it down.
+came-too-few = By our documents that wasn’t enough with so few there, however they voted.
 record-adopted = Adopted
 record-lost = Lost
+record-not-yet = Had the votes, but didn’t count yet
 record-withdrawn = Withdrawn
 record-unseconded = Nobody seconded it
 record-postponed = Postponed
@@ -1153,7 +1246,7 @@ record-referred = Sent to a committee
 record-tabled = Laid on the table
 record-dropped = Dropped
 # Under what a motion changes once it is adopted, before anybody has voted on it.
-motion-then-done = The meeting then votes on the exact change, and there is nothing left to do afterwards.
+motion-then-done = The meeting then votes on the exact change. Once that is adopted, an officer puts a change to your documents into force in Procedure, and a service does its part by itself.
 
 ## What should carry out a decision, as somebody says that what does is not what was decided
 
@@ -1249,3 +1342,15 @@ task-not-a-day = This is not a day.
 task-not-yet = This day is still to come.
 taken-back-there = Whoever sent this took it back, so there is nothing to decide about it any more.
 is-awaited = The committee has yet to report on it. Decide first whether to take it up all the same.
+
+## Where not even everybody is enough to decide anything, by what our documents ask
+
+never-title = Nothing can be decided at this meeting.
+# Variables:
+#   $needed (Number) - How many have to be there.
+#   $voters (Number) - How many there are who could be.
+never-count = { $voters ->
+    [one] Our documents ask for { $needed } of us to be there, and only one has a vote.
+   *[other] Our documents ask for { $needed } of us to be there, and only { $voters } have a vote.
+  }
+never-whoever = Even with all of us there, what our documents ask for isn’t met.

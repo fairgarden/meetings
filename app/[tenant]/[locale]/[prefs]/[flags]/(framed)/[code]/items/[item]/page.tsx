@@ -10,6 +10,7 @@ import { RecordHeaderFact } from '@fairgarden/design/page/record-header'
 import type from '@fairgarden/design/utils/type.module.css'
 import { inLine, inSections, stepIn } from '@fairgarden/meetings/lib/agenda-order'
 import { isEmptyReport, PART } from '@fairgarden/meetings/lib/attached'
+import { isFilledAlready } from '@fairgarden/meetings/lib/ballots/filled'
 import { wayFor } from '@fairgarden/meetings/lib/ballots/serving'
 import { asLabel, openBlanks, type Document } from '@fairgarden/meetings/lib/blanks'
 import { allAhead } from '@fairgarden/meetings/lib/decisions/ahead'
@@ -17,7 +18,7 @@ import { tiesOf } from '@fairgarden/meetings/lib/decisions/ties'
 import { effectOf } from '@fairgarden/meetings/lib/effects'
 import { href, type Place } from '@fairgarden/meetings/lib/href'
 import { Link } from '@fairgarden/meetings/lib/link'
-import { inTheirWords, itemInWords, nameOfWho, whenOf, yetToApprove, type ItemInWords } from '@fairgarden/meetings/lib/in-words'
+import { filledInWords, inTheirWords, itemInWords, nameOfWho, whenOf, yetToApprove, type ItemInWords } from '@fairgarden/meetings/lib/in-words'
 import { changeableAt, MOST } from '@fairgarden/meetings/lib/item-forms'
 import type { LanguageTag } from '@fairgarden/meetings/lib/languages'
 import type { OnPage } from '@fairgarden/meetings/lib/kept-form'
@@ -27,6 +28,7 @@ import type { File, Item } from '@fairgarden/meetings/lib/meetings'
 import { whatTheySay } from '@fairgarden/meetings/lib/motion-rules'
 import { sentenceOf } from '@fairgarden/meetings/lib/motion-sentences'
 import { capital } from '@fairgarden/meetings/lib/motion-words'
+import { stillIn } from '@fairgarden/meetings/lib/live/electing'
 import { heldAt } from '@fairgarden/meetings/lib/live/holding'
 import { asText } from '@fairgarden/meetings/lib/live/rewording'
 import { stillWithThem } from '@fairgarden/meetings/lib/referrals/asked'
@@ -41,8 +43,10 @@ import { RadioField, TextField } from '@fairgarden/meetings/lib/ui/fields'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
 import { Note, Page, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
 import { SendForm } from '@fairgarden/meetings/lib/ui/SendForm'
+import { WithGlyph } from '@fairgarden/meetings/lib/ui/WithGlyph'
 import { Words } from '@fairgarden/meetings/lib/ui/Words'
 import type { PageProps } from '@fairgarden/meetings/lib/viewer'
+import { countsOn } from '@fairgarden/meetings/lib/when-it-counts'
 import { isWordless } from '@fairgarden/meetings/lib/year/asking'
 import { couldApproveFor } from '@fairgarden/meetings/lib/year/deciding'
 import { minutesOfDone } from '@fairgarden/meetings/lib/year/reading'
@@ -73,6 +77,7 @@ import { aside, back, change, changeFile, fill, move, report, takeItBack, untieI
 import { knownAt, wordsOfBlanks } from '../../_item/blanks'
 import { ChangeWork } from '../../_item/WorkFields'
 import { kindOf } from '../../_ui/Agenda'
+import { Counts } from '../../_ui/Counts'
 import { NoticeStands } from '../../_ui/NoticeStands'
 import { FromPolicies, PartLines } from '../../_ui/Year'
 
@@ -140,7 +145,7 @@ async function Aside({ here: { site, around }, item }: { here: MeetingHere; item
 }
 
 /** How a motion stands, by what became of it. */
-const STANDS: Record<Outcome, MotionStatus> = { adopted: 'adopted', lost: 'failed', dropped: 'failed', withdrawn: 'withdrawn', unseconded: 'withdrawn', tabled: 'tabled', postponed: 'pending', referred: 'pending', unreached: 'pending', passed: 'pending', 'let-go': 'withdrawn', done: 'adopted' }
+const STANDS: Record<Outcome, MotionStatus> = { adopted: 'adopted', lost: 'failed', 'not-yet': 'pending', dropped: 'failed', withdrawn: 'withdrawn', unseconded: 'withdrawn', tabled: 'tabled', postponed: 'pending', referred: 'pending', unreached: 'pending', passed: 'pending', 'let-go': 'withdrawn', done: 'adopted' }
 
 /** The words that are voted on, or what is decided by a ballot. */
 async function Decided({ here: { site, around }, item, words }: { here: MeetingHere; item: Item; words: ItemInWords }) {
@@ -412,7 +417,7 @@ async function ChangeForm({ here, item, on }: Editing) {
   // Nothing about the minutes of the last meeting is said here but how long it takes to approve them.
   if ((!isWritten || item.work) && !isKept) return null
   return (
-    <Folded name={isToWrite ? <LocaleMeeting.WriteWords /> : <LocaleMeeting.Change />} isOpen={isReport ? !item.report : isToWrite && !isKept}>
+    <Folded name={isToWrite ? <LocaleMeeting.WriteWords /> : <LocaleMeeting.Change />} isOpen={isReport ? !item.report : isToWrite && (!isKept || item.year?.whom?.includes(who.sub) === true)}>
       <SendForm action={change.bind(null, place, whole.meeting.code, item.id)} on={on} says={says} submit={<LocaleMeeting.Save />} saved={await LocaleMeeting.Saved.text()}>
         {item.work ? (
           <>
@@ -517,16 +522,19 @@ export default async function ItemPage(props: Props) {
   const { whole, place, name, around, can, on, who } = here
   const { meeting } = whole
   const { code } = meeting
-  const [words, minutes, nobody] = await Promise.all([
+  const [words, minutes, nobody, counts] = await Promise.all([
     // What it waits for is over all of it here.
     itemInWords(item.state === 'waits' ? { ...item, state: 'on' } : item, around),
     minutesOfDone(here.site.tenant, who, [item]),
     sentToNobody(here.site, meeting, item),
+    countsOn(here.site, { ...whole, items: [item] }).then((those) => those.get(item.id)),
   ])
   const own = whole.files.filter((file) => file.item === item.id)
   // Who stands is only there for an election, and what is voted on from home for whatever is.
   const held = item.state === 'on' && item.kind !== 'report' && item.kind !== 'minutes' ? await heldAt(here.site.tenant, code) : undefined
   const election = held?.elections.find((one) => one.id === item.id)
+  // Nobody has to be elected to it any more: that is all there is to say, unless somebody stands all the same.
+  const filled = election && isFilledAlready(election, whole.filled) ? whole.filled.get(item.id)! : null
   const mayChange = can('change-item', item)
   const mayAdd = can('add-files', item)
   const mayFill = item.filled !== null && can('fill', item)
@@ -560,8 +568,14 @@ export default async function ItemPage(props: Props) {
       {/* What waits for the meeting to take it up is nothing the notice says. */}
       {item.state === 'on' || item.state === 'aside' ? <NoticeStands here={here} of="item" /> : null}
       <Aside here={here} item={item} />
+      {filled ? <WithGlyph status="success">{await filledInWords(filled, around)}</WithGlyph> : null}
       {held && election ? <AskedHere here={here} held={held} election={election} /> : null}
       <Decided here={here} item={item} words={words} />
+      {counts ? (
+        <Alert status={counts.is === 'by' ? 'info' : 'warning'} statusLabel={counts.is === 'by' ? <Locale.StatusInformation /> : <Locale.StatusWarning />} role="note">
+          <Counts {...counts} />
+        </Alert>
+      ) : null}
       <WhatItDoes {...editing} mayChange={mayChange} />
       {words.since || words.from || words.policies.length > 0 ? (
         <Note>
@@ -602,7 +616,7 @@ export default async function ItemPage(props: Props) {
           <AllOfIt code={code} item={item} />
         </Section>
       ) : null}
-      {held && election ? (
+      {held && election && (!filled || stillIn(held, election.id).length > 0) ? (
         <Section title={<LocaleMeeting.ElectionWhoStands />}>
           <WhoStands here={here} held={held} election={election} />
           <Yours here={here} held={held} election={election} />
@@ -623,7 +637,7 @@ export default async function ItemPage(props: Props) {
       ) : null}
       {can('order') && item.state === 'on' ? <Placed {...editing} /> : null}
       {mayChange || can('order') || can('take-back', item) ? (
-        <Section plain>
+        <Section plain id={isWordless(item) ? PART.words : undefined}>
           {mayChange ? <ChangeForm {...editing} /> : null}
           <Leaves {...editing} />
         </Section>

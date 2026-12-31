@@ -1,8 +1,9 @@
 import type { Filled } from './blanks.ts'
 import { MEMBERSHIP } from './bodies.ts'
 import type { Meeting } from './meetings.ts'
-import { askRules, type FactsFor } from './policy.ts'
+import { askRules, type Answer, type FactsFor } from './policy.ts'
 import type { Site } from './site.ts'
+import type { Question } from './standards.ts'
 import { daysBetween, wallAt } from './times.ts'
 
 /**
@@ -23,9 +24,12 @@ export interface SpendingSaid {
   besides: boolean
 }
 
-const spendingOf = async (site: Site, amount: number, currency: string): Promise<SpendingSaid | undefined> => {
+/** Ask the documents, only to say what they do. Undefined where they can't be read. */
+type Asking = <Of extends Question>(question: Of, facts: FactsFor<Of>) => Promise<Answer<Of> | undefined>
+
+const spendingOf = async (asking: Asking, amount: number, currency: string): Promise<SpendingSaid | undefined> => {
   const ask = async (more: FactsFor<'spending-approval'>) => {
-    const said = await askRules(site, 'spending-approval', { 'expense-cost': amount, ...more }, { purpose: 'Show' })
+    const said = await asking('spending-approval', { 'expense-cost': amount, ...more })
     return said?.answered ? said : undefined
   }
   const first = await ask({})
@@ -47,17 +51,17 @@ const reasonsIn = (said: { answered: boolean; reasons?: Record<string, string> }
 const wanted = (said: { answered: boolean; missing?: string[] } | undefined): string[] => (said?.answered ? (said.missing ?? []) : [])
 
 /** What the document of a project has to say: what one that says nothing yet leaves out. */
-const proposalAsks = async (site: Site): Promise<string[]> => {
-  const parts = wanted(await askRules(site, 'proposals', {}, { purpose: 'Show' })).filter((fact): fact is `answers-${string}` => fact.startsWith('answers-'))
-  return parts.length === 0 ? [] : reasonsIn(await askRules(site, 'proposals', Object.fromEntries(parts.map((part) => [part, false])), { purpose: 'Show' }), parts)
+const proposalAsks = async (ask: Asking): Promise<string[]> => {
+  const parts = wanted(await ask('proposals', {})).filter((fact): fact is `answers-${string}` => fact.startsWith('answers-'))
+  return parts.length === 0 ? [] : reasonsIn(await ask('proposals', Object.fromEntries(parts.map((part) => [part, false]))), parts)
 }
 
 /** What a project needs besides, that nothing was done for yet. */
-const projectAsks = async (site: Site): Promise<string[]> => {
-  const missing = wanted(await askRules(site, 'project-approval', {}, { purpose: 'Show' }))
+const projectAsks = async (ask: Asking): Promise<string[]> => {
+  const missing = wanted(await ask('project-approval', {}))
   // Its proposal is the document, which is asked for by itself.
   const facts = Object.fromEntries(missing.map((fact) => [fact, fact === 'proposal-complete']))
-  return missing.length === 0 ? [] : reasonsIn(await askRules(site, 'project-approval', facts, { purpose: 'Show' }), missing)
+  return missing.length === 0 ? [] : reasonsIn(await ask('project-approval', facts), missing)
 }
 
 export interface EventSaid {
@@ -71,11 +75,11 @@ export interface EventSaid {
 /** What only some events have. */
 const AT_SOME = ['charges-entry', 'alcohol', 'amplified-sound', 'invited-guests']
 
-const eventOf = async (site: Site, days: number | null, isMembers: boolean): Promise<EventSaid | undefined> => {
+const eventOf = async (ask: Asking, days: number | null, isMembers: boolean): Promise<EventSaid | undefined> => {
   const known: FactsFor<'event-approval'> = { ...(days === null ? {} : { 'days-until-event': days }), ...(isMembers ? { 'discussed-at-meeting': true } : {}) }
-  const missing = wanted(await askRules(site, 'event-approval', known, { purpose: 'Show' }))
+  const missing = wanted(await ask('event-approval', known))
   const facts = Object.fromEntries(missing.map((fact) => [fact, fact === 'invited-guests' ? 0 : fact === 'days-until-event' ? 365 : false]))
-  const asks = reasonsIn(await askRules(site, 'event-approval', { ...facts, ...known }, { purpose: 'Show' }), missing)
+  const asks = reasonsIn(await ask('event-approval', { ...facts, ...known }), missing)
   return asks.length > 0 ? { asks, days, more: missing.some((fact) => AT_SOME.includes(fact)) } : undefined
 }
 
@@ -85,6 +89,8 @@ export interface TheySay {
   proposal: string[]
   project: string[]
   event?: EventSaid
+  /** They can't be read just now, so there may be more. */
+  isUnread?: true
 }
 
 /** What they say of one from the three templates that come with the app: what another is about, nothing here knows. An event is so many days from the meeting that decides on it: nobody is told of it before. */
@@ -92,11 +98,17 @@ export const whatTheySay = async (site: Site, { from, blanks }: Pick<Filled, 'fr
   const { day } = wallAt(startsAt, timeZone)
   const amount = blanks.flatMap(({ is }) => (is && 'money' in is && is.money > 0 ? [is] : []))[0]
   const date = blanks.flatMap(({ is }) => (is && 'date' in is ? [is.date] : []))[0]
+  let isUnread = false
+  const ask: Asking = async (question, facts) => {
+    const said = await askRules(site, question, facts, { purpose: 'Show' })
+    isUnread ||= said === undefined
+    return said
+  }
   const [spending, proposal, project, event] = await Promise.all([
-    (from === 'buy' || from === 'project') && amount ? spendingOf(site, amount.money, amount.currency) : undefined,
-    from === 'project' ? proposalAsks(site) : [],
-    from === 'project' ? projectAsks(site) : [],
-    from === 'event' ? eventOf(site, date ? daysBetween(day, date) : null, body === MEMBERSHIP) : undefined,
+    (from === 'buy' || from === 'project') && amount ? spendingOf(ask, amount.money, amount.currency) : undefined,
+    from === 'project' ? proposalAsks(ask) : [],
+    from === 'project' ? projectAsks(ask) : [],
+    from === 'event' ? eventOf(ask, date ? daysBetween(day, date) : null, body === MEMBERSHIP) : undefined,
   ])
-  return spending || proposal.length > 0 || project.length > 0 || event ? { ...(spending ? { spending } : {}), proposal, project, ...(event ? { event } : {}) } : undefined
+  return spending || proposal.length > 0 || project.length > 0 || event || isUnread ? { ...(spending ? { spending } : {}), proposal, project, ...(event ? { event } : {}), ...(isUnread ? { isUnread } : {}) } : undefined
 }

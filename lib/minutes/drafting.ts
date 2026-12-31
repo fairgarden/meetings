@@ -5,8 +5,8 @@ import type { Filled } from '../blanks.ts'
 import type { Around } from '../in-words.ts'
 import { isTalk, purposeOf, type Effect } from '../kinds.ts'
 import { candidatesOf, countOfElection, elected, seatsLeft } from '../live/electing.ts'
-import { isBecause } from '../live/kinds.ts'
-import { answersTo, isMain, isOfficer, quorumOf, type Ballot, type Held, type HeldMotion } from '../live/held.ts'
+import { isBecause, withWhatCame } from '../live/kinds.ts'
+import { answersTo, isMain, quorumOf, type Ballot, type Held, type HeldMotion } from '../live/held.ts'
 import type { Attendee, File, Item } from '../meetings.ts'
 import { isDay } from '../times.ts'
 import { rulesOf, type MotionKind } from '../order/motions.ts'
@@ -83,7 +83,7 @@ const nameOf = ({ attendees }: Pick<Held, 'attendees'>, account: string): string
 const moverOf = (held: Held, { mover, moverName, fromCommittee }: HeldMotion): Somebody | null => (moverName ? { name: moverName } : mover ? { name: nameOf(held, mover) } : fromCommittee ? { name: fromCommittee } : null)
 
 /** What was adopted about it that took it from before the meeting: the two were over at one moment. */
-const disposedBy = ({ motions }: Pick<Held, 'motions'>, motion: HeldMotion): HeldMotion | undefined =>
+export const disposedBy = ({ motions }: Pick<Held, 'motions'>, motion: HeldMotion): HeldMotion | undefined =>
   motions.findLast((one) => one.id !== motion.id && DISPOSES.has(one.kind) && one.item === motion.item && one.state === 'decided' && one.decidedAt?.getTime() === motion.decidedAt?.getTime() && one.nth > motion.nth)
 
 const endOf = (held: Held, motion: HeldMotion): End => {
@@ -96,6 +96,7 @@ const endOf = (held: Held, motion: HeldMotion): End => {
     // One that the chair had come up next has no motion that says so.
     ...(outcome === 'postponed' ? { until: by?.until ?? 'next' } : {}),
     ...(by?.kind === 'object-to-considering' ? { isRefused: true } : {}),
+    ...(outcome === 'not-yet' ? { unmet: motion.unmet ?? [] } : {}),
   }
 }
 
@@ -200,7 +201,7 @@ const saidElection = (held: Held, item: Item): SaidElection | null => {
 const saidMinutes = (item: Item, titles: ReadonlyMap<string, string>): SaidMinutes => ({
   said: 'minutes',
   of: item.minutesOf,
-  corrections: item.corrections.flatMap(({ words, about, end }) => (end === 'agreed' || end === 'voted' ? [{ words, about: about === null ? null : (titles.get(about) ?? null), end }] : [])),
+  corrections: item.corrections.flatMap(({ about, end, ...one }) => (end === 'agreed' || end === 'voted' ? [{ words: withWhatCame(one), about: about === null ? null : (titles.get(about) ?? null), end }] : [])),
 })
 
 /** Of what another body asked of this one: what that was, and what they found out, or how the work stood. */
@@ -264,7 +265,8 @@ export const minutesOf = (held: Held, around: AroundMinutes): Minutes => {
   const there = attendees.filter(wasThere)
   const voting = there.filter(({ votes }) => votes)
   const guests = there.filter(({ votes }) => !votes)
-  const quorum = quorumOf(held, isOfficer)
+  const quorum = quorumOf(held)
+  const byCall = there.some(({ status }) => status === 'online')
   const parts = piecesOf(held, around).map(({ section, entries }) => ({ section, entries: entries.filter(hasSaid) }))
   const isSaid = new Set(parts.flatMap(({ entries }) => entries.map(({ id }) => id)))
   const named = (those: readonly Attendee[]) => those.flatMap(({ name }) => name ?? [])
@@ -279,13 +281,14 @@ export const minutesOf = (held: Held, around: AroundMinutes): Minutes => {
     startedAt: meeting.startedAt?.toISOString() ?? null,
     adjournedAt: meeting.adjournedAt?.toISOString() ?? null,
     place: meeting.place,
-    byCall: there.some(({ status }) => status === 'online'),
+    byCall,
     chair: officer(held, meeting.chair),
     secretary: officer(held, meeting.secretary),
     there: voting.length,
     online: voting.filter(({ status }) => status === 'online').length,
+    ...(byCall && meeting.quorumSeen?.elsewhere ? { elsewhere: meeting.quorumSeen.elsewhere } : {}),
     guests: guests.length,
-    quorum: quorum ? { needed: quorum.needed, isEnough: meeting.quorumSeen?.had === true || quorum.enough === true } : null,
+    quorum: quorum ? { needed: quorum.needed, isEnough: meeting.quorumSeen?.had === true || quorum.enough === true, ...(quorum.outOfReach?.needed === null ? { never: true as const } : {}) } : null,
     names: around.listNames ? { voting: named(voting), guests: named(guests), nameless: there.filter(({ name }) => name === null).length } : null,
     opening: held.motions.filter((motion) => motion.item === null && isIn(motion)).map((motion) => saidMotion(held, motion)),
     parts: parts.filter(({ entries }) => entries.length > 0),

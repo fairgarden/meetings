@@ -2,10 +2,10 @@ import { z } from 'zod'
 import { ifAtAll } from '../asking.ts'
 import { holdersOf, type Holder } from '../holders.ts'
 import { countOfElection, type Counted } from '../live/electing.ts'
-import { isOfficer, quorumOf, type Ballot, type Held } from '../live/held.ts'
+import { quorumOf, type Ballot, type Held } from '../live/held.ts'
 import { wayOf, type Way } from '../order/elections.ts'
 import { allows, termsIn } from '../planning-rules.ts'
-import { askRules, type Permission, type Purpose } from '../policy.ts'
+import { askRules, type Answer, type FactsFor, type Permission, type Purpose } from '../policy.ts'
 import type { Site } from '../site.ts'
 import { addDays } from '../times.ts'
 import type { Election } from './planning.ts'
@@ -60,6 +60,7 @@ export const termEnds = (from: string, years: number): string => {
 export interface May {
   /** Null where nobody can tell from what is known here, and somebody has to say. */
   mayServe: boolean | null
+  /** Why not, in the documents' words; and where nobody can tell, what they ask that nobody here knows of them. */
   whyNot: string | null
 }
 
@@ -69,6 +70,25 @@ export const mayFrom = (answer: ({ answered: boolean } & Partial<Permission>) | 
   if (answer.allow) return { mayServe: true, whyNot: null }
   const because = Object.values(answer.reasons ?? {}).join(' ') || null
   return { mayServe: answer.missing?.length ? null : false, whyNot: because }
+}
+
+/** More of anything than a document asks for. */
+const MANY = 1_000_000
+/**
+ * The same with what the documents ask that nobody here knows, in their words,
+ * for whoever has to say: how long somebody has been a member, or how many
+ * terms they had. They give reasons only once nothing is missing, and nobody
+ * here knows which way each of it is wrong, or whether it is a number: it is
+ * asked about somebody of each kind.
+ */
+const withWhatTheyAsk = async <Of extends 'holding-office' | 'directorship'>(site: Site, question: Of, facts: FactsFor<Of>, answer: Answer<Of> | undefined): Promise<May> => {
+  const its = mayFrom(answer)
+  const missing = answer?.answered ? (answer as Permission).missing : undefined
+  if (its.mayServe !== null || its.whyNot !== null || !missing?.length) return its
+  const all = (is: boolean | number) => Object.fromEntries(missing.map((fact) => [fact, is]))
+  const somebody = [...[false, true, 0, MANY].map(all), ...missing.flatMap((fact) => [false, true].map((is) => ({ ...all(!is), [fact]: is })))]
+  const said = await Promise.all(somebody.map((one) => askRules(site, question, { ...facts, ...one } as FactsFor<Of>, { purpose: 'Show' })))
+  return { mayServe: null, whyNot: [...new Set(said.flatMap((one) => (one?.answered ? Object.values((one as Permission).reasons ?? {}) : [])))].join(' ') || null }
 }
 
 /** Who holds what now. Once for several people, and undefined where it can't be asked. */
@@ -85,9 +105,10 @@ export const mayServe = async (
 ): Promise<May> => {
   const isOffice = sits.includes('officers')
   if (!isOffice && !sits.includes('board')) return { mayServe: true, whyNot: null }
-  if (!isOffice) return mayFrom(await askRules(site, 'directorship', {}, { purpose }))
+  if (!isOffice) return withWhatTheyAsk(site, 'directorship', {}, await askRules(site, 'directorship', {}, { purpose }))
   const theirs = account === null || !holders ? undefined : holders.filter((one) => one.account === account && one.position.id !== position)
-  return mayFrom(await askRules(site, 'holding-office', { ...(theirs ? { 'holds-another-office': theirs.some((one) => officers.has(one.position.id)) } : {}), ...(votes === true ? { 'in-good-standing': true } : {}) }, { purpose }))
+  const facts = { ...(theirs ? { 'holds-another-office': theirs.some((one) => officers.has(one.position.id)) } : {}), ...(votes === true ? { 'in-good-standing': true } : {}) }
+  return withWhatTheyAsk(site, 'holding-office', facts, await askRules(site, 'holding-office', facts, { purpose }))
 }
 
 /** What a ballot of an election comes to: by the documents, where they say who has enough, and else by the book. */
@@ -95,13 +116,15 @@ export interface Came extends Counted {
   /** What the documents say of somebody not having enough, or of what they would have to know. */
   because: string[]
   inDocuments: boolean
+  /** They could not be read, so it is by the book. */
+  unread?: true
 }
-export const comesOfElection = async (site: Site, held: Held, ballot: Ballot, way: Pick<Way, 'runoff'>, may: Readonly<Record<string, boolean>> = {}): Promise<Came> => {
+export const comesOfElection = async (site: Site, held: Held, ballot: Ballot, way: Pick<Way, 'runoff'>, may: Readonly<Record<string, boolean>> = {}, quorum = quorumOf(held)?.enough !== false): Promise<Came> => {
   const byBook = countOfElection(held, ballot, held.counts, way, { may })
-  const quorum = quorumOf(held, isOfficer)?.enough !== false
   const most = Math.max(0, ...byBook.tally.map(({ votes }) => votes))
   const enough: Record<string, boolean> = {}
   const because = new Set<string>()
+  let isUnread = false
   for (const { id, votes, isOut, candidate } of byBook.tally) {
     if (isOut || votes === 0) continue
     const isMost = votes === most && byBook.tally.filter((one) => one.votes === most).length === 1
@@ -111,6 +134,7 @@ export const comesOfElection = async (site: Site, held: Held, ballot: Ballot, wa
       { 'candidate-may-serve': true, nominated: candidate !== undefined, 'quorum-present': quorum, 'secret-ballot': ballot.method !== 'hands', 'candidate-votes': votes, 'votes-cast': ballot.cast ?? 0, 'most-votes': isMost },
       { purpose: 'Show' }
     )
+    if (answer === undefined) isUnread = true
     if (!answer?.answered) continue
     const reasons = Object.values(answer.reasons ?? {})
     // For several seats at once "more than anybody else" says nothing of the second: there the book is gone by.
@@ -119,5 +143,5 @@ export const comesOfElection = async (site: Site, held: Held, ballot: Ballot, wa
     if (!answer.allow && votes >= byBook.needed) for (const reason of reasons) because.add(reason)
   }
   const isSaid = Object.keys(enough).length > 0
-  return { ...(isSaid ? countOfElection(held, ballot, held.counts, way, { may, enough }) : byBook), because: [...because], inDocuments: isSaid }
+  return { ...(isSaid ? countOfElection(held, ballot, held.counts, way, { may, enough }) : byBook), because: [...because], inDocuments: isSaid, ...(isUnread ? { unread: true as const } : {}) }
 }

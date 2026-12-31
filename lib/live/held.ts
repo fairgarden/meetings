@@ -1,4 +1,5 @@
 import { decidesAmendments } from '../amendments.ts'
+import { MEMBERSHIP } from '../bodies.ts'
 import { isOfBylaws, tiesOf } from '../decisions/ties.ts'
 import { effectOf } from '../effects.ts'
 import { isReported, type Effect } from '../kinds.ts'
@@ -46,8 +47,8 @@ export interface Held {
 /** In the room, or on the call. */
 export const isThere = ({ status }: Pick<Attendee, 'status'>): boolean => status === 'here' || status === 'online'
 
-/** Whoever is something in the organization, as the list has them: an officer, where the documents ask for some of those. */
-export const isOfficer = ({ positions }: Pick<Attendee, 'positions'>): boolean => positions.length > 0
+/** Whether somebody is one of those whom the documents ask for some of: an officer, or of the members' meetings somebody on the executive committee, by the positions that sit on that. Of a meeting from before those were written down, it is whoever has any position. */
+export const countsAs = ({ quorumSeen }: Pick<Meeting, 'quorumSeen'>, { positions }: Pick<Attendee, 'positions'>): boolean => positions.some((one) => quorumSeen?.sits?.includes(one) ?? true)
 
 /** Who waits to be called on, each once and in the order they raised their hand, and whether they have a motion to make. */
 export const inLine = ({ hands }: Pick<Held, 'hands'>): { account: string; hasMotion: boolean }[] =>
@@ -72,7 +73,32 @@ export const wouldChange = ({ items }: Pick<Held, 'items'>, { isItems, item, kin
   return its ? effectOf(its) : null
 }
 
+/** Whether those are of the executive committee, and not of the officers. */
+export const isOfExecutive = ({ meeting: { body, quorumSeen } }: Pick<Held, 'meeting'>): boolean => body === MEMBERSHIP && quorumSeen?.sits !== undefined
+
+/** How many of the members made no account yet, and aren't written down here by their name either: nobody can say here who they are. */
+export const withoutAccounts = ({ meeting: { withoutAccount }, attendees }: Pick<Held, 'meeting' | 'attendees'>): number => Math.max(0, withoutAccount - attendees.filter(({ votes, account }) => votes && account === null).length)
+/** How many could vote, here or not. Those are members as anybody is, for what the documents ask of how many there are. */
+export const couldVote = (held: Pick<Held, 'meeting' | 'attendees'>): number => held.attendees.filter(({ votes }) => votes).length + withoutAccounts(held)
+
+/** How many members there are, with those who have no vote, and with whoever is suspended, as far as anybody has said how many those are. Whoever has left is none any more, and a name that was written down by hand is one where they vote. */
+export const allOf = (held: Pick<Held, 'meeting' | 'attendees'>): number => held.attendees.filter(({ onBody, votes }) => onBody === true || (onBody === null && votes)).length + withoutAccounts(held) + (held.meeting.suspended ?? 0)
+
+/** Why nothing can be decided at a meeting, whoever comes to it. */
+export interface OutOfReach {
+  /** How many there would have to be. Null where it isn't that there are too few of them. */
+  needed: number | null
+  /** How many there are who could vote. */
+  voters: number
+  /** What the documents say of it, in their words. */
+  because: string[]
+}
+/** The same by how many it takes, and what was said of that. Null where enough can come. */
+export const reachOfQuorum = ({ needed, never, besides = [] }: { needed: number; never?: true; besides?: string[] }, voters: number): OutOfReach | null => (never || needed > voters ? { needed: never ? null : needed, voters, because: besides } : null)
+
 export interface Quorum {
+  /** Not even everybody is enough. */
+  outOfReach: OutOfReach | null
   present: number
   needed: number
   /** Null until the roll is called: nobody knows yet who is there. */
@@ -80,15 +106,18 @@ export interface Quorum {
 }
 
 /** Whether enough are there. Undefined where nobody has worked out how many that is. */
-export const quorumOf = ({ meeting, attendees, sections, items }: Pick<Held, 'meeting' | 'attendees' | 'sections' | 'items'>, isOfficer: (one: Attendee) => boolean = () => false): Quorum | undefined => {
+export const quorumOf = ({ meeting, attendees, sections, items }: Pick<Held, 'meeting' | 'attendees' | 'sections' | 'items'>): Quorum | undefined => {
   if (meeting.quorum === null) return undefined
   const there = attendees.filter((one) => one.votes && isThere(one))
   const steps = stepsOf({ sections, items })
   const at = steps.indexOf(meeting.step as never)
   const isCalled = attendees.every(({ markedAt }) => markedAt !== null) || at > steps.indexOf('roll') || meeting.step === 'next' || meeting.step === 'closed'
   const officers = meeting.quorumSeen?.officers ?? 0
-  const enough = there.length >= meeting.quorum && (officers === 0 || there.filter(isOfficer).length >= officers)
-  return { present: there.length, needed: meeting.quorum, enough: isCalled || enough ? enough : null }
+  const its = { present: there.length, needed: meeting.quorum }
+  const outOfReach = reachOfQuorum({ ...meeting.quorumSeen, needed: meeting.quorum }, couldVote({ meeting, attendees }))
+  if (outOfReach) return { ...its, enough: false, outOfReach }
+  const enough = there.length >= meeting.quorum && (officers === 0 || there.filter((one) => countsAs(meeting, one)).length >= officers)
+  return { ...its, enough: isCalled || enough ? enough : null, outOfReach }
 }
 
 /** Who a vote is of: whoever is there and has one. */
@@ -141,8 +170,12 @@ export const isOfDocuments = ({ items }: Pick<Held, 'items'>, { kind, bylaws, is
 export const isToChangeThem = (held: Pick<Held, 'items'> & { meeting: Pick<Meeting, 'body'> }, motion: Parameters<typeof isOfDocuments>[1]): boolean => decidesAmendments(held.meeting.body) && isOfDocuments(held, motion)
 /** What vote it takes, by the documents where they ask for another one than the book. By the book, one that changes them takes two-thirds. */
 export const takesOf = (held: Parameters<typeof isToChangeThem>[0], motion: Pick<HeldMotion, 'kind' | 'takes' | 'bylaws' | 'isItems' | 'item'> & Partial<Pick<HeldMotion, 'recommends'>>): Takes => motion.takes ?? (isToChangeThem(held, motion) ? 'two-thirds' : rulesOf(motion.kind).takes)
-/** Whether it is only voted on in a way that says how many there were for it: nobody can hear two-thirds, and whoever puts the change into force is told. */
-export const mustCount = isToChangeThem
+/** Whether it is only voted on in a way that says how many there were for it, whatever it takes: procedure is told the numbers of a vote on a draft. */
+export const isTold = (held: Pick<Held, 'items'> & { meeting: Pick<Meeting, 'body'> }, motion: Pick<HeldMotion, 'kind' | 'isItems' | 'item'> & Partial<Pick<HeldMotion, 'recommends'>>): boolean =>
+  decidesAmendments(held.meeting.body) && isMain(motion.kind) && !motion.recommends && changeOf(held, motion) !== undefined
+
+/** Whether it was voted on here, and can be once more: also what has the votes, and doesn't count yet. */
+export const canReconsider = ({ state, outcome }: Pick<HeldMotion, 'state' | 'outcome'>): boolean => state === 'decided' && (outcome === 'adopted' || outcome === 'lost' || outcome === 'not-yet')
 
 /** What can be moved now depends on. `onTable` is whether something was laid on the table at the last meeting. */
 export const nowOf = (held: Held, { quorum, onTable = false }: { quorum?: Quorum; onTable?: boolean } = {}): Now => {
@@ -156,7 +189,7 @@ export const nowOf = (held: Held, { quorum, onTable = false }: { quorum?: Quorum
     ruled: isJustNow && last.kind === 'point-of-order',
     voted: isJustNow && rulesOf(last.kind).takes !== 'chair',
     tabled: onTable || held.items.some(({ outcome }) => outcome === 'tabled'),
-    decided: held.motions.some(({ state, outcome }) => state === 'decided' && (outcome === 'adopted' || outcome === 'lost')),
+    decided: held.motions.some(canReconsider),
     quorum: quorum?.enough !== false,
   }
 }
@@ -165,9 +198,11 @@ export const nowOf = (held: Held, { quorum, onTable = false }: { quorum?: Quorum
 const itsItem = ({ items }: Pick<Held, 'items'>, { isItems, item }: Pick<HeldMotion, 'isItems' | 'item'>): Item | undefined => (isItems ? items.find(({ id }) => id === item) : undefined)
 
 /** Why something can't be moved: by the book, as nobody can have the words before the meeting read otherwise, or as it is for this body to say something of, and not to change or send on. What is sent to committees is a list, and not a sentence to change. */
-export type WhyNotNow = NotNow | 'words-stand' | 'was-asked' | 'is-work'
+export type WhyNotNow = NotNow | 'never-enough' | 'words-stand' | 'was-asked' | 'is-work'
 export const whyNotNow = (held: Held, kind: MotionKind, now: Now): WhyNotNow | undefined => {
   const why = notNow(kind, now)
+  // Too few would be there though everybody came, so nobody is to wait for more.
+  if (why === 'no-quorum' && quorumOf(held)?.outOfReach) return 'never-enough'
   if (why || (kind !== 'amend' && kind !== 'refer')) return why
   const top = topOf(held.motions)
   const its = top && itsItem(held, top)

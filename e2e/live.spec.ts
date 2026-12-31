@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { changesAt, SHORT_CHANGES } from './changes'
-import { about, begun, BENCHES, callRoll, goTo, heading, noErrors, onTo, openScreen, press, SEEDS, typeOn } from './held'
+import { about, begun, BENCHES, callRoll, end, goTo, heading, noErrors, onTo, openScreen, press, SEEDS, tick, typeOn } from './held'
 import { MOCK_ID } from './sign-in'
-import { as, button, fits, PHONE, RUN, sectionOf, title } from './steps'
+import { as, button, fits, inDays, isTaken, PHONE, RUN, sectionOf, title, withLetters } from './steps'
+import { MOST_OF_ALL, RULE } from './votes'
 
 /** A meeting while it is held: by whoever keeps it, on everybody's phone, and on the screen in the room. */
 
@@ -287,6 +288,188 @@ const putChange = async (keep: Page, what: string) => {
   await expect(button(keep, 'Put It to a Vote')).toBeVisible()
 }
 
+test('holds a change to the bylaws to what our documents ask, so that two to one is not enough, and says why', async ({ browser }) => {
+  test.setTimeout(120_000)
+  const what = `How a plot is given ${RUN}`
+  const texts = [{ title: 'Section 4.1: Plots', before: 'A plot is given in the order of the list.', after: 'A plot is given in the order of the list, and to a neighbor first.' }]
+  const asked = { bylaws: true, wordForWord: true, heldTo: ['bylaws'], noticedOn: inDays(-30), voteFrom: inDays(-16) }
+  expect((await fetch(`${MOCK_ID}/test/draft?name=three-quarters-${RUN}`, { method: 'POST', body: JSON.stringify({ title: what, texts, ...asked }) })).status).toBe(200)
+  const keep = await as(browser, 'ben')
+  const code = await begun(keep, { name: `Three-quarters ${RUN}`, items: [BENCHES], changes: [what] })
+  const [room, dan] = [await as(browser, 'ana'), await as(browser, 'dan', PHONE)]
+  await goTo(room, `/${code}/screen`)
+  await goTo(dan, `/${code}/live`)
+
+  // It is said before anybody votes, to whoever keeps the meeting, to the room, and on every phone.
+  await putChange(keep, what)
+  for (const page of [keep, room, dan]) await expect(page.getByText(RULE, { exact: false }).filter({ visible: true }).first()).toBeVisible()
+  await keep.getByRole('radio', { name: 'Counted' }).check({ force: true })
+  await press(keep, 'Put It to a Vote')
+  await keep.getByLabel('For', { exact: true }).fill('2')
+  await keep.getByLabel('Against', { exact: true }).fill('1')
+  await expect(keep.getByText('2 for and 1 against: it is not adopted.')).toBeVisible()
+  await expect(keep.getByText(`By our documents. ${RULE}`)).toBeVisible()
+  await expect(button(keep, 'Adopted')).toBeDisabled()
+  await press(keep, 'Not Adopted')
+  await expect(room.getByText('Not adopted', { exact: true })).toBeVisible()
+  await expect(dan.getByText('Not adopted', { exact: true }).first()).toBeVisible()
+  for (const page of [keep, room, dan]) await expect(page.getByText(/By Robert’s Rules/)).toHaveCount(0)
+
+  // Three to one is just enough.
+  await button(keep, 'Undo: the result').click()
+  await keep.getByLabel('For', { exact: true }).fill('3')
+  await keep.getByLabel('Against', { exact: true }).fill('1')
+  await expect(keep.getByText('3 for and 1 against: it is adopted.')).toBeVisible()
+  await press(keep, 'Adopted')
+  await expect(room.getByText('Adopted', { exact: true })).toBeVisible()
+  // And it isn't in force by that.
+  await expect(keep.getByText('The change is not in force yet. An officer puts it into force in Procedure.')).toBeVisible({ timeout: 20_000 })
+  await expect(keep.getByRole('link', { name: 'Open in Procedure' })).toHaveAttribute('href', new RegExp(`/drafts/three-quarters-${RUN}$`))
+})
+
+test('counts whoever is suspended where our documents go by all the members, once somebody says how many they are', async ({ browser }) => {
+  const keep = await as(browser, 'ben')
+  // Later than any other of the members', whatever is held meanwhile in the other files: one that is open would have these minutes to approve.
+  const code = await begun(keep, { name: `All of us ${RUN}`, items: [['The treasurer', 'Cleo be removed as treasurer.']], minutes: 57 })
+  await press(keep, 'It Was Moved')
+  await press(keep, 'Somebody Seconds It')
+  // Of a motion that is about nobody's office nothing is said of it.
+  const box = keep.getByLabel('How many members are suspended?')
+  await expect(button(keep, 'Put It to a Vote')).toBeVisible()
+  await expect(box).toHaveCount(0)
+  await keep.getByRole('link', { name: 'What Does It Change?' }).click()
+  await keep.getByRole('link', { name: 'Change Who Does What' }).click()
+  await keep.getByRole('link', { name: 'Somebody Is Removed From a Position' }).click()
+  await keep.getByRole('radio', { name: 'Treasurer' }).click()
+  await keep.getByLabel('Who is it about?').fill('Cleo M.')
+  await keep.keyboard.press('Escape')
+  await press(keep, 'Choose This')
+  await expect(keep.getByText('isn’t among the 9 this page counts. Write down how many are suspended, or 0.', { exact: false })).toBeVisible()
+  await expect(keep.getByText('More than half of all 9 members have to vote for it: 5 or more.', { exact: false })).toBeVisible()
+  await fits(keep)
+
+  // Five of nine are more than half of them, and of eleven they aren't: what was typed is held against that by itself.
+  await keep.getByRole('radio', { name: 'Counted' }).check({ force: true })
+  await press(keep, 'Put It to a Vote')
+  // It is as many however many vote, so nobody is told otherwise: here, on the screen, or on a phone.
+  const all = [keep, await as(browser, 'dan'), await as(browser, 'ana', PHONE)] as const
+  await goTo(all[1], `/${code}/screen`)
+  await goTo(all[2], `/${code}/live`)
+  const reads = async (sentence: string) => {
+    for (const page of all) {
+      await expect(page.getByText(sentence, { exact: false }).filter({ visible: true }).first()).toBeVisible()
+      await expect(page.getByText(/If all \d+ of us vote|if everybody votes/)).toHaveCount(0)
+    }
+  }
+  await reads('More than half of all 9 members have to vote for it: 5 or more.')
+  await keep.getByLabel('For', { exact: true }).fill('5')
+  await keep.getByLabel('Against', { exact: true }).fill('0')
+  await expect(keep.getByText('5 for and 0 against: it is adopted.')).toBeVisible()
+  await box.fill('2')
+  await press(keep, 'Save')
+  await reads('More than half of all 11 members have to vote for it: 6 or more.')
+  await expect(keep.getByText('Our documents count all 11 members for this, with those who can’t vote. 2 of them are suspended.')).toBeVisible()
+  await expect(keep.getByText('5 for and 0 against: it is not adopted.')).toBeVisible()
+  await expect(keep.getByText(`By our documents. ${MOST_OF_ALL}`)).toBeVisible()
+  await expect(button(keep, 'Adopted')).toBeDisabled()
+  await expect(box).toBeHidden()
+  // It was one, and that is put right.
+  await button(keep, 'Fix How Many Are Suspended').click()
+  await box.fill('0')
+  await press(keep, 'Save')
+  await expect(keep.getByText('Nobody is suspended.', { exact: false })).toBeVisible()
+  await press(keep, 'Adopted')
+  await expect(keep.getByText('Adopted', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+
+  // Two of them were after all, as somebody finds out who writes the minutes: with the same votes it was lost.
+  await end(keep)
+  await goTo(keep, `/${code}/minutes/edit`)
+  await keep.getByText('Which motions are in it').first().click()
+  await keep.getByRole('link', { name: 'Correct What Happened' }).filter({ visible: true }).nth(1).click()
+  await title(keep, 'Correct what happened')
+  const many = keep.getByLabel('Members who were suspended then')
+  await expect(many).toHaveValue('0')
+  await many.fill('2')
+  await keep.getByLabel('Why you change it').fill('Two were suspended in the spring.')
+  await press(keep, 'Save the Correction')
+  const read = keep.getByRole('checkbox', { name: 'I have read that, and want it saved like this' })
+  await expect(read).toHaveAccessibleDescription(/It was lost, and not adopted\./)
+  await fits(keep)
+  await tick(read)
+  await press(keep, 'Save the Correction')
+  await title(keep, 'Write the minutes')
+  await expect(keep.getByText('Lost. 5 for, 0 against.', { exact: true }).first()).toBeVisible()
+})
+
+for (const { what, body, counts } of [
+  { what: 'the members', body: 'membership', counts: { yes: '5', no: '1' } },
+  { what: 'the board', body: 'board', counts: { yes: '3', no: '1' } },
+] as const)
+  test(`has a vote of ${what} held to the end where our documents ask for something that no page has words for`, async ({ browser }) => {
+    const keep = await as(browser, 'ben')
+    const code = await begun(keep, { name: `Asked for ${body} ${RUN}`, items: [BENCHES], body })
+    await goTo(keep, `/${code}/keep/motion/rescind`)
+    await keep.getByLabel('What should be done?').fill('the shed stay as it is.')
+    await press(keep, 'Put It on the Screen')
+    const [second, vote] = [button(keep, 'Somebody Seconds It'), button(keep, 'Put It to a Vote')]
+    await expect(second.or(vote).first()).toBeVisible()
+    if (!(await vote.isVisible())) await press(keep, 'Somebody Seconds It')
+    const says = keep.getByText('Our documents ask for something that this page can’t work out. The vote goes by Robert’s Rules. One of our rules asks for something that this page can’t tell it: “money in the budget”. Whoever keeps our documents can change that rule.', { exact: false })
+    await expect(says).toBeVisible()
+    await keep.reload()
+    await expect(says).toBeVisible()
+    await keep.getByRole('radio', { name: 'Counted' }).check({ force: true })
+    await press(keep, 'Put It to a Vote')
+    await keep.getByLabel('For', { exact: true }).fill(counts.yes)
+    await keep.getByLabel('Against', { exact: true }).fill(counts.no)
+    await expect(keep.getByText(`${counts.yes} for and ${counts.no} against: it is adopted.`)).toBeVisible()
+    await expect(keep.getByText('“money in the budget”', { exact: false })).toBeVisible()
+    await press(keep, 'Adopted')
+    await expect(keep.getByText('Adopted', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  })
+
+test('has the roll called where our documents ask for something that no page has words for', async ({ browser }) => {
+  const keep = await as(browser, 'ben')
+  const code = await about(keep, { name: `Asked at the roll ${RUN}`, items: [BENCHES], body: 'executive' })
+  await goTo(keep, `/${code}/keep`)
+  await press(keep, 'Open the Meeting')
+  for (let steps = 0; steps < 3; steps += 1) await press(keep, 'Next')
+  const says = keep.getByText('Our documents ask for something that this page can’t work out, so this is more than half of those who have a vote. One of our rules asks for something that this page can’t tell it: “money in the budget”.', { exact: false })
+  await expect(says).toBeVisible()
+  await callRoll(keep)
+  await expect(says).toBeVisible()
+  await goTo(keep, `/${code}/keep/people`)
+  await expect(says).toBeVisible()
+  await goTo(keep, `/${code}/keep`)
+  await onTo(keep, 'Benches')
+})
+
+test('has each answer at the roll whole on a phone, also with text twice as large', async ({ browser }) => {
+  const keep = await withLetters(await as(browser, 'ben', PHONE), 32)
+  const code = await about(keep, { name: `Large at the roll ${RUN}`, items: [BENCHES] })
+  await goTo(keep, `/${code}/keep`)
+  await press(keep, 'Open the Meeting')
+  for (let steps = 0; steps < 3; steps += 1) await press(keep, 'Next')
+  // All at one moment: a page whose letters change goes on moving for a while.
+  const placesAt = async (size: number) => {
+    await withLetters(keep, size)
+    return button(keep, 'Absent').first().locator('..').evaluate((all) => [...all.children].map((one) => one.getBoundingClientRect()).map(({ x, y, width }) => ({ x, y, width })))
+  }
+  for (const size of [32, 24, 16]) {
+    const places = await placesAt(size)
+    expect(places).toHaveLength(4)
+    for (const { x, width } of places) {
+      expect(x, `${size}`).toBeGreaterThanOrEqual(0)
+      expect(x + width, `${size}`).toBeLessThanOrEqual(320)
+    }
+    // Two by two, or one under the other: never three and one.
+    const rows = Map.groupBy(places, ({ y }) => Math.round(y))
+    expect([4, 2], `${size}`).toContain(rows.size)
+    expect(new Set([...rows.values()].map((row) => row.length)).size, `${size}`).toBe(1)
+  }
+  await fits(keep)
+})
+
 test('has every word of a short change to the documents on the screen for as long as it is before the meeting', async ({ browser }) => {
   test.setTimeout(240_000)
   const kinds = Object.entries({ ...SHORT_CHANGES, ...changesAt() })
@@ -307,14 +490,15 @@ test('has every word of a short change to the documents on the screen for as lon
       await room.setViewportSize({ width, height })
       for (const title of titles) await expect(room.getByText(title), `${when} at ${width}`).toBeInViewport({ ratio: 1 })
       await expect(room.locator('ins, del').last(), `${when} at ${width}`).toBeInViewport({ ratio: 1 })
-      const seen = await room.evaluate(() => {
+      const look = () => room.evaluate(() => {
         const { scrollHeight, clientHeight } = document.documentElement
         // One that is as wide has letters as large, however high it is.
         const high = Math.min(innerHeight, (innerWidth * 9) / 16)
         return { below: scrollHeight - clientHeight, part: parseFloat(getComputedStyle(document.querySelector('ins, del')!).fontSize) / high }
       })
-      expect(seen.below, `${when} at ${width}`).toBe(0)
-      expect(seen.part, `${when} at ${width}`).toBeGreaterThan(1 / 32)
+      // It looks at itself again once the window is another.
+      await expect.poll(async () => (await look()).below, `${when} at ${width}`).toBe(0)
+      expect((await look()).part, `${when} at ${width}`).toBeGreaterThan(1 / 32)
     }
   }
   for (const [kind, texts] of kinds) {
@@ -433,6 +617,7 @@ test('says when a press has no answer, keeps the notes meanwhile, and does nothi
   /** The one that was pressed says so, and nothing moves for that. */
   const presses = async (page: Page, name: string) => {
     const [one, pressed] = [button(page, name).first(), page.getByRole('button', { name: new RegExp(`^${name} ?…$`) })]
+    await isTaken(one)
     await one.scrollIntoViewIfNeeded()
     const was = await one.boundingBox()
     await one.click()
@@ -500,7 +685,7 @@ test('has room on a phone for what somebody types with its keyboard open', async
   await keep.setViewportSize({ width: 390, height: 420 })
   await notes.scrollIntoViewIfNeeded()
   await typeOn(notes, 'Two of us would pay for one.')
-  expect(await inView(notes)).toEqual({ isIn: true, isFree: true })
+  await expect.poll(() => inView(notes)).toEqual({ isIn: true, isFree: true })
   await fits(keep)
 
   await keep.getByRole('link', { name: 'A Motion Was Made' }).click()
@@ -510,7 +695,7 @@ test('has room on a phone for what somebody types with its keyboard open', async
   await expect(amount).toHaveAttribute('inputmode', 'decimal')
   await amount.fill('60')
   await amount.scrollIntoViewIfNeeded()
-  expect((await amount.boundingBox())!.y).toBeLessThan(420)
+  await expect.poll(async () => (await amount.boundingBox())!.y).toBeLessThan(420)
   await fits(keep)
   await keep.setViewportSize({ width: 390, height: 844 })
   await press(keep, 'Put It on the Screen')

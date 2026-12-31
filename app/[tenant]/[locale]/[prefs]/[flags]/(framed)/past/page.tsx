@@ -37,7 +37,7 @@ async function One({ one: { meeting, name, whose, minutes, decided, found }, tim
   const { code, startedAt, startsAt } = meeting
   const at = startedAt ?? startsAt
   const list = (outcome: string) => decided.filter((one) => one.outcome === outcome && one.elected.length === 0).map(({ title }) => title)
-  const [adopted, lost] = [list('adopted'), list('lost')]
+  const [adopted, notYet, lost] = [list('adopted'), list('not-yet'), list('lost')]
   const all = new Intl.ListFormat(locale)
   const elected = await Promise.all(decided.flatMap((one) => (one.elected.length > 0 ? [LocalePast.ElectedTo.text({ names: all.format(one.elected), position: one.title }, { locale })] : [])))
   return (
@@ -69,6 +69,11 @@ async function One({ one: { meeting, name, whose, minutes, decided, found }, tim
           {elected.length > 0 ? (
             <IndexRowDek>
               <LocalePast.Elected what={elected.join('; ')} />
+            </IndexRowDek>
+          ) : null}
+          {notYet.length > 0 ? (
+            <IndexRowDek>
+              <LocalePast.NotYet what={notYet.join('; ')} />
             </IndexRowDek>
           ) : null}
           {lost.length > 0 ? (

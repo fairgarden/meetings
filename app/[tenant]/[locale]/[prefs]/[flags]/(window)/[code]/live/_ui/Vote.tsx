@@ -5,11 +5,12 @@ import type from '@fairgarden/design/utils/type.module.css'
 import { MotionWords } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/(framed)/_motion/MotionWords'
 import { BallotForm } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/_ballot/BallotForm'
 import { wordsOfPicking } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/_ballot/words'
+import { isFilledAlready } from '@fairgarden/meetings/lib/ballots/filled'
 import { isCast } from '@fairgarden/meetings/lib/ballots/kinds'
 import { href } from '@fairgarden/meetings/lib/href'
 import { WHOSE } from '@fairgarden/meetings/lib/kept-form'
 import { Link } from '@fairgarden/meetings/lib/link'
-import { votersOn, votesOn } from '@fairgarden/meetings/lib/live/balloting'
+import { declaredLast, votersOn, votesOn } from '@fairgarden/meetings/lib/live/balloting'
 import { candidatesOf, electionUp, undeclared } from '@fairgarden/meetings/lib/live/electing'
 import type { Ballot, Held } from '@fairgarden/meetings/lib/live/held'
 import type { Screen } from '@fairgarden/meetings/lib/live/screen-shape'
@@ -19,8 +20,8 @@ import { Note, Stack } from '@fairgarden/meetings/lib/ui/Page'
 import { SendForm } from '@fairgarden/meetings/lib/ui/SendForm'
 import { WithGlyph } from '@fairgarden/meetings/lib/ui/WithGlyph'
 import { Answers, Do, Press } from '../../../_live/Keeping'
-import { ChangedWords } from '../../../_live/Shown'
-import { takesInWords } from '../../../_live/words'
+import { ChangedWords, NotYet } from '../../../_live/Shown'
+import { needsInWords, takesInWords } from '../../../_live/words'
 import { LocaleLive as Locale } from '../_locales'
 import { nominate, vote } from '../actions'
 import styles from './live.module.css'
@@ -40,11 +41,24 @@ export const isToBePassed = ({ here: { mine }, held }: AtMeeting): boolean => {
   return ballot?.state === 'open' && mine !== undefined && votesOn(ballot, mine) === 'passed' && !hasVoted(held, ballot, mine.id)
 }
 
-/** A ballot that is open, for somebody who may vote: the way to it, or why there is none here. */
+/**
+ * A ballot for somebody who may vote: the way to it, or why there is none here.
+ * Once it is closed, whether their vote is in it, until the chair has said what
+ * came of it. From then on nobody knows any more who voted, and until the next item
+ * everybody reads what whoever was too late can do.
+ */
 export function BallotHere({ here, held }: AtMeeting) {
   const ballot = undeclared(held)
   const { mine } = here
-  if (!ballot || ballot.state !== 'open' || !mine?.votes) return null
+  if (!mine?.votes) return null
+  if (!ballot) {
+    const last = declaredLast(held)
+    return last && votesOn(last, mine) ? (
+      <Note>
+        <Locale.ClosedLast />
+      </Note>
+    ) : null
+  }
   const { code } = here.whole.meeting
   const { method } = ballot
   if (isCast(method) && hasVoted(held, ballot, mine.id))
@@ -54,6 +68,12 @@ export function BallotHere({ here, held }: AtMeeting) {
       </WithGlyph>
     )
   const where = votesOn(ballot, mine)
+  if (ballot.state === 'closed')
+    return where ? (
+      <WithGlyph status="info">
+        <Locale.ClosedBefore /> <Locale.ClosedBeforeNote />
+      </WithGlyph>
+    ) : null
   if (where === 'own')
     return (
       <Stack row>
@@ -71,7 +91,7 @@ export function BallotHere({ here, held }: AtMeeting) {
 export function NominationsHere({ here, held }: AtMeeting) {
   const election = electionUp(held)
   const { mine, who } = here
-  if (!election || !mine?.votes || undeclared(held)) return null
+  if (!election || !mine?.votes || undeclared(held) || isFilledAlready(election, here.whole.filled)) return null
   const { id: item, title, state } = election
   const own = candidatesOf(held, item).find(({ account, round }) => account === who.sub && round === null)
   const isOpen = state === 'nominating' || state === 'planned'
@@ -154,7 +174,10 @@ export async function VoteHere({ here, held, screen }: AtMeeting) {
       >
         {isElection || !shown ? null : (
           <>
-            <Note>{takesInWords(shown)}</Note>
+            <Note>
+              {takesInWords(shown)} {needsInWords(shown)}
+            </Note>
+            <NotYet unmet={shown.unmet} />
             {shown.isChange && screen.up ? <ChangedWords screen={screen} up={screen.up} /> : null}
           </>
         )}
@@ -170,7 +193,7 @@ export async function NominateHere({ here, held }: AtMeeting) {
   const { place, on, mine } = here
   const { code } = here.whole.meeting
   if (!mine?.votes) notFound()
-  if (!election || (election.state !== 'nominating' && election.state !== 'planned')) redirect(href(`/${code}/live`, place))
+  if (!election || (election.state !== 'nominating' && election.state !== 'planned') || isFilledAlready(election, here.whole.filled)) redirect(href(`/${code}/live`, place))
   const says = { 'needs-name': await Locale.NeedsName.text(), 'nominations-closed': await Locale.NominationsClosed.text(), 'no-vote': await Locale.NoVoteNoName.text(), 'ballot-open': await Locale.NominationsClosed.text() }
   return (
     <>

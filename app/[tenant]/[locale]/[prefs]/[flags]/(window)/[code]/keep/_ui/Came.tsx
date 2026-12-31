@@ -2,7 +2,10 @@ import { Link as TextLink } from '@fairgarden/design/actions/link'
 import { Alert } from '@fairgarden/design/feedback/alert'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale as LocalePages } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
+import { amendmentAt } from '@fairgarden/meetings/lib/amendments'
+import { ifAtAll } from '@fairgarden/meetings/lib/asking'
 import type { HeldMotion } from '@fairgarden/meetings/lib/live/held'
+import type { Site } from '@fairgarden/meetings/lib/site'
 import { isCounted } from '@fairgarden/meetings/lib/order/votes'
 import { asDate } from '@fairgarden/meetings/lib/times'
 import { Stack } from '@fairgarden/meetings/lib/ui/Page'
@@ -20,7 +23,7 @@ function Result({ kept: { screen, held, last } }: { kept: Kept }) {
   const canDoubt = last?.what === 'decision' && row?.method != null && row.method !== 'consent' && !isCounted(row.method)
   return (
     <Alert status={motion.outcome === 'adopted' ? 'success' : 'info'} statusLabel={motion.outcome === 'adopted' ? <LocalePages.StatusSuccess /> : <LocalePages.StatusInformation />} title={<>{resultOf(motion)}.</>} role="note">
-      {meansOf(motion)}
+      {meansOf(motion)} {motion.unmet.join(' ')}
       <Stack row>
         {canDoubt ? (
           <Press does="again" about={{ motion: motion.id, revision: last.revision }}>
@@ -36,8 +39,8 @@ function Result({ kept: { screen, held, last } }: { kept: Kept }) {
 }
 
 /** What procedure made of a vote on the organization's documents. */
-function Told({ motion: { procedure, version, outcome } }: { motion: HeldMotion }) {
-  if (outcome !== 'adopted' && outcome !== 'lost') return null
+async function Told({ site, draft, motion: { procedure, version, outcome } }: { site: Site; draft: string | null; motion: HeldMotion }) {
+  if (outcome !== 'adopted' && outcome !== 'not-yet' && outcome !== 'lost') return null
   if (!procedure?.isTold) return version ? <Alert status="info" statusLabel={<LocalePages.StatusInformation />} title={<Locale.ToldNot />} role="note" /> : null
   const { refused, ready, missing = [], instead } = procedure
   if (refused === 'Conflict') return <Alert status="danger" statusLabel={<LocalePages.StatusError />} title={<Locale.ToldConflict />} />
@@ -54,7 +57,21 @@ function Told({ motion: { procedure, version, outcome } }: { motion: HeldMotion 
         ) : null}
       </Alert>
     )
-  if (ready || missing.length === 0) return <Alert status="success" statusLabel={<LocalePages.StatusSuccess />} title={<Locale.ToldProcedure />} role="note" />
+  if (ready || missing.length === 0) {
+    const url = outcome === 'adopted' && draft ? (await ifAtAll(amendmentAt(site, draft)))?.editUrl : undefined
+    return (
+      <Alert status="success" statusLabel={<LocalePages.StatusSuccess />} title={<Locale.ToldProcedure />} role="note">
+        {outcome === 'adopted' ? <Locale.ToldOfficer /> : null}
+        {url ? (
+          <p>
+            <TextLink href={url} target="_blank" rel="noreferrer">
+              <LocalePages.OpenInProcedure />
+            </TextLink>
+          </p>
+        ) : null}
+      </Alert>
+    )
+  }
   return (
     <Alert status="info" statusLabel={<LocalePages.StatusInformation />} title={<Locale.ToldNotReady />} role="note">
       <ul className={type.typeBodyUi}>
@@ -68,13 +85,13 @@ function Told({ motion: { procedure, version, outcome } }: { motion: HeldMotion 
 
 /** What was just decided, and what became of telling it: over what there is to do next. */
 export function Came({ kept }: { kept: Kept }) {
-  const { held, looking } = kept
+  const { held, looking, here } = kept
   const told = held.motions.findLast(({ item, isItems, state }) => isItems && state === 'decided' && looking === `item:${item}`)
-  const isAmendment = told !== undefined && held.items.some(({ id, kind }) => id === told.item && kind === 'amendment')
+  const amendment = told && held.items.find(({ id, kind }) => id === told.item && kind === 'amendment')
   return (
     <>
       <Result kept={kept} />
-      {isAmendment ? <Told motion={told} /> : null}
+      {told && amendment ? <Told site={here.site} draft={amendment.draft} motion={told} /> : null}
     </>
   )
 }

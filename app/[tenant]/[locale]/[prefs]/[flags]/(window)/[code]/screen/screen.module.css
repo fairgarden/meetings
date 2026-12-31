@@ -1,10 +1,11 @@
 /*
  * Everything in the room is in rem, and a rem here is a part of the window: as
  * large as it can be with everything there that has to be. On a phone it is
- * what it is anywhere else.
+ * what it is anywhere else. Where there is more than the window is high, all
+ * of it is that much smaller: see `useFits`.
  */
 :global(:root):has(.room) {
-  font-size: max(100%, min(1.6vw, 2.8vh));
+  font-size: calc(max(100%, min(1.6vw, 2.8vh)) * var(--fit, 1));
 }
 
 /* The ground has a line at its top and one at its foot. What is on the screen has the row that is left: as a part of the height, Safari keeps it as high as it was when the window gets lower. */
@@ -15,16 +16,25 @@
   min-block-size: calc(100dvh - 2 * var(--border-size-1));
 }
 
+.stopped {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.5rem;
+  padding-inline: 2.5rem;
+}
+
 .button {
   position: fixed;
   inset-block-end: 0.75rem;
   inset-inline-end: 0.75rem;
 }
 
+/* In a row of its own under everything else, which has that much less then: whoever has raised a hand is in the last line of it. */
 .lost {
-  position: fixed;
-  inset-block-end: 0.75rem;
-  inset-inline-start: 2.5rem;
+  padding-block-end: 0.75rem;
+  padding-inline: 2.5rem;
   display: flex;
   align-items: center;
   gap: 0.5em;
@@ -35,10 +45,9 @@
   block-size: 1em;
 }
 
-/* On a phone the words go down to where those are, so they come after them. */
+/* On a phone the words go down to where it is, so it comes after them. */
 @media (max-width: 767px) {
-  .button,
-  .lost {
+  .button {
     position: static;
     padding-block-end: 0.75rem;
     padding-inline: 2.5rem;

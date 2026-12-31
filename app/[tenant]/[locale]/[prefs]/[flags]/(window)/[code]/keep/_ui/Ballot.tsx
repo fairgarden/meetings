@@ -28,6 +28,7 @@ import { LocaleKeep as Locale } from '../_locales'
 import { Head } from './Head'
 import type { Kept } from './kept'
 import { Advised, NameHere } from './Motion'
+import { AllMembers } from './AllMembers'
 import { Comes } from './Vote'
 import styles from './keep.module.css'
 
@@ -344,6 +345,7 @@ async function ClosedMotion({ kept: { here, held, screen }, ballot }: { kept: Ke
   const comes = await countedAt({ site: here.site }, held, motion, count)
   return (
     <>
+      <AllMembers kept={{ held, here }} motion={motion} />
       {comes ? <Comes count={count} comes={{ ...comes, chair: false }} /> : null}
       <Note>
         {takesInWords(shown)} {count.abstained > 0 ? <Locale.CountBlank /> : null}
@@ -352,7 +354,7 @@ async function ClosedMotion({ kept: { here, held, screen }, ballot }: { kept: Ke
       <Do does="declare-ballot" about={{ ballot: ballot.id, seen: seenOf(held, ballot.id) }}>
         <div className={styles.answers}>
           <Answers name="adopted" value="yes" size="lg" solid={comes?.adopted !== false} disabled={comes?.adopted === false}>
-            <Locale.Adopted />
+            {comes?.adopted && comes.unmet ? <Locale.HasTheVotes /> : <Locale.Adopted />}
           </Answers>
           <Answers name="adopted" value="no" size="lg" solid={comes?.adopted === false} disabled={comes?.adopted === true}>
             <Locale.NotAdopted />
@@ -404,7 +406,7 @@ async function ClosedElection({ kept: { here, held }, ballot }: { kept: Kept; ba
   const election = held.elections.find(({ id }) => id === ballot.election)
   if (!election) return null
   const way = await wayFor(here.site, election.position)
-  const { tally, elected, left, because, inDocuments } = await comesOfElection(here.site, held, ballot, way)
+  const { tally, elected, left, because, inDocuments, unread } = await comesOfElection(here.site, held, ballot, way)
   const nameOf = (id: string) => tally.find((one) => one.id === id)?.name ?? ''
   const most = Math.max(0, ...tally.map(({ votes }) => votes))
   const isTied = elected.length === 0 && most > 0 && tally.filter(({ votes }) => votes === most).length > 1
@@ -426,7 +428,7 @@ async function ClosedElection({ kept: { here, held }, ballot }: { kept: Kept; ba
         {left > 0 ? <Locale.StillLeft left={left} /> : null}
       </p>
       <Note>
-        {inDocuments ? <Locale.ComesDocuments /> : <Locale.ComesBook />} {because.join(' ')}
+        {unread ? <Locale.VotesUnread /> : inDocuments ? <Locale.ComesDocuments /> : <Locale.ComesBook />} {because.join(' ')}
       </Note>
       <Do does="declare-ballot" about={{ ballot: ballot.id, seen: seenOf(held, ballot.id) }}>
         {unknown.map(({ id, name }) => (

@@ -8,7 +8,7 @@ import { settingsOf } from '@fairgarden/meetings/lib/decisions/settings'
 import { isOfBylaws, withBlanks, withTie, withoutTie } from '@fairgarden/meetings/lib/decisions/ties'
 import { tiesInWords } from '@fairgarden/meetings/lib/decisions/words'
 import { makeIt, tieTo, type Press } from '@fairgarden/meetings/lib/live/deeds'
-import { mustCount, topOf, type Held } from '@fairgarden/meetings/lib/live/held'
+import { topOf, type Held } from '@fairgarden/meetings/lib/live/held'
 import { heldAt, lastDone, undo } from '@fairgarden/meetings/lib/live/holding'
 import { showing } from '@fairgarden/meetings/lib/live/showing'
 import { written } from '@fairgarden/meetings/lib/mailings-written'
@@ -193,7 +193,7 @@ describe('at a meeting', () => {
     await press('step', { step: `item:${ids[0]}` })
     let held = await press('put', { item: ids[0] })
     const motion = topOf(held.motions)!
-    expect([motion.bylaws, mustCount(held, motion)]).toEqual([true, true])
+    expect(motion.bylaws).toBe(true)
     await press('second', { motion: motion.id })
     await expect(press('put-to-vote', { motion: motion.id, method: 'voice' })).rejects.toThrow(expect.objectContaining({ says: { error: 'must-count' } }) as never)
     held = await press('put-to-vote', { motion: motion.id, method: 'counted' })

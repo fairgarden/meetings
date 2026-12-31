@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Status } from '@fairgarden/design/utils/StatusGlyph'
-import type { Doer, Doing } from '@fairgarden/meetings/lib/decisions/kinds'
+import { LATER_FIRST, type Doer, type Doing } from '@fairgarden/meetings/lib/decisions/kinds'
 import type { Changed, Decision, StandingWay as Way } from '@fairgarden/meetings/lib/decisions/reading'
 import type { Stands } from '@fairgarden/meetings/lib/decisions/standing'
 import { positionInSentence } from '@fairgarden/meetings/lib/in-words'
@@ -26,6 +26,7 @@ const GLYPH: Record<Stands, Status> = {
   waiting: 'info',
   officer: 'info',
   'with-them': 'info',
+  handed: 'info',
   recorded: 'info',
   past: 'info',
   kept: 'info',
@@ -45,8 +46,18 @@ const recordedFor = (doer: Doer, locale: LanguageTag): ReactNode => {
   return 'position' in doer ? <Locale.DecisionStandsRecordedPosition position={positionInSentence(doer.position, { locale })} /> : <Locale.DecisionStandsRecordedCommittee committee={doer.committee.title} />
 }
 
+interface HowProps {
+  stands: Stands
+  way?: Way
+  /** The decision, where it is of all of it. */
+  whole?: Pick<Decision, 'nature' | 'handed' | 'approvedOn'>
+  /** What is in a part of it since. */
+  changed?: Changed | null
+  locale: LanguageTag
+}
+
 /** One of what carries it out, or the whole decision where nothing does by itself. */
-const saysOf = (stands: Stands, way: Way | undefined, changed: Changed | null | undefined, locale: LanguageTag): ReactNode => {
+const saysOf = (stands: Stands, { way, changed, whole, locale }: Pick<HowProps, 'way' | 'changed' | 'whole' | 'locale'>): ReactNode => {
   const { does, says, ended: over } = way ?? {}
   switch (stands) {
     case 'needs':
@@ -54,6 +65,7 @@ const saysOf = (stands: Stands, way: Way | undefined, changed: Changed | null | 
     case 'unsaid':
       return <Locale.DecisionStandsUnsaid />
     case 'refused':
+      if (says?.reason === LATER_FIRST) return <Locale.DecisionStandsLaterFirst />
       return does?.what === 'service' ? REFUSED[does.action.service] : <Locale.DecisionStandsRefusedProcedure />
     case 'against':
       return <Locale.DecisionStandsAgainst what={(says?.against ?? []).map(({ title }) => title).join('; ')} />
@@ -74,6 +86,9 @@ const saysOf = (stands: Stands, way: Way | undefined, changed: Changed | null | 
       return <Locale.DecisionStandsOfficer />
     case 'with-them':
       return <Locale.DecisionStandsWithThem />
+    case 'handed':
+      if (!whole?.handed) return null
+      return whole.handed.on ? <Locale.DecisionStandsHandedOn who={whole.handed.to} date={asDate(whole.handed.on)} /> : <Locale.DecisionStandsHanded who={whole.handed.to} />
     case 'recorded':
       return does?.what === 'hand' && does.doer ? recordedFor(does.doer, locale) : <Locale.DecisionStandsRecorded />
     case 'past':
@@ -91,20 +106,22 @@ const saysOf = (stands: Stands, way: Way | undefined, changed: Changed | null | 
       return changed.title ? <Locale.DecisionStandsInPartBy date={asDate(changed.on)} title={changed.title} /> : <Locale.DecisionStandsInPart date={asDate(changed.on)} />
     case 'done':
       if (changed) return changed.title ? <Locale.DecisionStandsDoneInPartBy date={asDate(changed.on)} title={changed.title} /> : <Locale.DecisionStandsDoneInPart date={asDate(changed.on)} />
+      if (whole?.nature === 'minutes' && whole.approvedOn) return <Locale.DecisionStandsApproved date={asDate(whole.approvedOn)} />
       return over ? <Locale.DecisionStandsDoneOn date={asDate(over.on)} /> : <Locale.DecisionStandsDone />
   }
 }
 
-export const HowItStands = ({ stands, way, changed = way?.changed, locale }: { stands: Stands; way?: Way; /** Of a whole decision: what is in a part of it since. */ changed?: Changed | null; locale: LanguageTag }) => <WithGlyph status={GLYPH[stands]}>{saysOf(stands, way, changed, locale)}</WithGlyph>
+export const HowItStands = ({ stands, way, whole, changed = way?.changed, locale }: HowProps) => <WithGlyph status={GLYPH[stands]}>{saysOf(stands, { way, whole, changed, locale })}</WithGlyph>
 
 /** Of a decision in a list: of all that carries it out, what there is most to do about. */
-export function WhereItStands({ decision: { stands, ways, each, changed }, locale, isKept = false }: { decision: Decision; locale: LanguageTag; /** Whoever kept the meeting looks at it. */ isKept?: boolean }) {
+export function WhereItStands({ decision, locale, isKept = false }: { decision: Decision; locale: LanguageTag; /** Whoever kept the meeting looks at it. */ isKept?: boolean }) {
+  const { stands, ways, each, changed } = decision
   const way = ways[each.indexOf(stands)] as Way | undefined
   // What it waits for, what was decided since about the same thing, or why it was refused or given up.
   const about = stands === 'waiting' || stands === 'officer' || stands === 'refused' || stands === 'given-up' || (isKept && way?.says?.reason === 'NobodyLeft') ? way?.says?.missing?.join(' ') : undefined
   return (
     <>
-      <HowItStands stands={stands} way={way} changed={changed} locale={locale} />
+      <HowItStands stands={stands} way={way} whole={decision} changed={changed} locale={locale} />
       {about ? <Note>{about}</Note> : null}
     </>
   )

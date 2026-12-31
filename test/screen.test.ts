@@ -4,7 +4,7 @@ import { close, openOnMotion } from '@fairgarden/meetings/lib/live/balloting'
 import { topOf, type Held } from '@fairgarden/meetings/lib/live/held'
 import { rowText } from '@fairgarden/design/content/text-diff'
 import { aloudInWords, screenOf, writtenInWords } from '@fairgarden/meetings/lib/live/screen'
-import { amendedRows, atOnce, atOnceWithCount, changeOf, changePages, crowdOfWork, lettersOf, minutesPages, namesAt, pagesOf, saysMore, turnedTo } from '@fairgarden/meetings/lib/live/screen-pages'
+import { amendedRows, atOnce, atOnceWithCount, changeOf, changePages, crowdOfAgenda, crowdOfWork, lettersOf, linesBesideWork, minutesPages, namesAt, oneByOne, pagesOf, saysMore, turnedTo } from '@fairgarden/meetings/lib/live/screen-pages'
 import { screenAnswered, screenIn, type Pieces, type Screen } from '@fairgarden/meetings/lib/live/screen-shape'
 import { MOTION_KINDS } from '@fairgarden/meetings/lib/order/motions'
 import { changesAt } from '../e2e/changes'
@@ -317,6 +317,30 @@ describe('work for the committees', () => {
     // A long one is two lines, and each committee's name takes room.
     expect([work(Array(9).fill(long)), work([long, long, short, short, short, short, short], [long]), work([short], [short], [short], [short])]).toEqual(['many', 'many', 'many'])
     expect(work(Array(12).fill(long), Array(12).fill(long))).toBe('most')
+  })
+  it('is smaller by what is said beside it', () => {
+    expect(oneByOne(['raking the leaves', 'mending the pump'], 'en')).toBe('raking the leaves and mending the pump')
+    expect(oneByOne(['raking the leaves, in January', 'mending the pump'], 'en')).toBe('raking the leaves, in January; mending the pump')
+    expect(oneByOne(['raking the leaves, in January'], 'en')).toBe('raking the leaves, in January')
+    const nothing = { apart: null, since: null, isAtOnce: false, item: { outcome: null, documents: 0, photos: 0 } }
+    const four = 'Voted on by itself, right after this: raking the leaves, in January, keeping the front path clear of snow, in January and February, ordering the plants, in March, and mending the pump, in April.'
+    expect(linesBesideWork(nothing)).toBe(0)
+    expect(linesBesideWork({ ...nothing, apart: 'Voted on by itself, right after this: raking the leaves.' })).toBeCloseTo(1.6)
+    // Three lines of what was taken out, one that it is voted on all at once, and one of what there is to read.
+    const beside = linesBesideWork({ ...nothing, apart: four, isAtOnce: true, item: { ...nothing.item, documents: 1 } })
+    expect(beside).toBeCloseTo(6.8)
+    const tasks = Array(6).fill(short)
+    expect([crowdOfWork([{ tasks }]), crowdOfWork([{ tasks }], 1.6), crowdOfWork([{ tasks }], 4), crowdOfWork([{ tasks }], beside)]).toEqual(['few', 'some', 'some', 'many'])
+  })
+})
+
+describe('an agenda with what waits for it', () => {
+  const lines = (count: number) => Array.from({ length: count }, () => ({ title: 'Two benches', section: 'New business', by: null })) as unknown as Screen['items']
+  it('is one size, by all of what is there', () => {
+    expect(crowdOfAgenda({ items: lines(6), asked: [] })).toBe('few')
+    expect(crowdOfAgenda({ items: lines(6), asked: lines(2) })).toBe('some')
+    expect(crowdOfAgenda({ items: lines(12), asked: lines(6) })).toBe('many')
+    expect(crowdOfAgenda({ items: [], asked: lines(3) })).toBe('few')
   })
 })
 

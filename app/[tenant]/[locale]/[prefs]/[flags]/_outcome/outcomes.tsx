@@ -6,6 +6,7 @@ import { Locale } from '../_locales'
 export const OUTCOME: Record<Outcome, ReactNode> = {
   adopted: <Locale.ResultAdopted />,
   lost: <Locale.ResultLost />,
+  'not-yet': <Locale.ResultNotYet />,
   withdrawn: <Locale.ResultWithdrawn />,
   unseconded: <Locale.ResultUnseconded />,
   postponed: <Locale.ResultPostponed />,

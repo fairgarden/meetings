@@ -46,10 +46,89 @@ Nobody can suggest a correction of the bylaws, or of anything else that everybod
 the exact words of. It was voted on in those words. What the minutes have of it, as the count,
 can still be wrong.
 
+### What came of a vote
+
+Some of the minutes is what somebody saw: who was there, what was moved, how many raised a hand.
+The rest follows from that. Only what somebody saw is put right by hand. What follows is worked
+out again, the way the meeting did it.
+
+| | What somebody saw | What follows from it |
+| --- | --- | --- |
+| A motion that was counted | Who moved it, its words, the votes | Whether it was adopted, what it still lacks, and what that did |
+| How many members were suspended then, where the documents ask for some of all the members | That number, and nobody's name | Whether it was adopted, of each motion at that meeting |
+| A motion with a roll call | Who moved it, its words, and what each answered: yes, no, abstained, or nothing | The numbers, and all that follows from those |
+| A motion with a ballot | Who moved it, its words, the votes. Who marked what is nobody's to say, and no form asks it | The same as where it was counted |
+| A motion that nobody counted | Who moved it, its words, how they voted, and what the chair heard | What that did |
+| An election with a ballot | The votes, and whether somebody written in may serve | Who was elected, and whether the seat is open |
+| An election without one | Who was elected | Whether the seat is open |
+| Who was there | Everybody who was | Whether they were enough: that is said in the minutes, and undoes no vote |
+| What carries out a decision | The value that was decided | What Procedure, Members, and the id service are told |
+
+This is the same for the members, the board, the executive committee, and every other committee.
+
+- **The form has the numbers to put right, and not the outcome.** Something other than those
+  numbers come to is refused. After a roll call it has the name of each who answered instead, with
+  what they said.
+- **Only somebody who was there and could vote** can have answered at a roll call. Whoever
+  has no answer written down is in a list under the others. If somebody is missing there as well,
+  who was there is put right first.
+- **What the documents ask** of a vote is asked of them [as they are today](/overview/votes). Where they
+  have changed since the meeting, the page says so. Where nobody can read them, it goes by
+  Robert's Rules, and whoever saves it ticks that they have read that.
+- **Where the votes come to something else**, the page says so before it is saved, as in "It was lost,
+  and not adopted". Whoever puts them right ticks that they want that. This is the same for the
+  secretary, for whoever suggests it, and at the meeting. After a roll call it says there as well what
+  is other and what the numbers are then: "Mei H.: no, not yes. By these answers there were 37 for and
+  23 against." Of more than five answers it says how many there are.
+- **Whoever puts it right in the minutes says why.** That is asked for together with the tick, and the page
+  comes back with everything that was typed.
+- **Where only the words are put right**, what came of it stays.
+- **What a motion did at the meeting** stays as well: one that sent something to a committee can't be
+  lost afterward. Somebody says in their own words what happened.
+- **Where enough voted for it** and the documents ask for something else that wasn't so, it is *Had the
+  votes, but didn't count yet*, in a correction too.
+- **What the documents want counted** can't become adopted without a count.
+
+### Several at once
+
+A correction keeps what somebody saw, and nothing of what follows from it. Each such thing is by
+itself: that Ana answered no, that 4 were for it, that Zed was there. So several people can each say what
+they know about one vote, in any order, and all of it goes together.
+
+- **What comes of it** is worked out once, from the record with everything in it that was agreed to. It is the
+  same whoever said what first, and whether that was put right by the secretary, suggested, or
+  said at the meeting.
+- **Two of them contradict each other** only where they say something different about the very same thing,
+  as that 4 were for it, and that 5 were. The minutes aren't approved with both. One of the two is
+  rejected or changed first.
+- **What everybody ticks** is what comes of that one, together with all that was agreed to by then. Before the
+  meeting approves the minutes, it reads what comes of all of them together, and ticks that once. What
+  whoever said one of them read there already isn't asked again, and nobody has to open one and save it
+  again.
+- **Whether one is in the record** goes by what somebody saw as well. If something else came of the vote
+  since, that is because of another correction, and this one is still done.
+- **Where nobody could read the documents** as somebody put something right, it went by Robert's Rules. Once they can
+  be read again, it goes by them.
+
+The minutes have what came of a vote beside the last correction that is about it.
+
+`lib/minutes/what-is-seen.ts` has which of the two each field is, and which columns of the
+database no correction changes. A field that isn't there doesn't compile. One test goes through all of
+them, and another fails where the database has a column that is in neither list. What
+comes of a correction is worked out by `lib/minutes/worked-out.ts`, and said by `lib/minutes/to-be-sure.ts`,
+wherever somebody makes it. `lib/minutes/in-record.ts` has what one can say. One that was kept with an
+outcome in it counts for what it says that is other than everybody was sent, and its outcome is
+worked out like any other.
+
 ## What the chair and the secretary can do
 
 - **Put it right now.** The minutes and what is made of the decision are changed, and the two look
-  at both again. The meeting still hears of it, and [can reject it](/overview/approving#at-that-meeting).
+  at both again. Whoever does it reads what comes of it first, and ticks that. The meeting still hears of it, and
+  [can reject it](/overview/approving#at-that-meeting).
+  If it is put back later, the suggestion is open again, and the meeting settles it.
+- **Correct something that nobody suggested.** The form is the same. Under *Something else is wrong that
+  has no box here* they can say it in their own words. That can't be put into the record, so it
+  goes before the meeting like a suggestion.
 - **Change its words**, so that the meeting votes on something exact. What was said at first
   stays with it, and so do the names. For a policy they pick the draft in Procedure that has it
   right.
@@ -73,6 +152,17 @@ there. Each is settled by itself:
 
 What is ruled a new change goes on the next agenda as a topic, with its words and the name of
 whoever suggested it.
+
+What somebody says there is looked at beside what the meeting has agreed to already. Once it has
+agreed that somebody else was there, there can be one more vote. If one of them is settled in
+another window just as the minutes are approved, they aren't approved, and the page has
+what there is now.
+
+The same meeting can have an election on its agenda because nobody was elected at the last
+one. If the votes are put right as it approves the minutes, somebody can have been elected after
+all. The agenda, the page of whoever keeps the meeting, and the screen then say who. It
+stays where it is, as nothing leaves an agenda by itself while a meeting is held, and is let go as
+the meeting ends.
 
 With the approval of the minutes, [whoever carries it out](/overview/carried-out#once-the-minutes-are-approved)
 is told what is right, with the vote on it. Procedure has the correction beside the version that

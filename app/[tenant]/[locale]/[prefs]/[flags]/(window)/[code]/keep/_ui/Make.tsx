@@ -1,8 +1,9 @@
 import { Locale as LocalePages } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { Locale as LocaleApp } from '@fairgarden/meetings/app/_locales'
 import { wordsOfBlanks } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/(framed)/[code]/_item/blanks'
+import { takesOfMade } from '@fairgarden/meetings/lib/live/asks-of'
 import type { Made } from '@fairgarden/meetings/lib/live/moving'
-import { isMain, isOfficer, nowOf, quorumOf, whyNotNow } from '@fairgarden/meetings/lib/live/held'
+import { isMain, nowOf, quorumOf, whyNotNow } from '@fairgarden/meetings/lib/live/held'
 import { tableAt } from '@fairgarden/meetings/lib/live/table'
 import { sentenceOf } from '@fairgarden/meetings/lib/motion-sentences'
 import { Alert } from '@fairgarden/design/feedback/alert'
@@ -20,7 +21,6 @@ import { knownHere, moversHere, type Kept } from './kept'
 import { MoverField } from './Motion'
 import { Moves } from './Moves'
 import { saysHere } from './words'
-import { rulesOf } from '@fairgarden/meetings/lib/order/motions'
 
 /** A motion was made: what of? */
 export function PickMotion({ kept }: { kept: Kept }) {
@@ -43,13 +43,13 @@ export async function MakeMotion({ kept, made }: { kept: Kept; made: Made }) {
   const { code } = held.meeting
   const kind = 'kind' in made ? made.kind : 'main'
   const id = 'kind' in made ? made.kind : made.template.id
-  const [table, known, quorum] = [await tableAt(site, held), await knownHere(kept, 'template' in made ? made.template.blanks : []), quorumOf(held, isOfficer)]
+  const [table, known, quorum] = [await tableAt(site, held), await knownHere(kept, 'template' in made ? made.template.blanks : []), quorumOf(held)]
   const why = whyNotNow(held, kind, nowOf(held, { ...(quorum ? { quorum } : {}), onTable: table.length > 0 }))
   const words = { clear: await LocalePages.PickClear.text(), show: await LocalePages.PickShow.text(), none: await LocalePages.PickNone.text() }
   return (
     <>
       <Head over={'kind' in made && kind !== 'main' ? <Locale.InTheBook name={await bookName(kind)} /> : <Locale.Motion />} title={'template' in made ? made.template.name : kind === 'main' ? <LocaleLive.SomethingElse /> : KIND[kind]}>
-        {isMain(kind) ? null : takesInWords({ kind, takes: rulesOf(kind).takes, asks: null, told: false })}
+        {isMain(kind) ? null : takesInWords(await takesOfMade(site, held, made))}
       </Head>
       {why ? <Alert status="warning" statusLabel={<LocalePages.StatusWarning />} title={WHY[why]} role="note" /> : null}
       <SendForm action={move.bind(null, place, code, id)} on={{ ...here.on, page: `/${code}/keep/motion/${encodeURIComponent(id)}` }} says={{ ...(await saysHere()), ...(await wordsOfBlanks()) }} submit={<Locale.PutOnScreen />}>

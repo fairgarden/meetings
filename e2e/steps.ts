@@ -1,5 +1,5 @@
 import pg from 'pg'
-import { expect, test, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test'
 import { inDays } from './in-days'
 import type { Kept } from './neighbors'
 import { MOCK_ID, signInOn } from './sign-in'
@@ -18,14 +18,37 @@ export const CALL = 'https://meet.example.org/garden'
 
 export const title = (page: Page, name: string) => expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible()
 export const button = (where: Page | Locator, name: string) => where.getByRole('button', { name, exact: true })
+/** The page's scripts have what is there, or it has none: before that the browser itself sends a form, and gets another page. */
+export const isTaken = (what: Locator): Promise<void> =>
+  expect.poll(() => what.evaluate((node) => !('__next_f' in window) || Object.keys((node as Partial<HTMLButtonElement>).form ?? node).some((key) => key.startsWith('__react')))).toBe(true)
+/** Do something that the page saves by itself, and wait until it is. */
+export const isSaved = async (page: Page, does: () => Promise<unknown>) => {
+  const answer = page.waitForResponse((response) => response.request().method() === 'POST')
+  await does()
+  expect(await (await answer).finished()).toBeNull()
+}
 /** What is under a heading. */
 export const sectionOf = (page: Page, name: string) => page.locator('section', { has: page.getByRole('heading', { name, exact: true }) })
 /** Nothing runs over the side of the page. */
 export const fits = async (page: Page, what = page.url()) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), what).toBeLessThanOrEqual(0)
 
+/** Everybody that one test has. */
+let there: { test: string; browsers: BrowserContext[] } = { test: '', browsers: [] }
 /** A browser of somebody's own. Firefox has no phones to act as, and takes their size and their touch alone. */
-export const deviceOf = async (browser: Browser, { isMobile, ...options }: BrowserContextOptions = {}): Promise<Page> =>
-  (await browser.newContext({ timezoneId: 'America/New_York', ...options, ...(isMobile && browser.browserType().name() !== 'firefox' ? { isMobile } : {}) })).newPage()
+export const deviceOf = async (browser: Browser, { isMobile, ...options }: BrowserContextOptions = {}): Promise<Page> => {
+  const { testId } = test.info()
+  if (there.test !== testId) {
+    // Whoever was in the test before goes home: a page of a meeting that stays open asks for what is on the screen all the time.
+    const { browsers } = there
+    there = { test: testId, browsers: [] }
+    await Promise.all(browsers.map((one) => one.close()))
+  }
+  const context = await browser.newContext({ timezoneId: 'America/New_York', ...options, ...(isMobile && browser.browserType().name() !== 'firefox' ? { isMobile } : {}) })
+  const slower = Number(process.env.E2E_SLOWER ?? 1)
+  if (slower > 1) context.on('page', async (page) => (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: slower }).catch(() => undefined))
+  there.browsers.push(context)
+  return context.newPage()
+}
 /** Somebody with a browser of their own. */
 export const as = async (browser: Browser, who: string, options?: BrowserContextOptions): Promise<Page> => signInOn(await deviceOf(browser, options), who)
 /** Their browser has letters of that size by itself. No other than Chromium lets a test say so. */
@@ -71,11 +94,34 @@ export const joins = async (sub: string, body: string, code: string) => {
   expect((await fetch(`${MOCK_ID}/test/joined?${new URLSearchParams({ sub, body })}`, { method: 'POST' })).status).toBe(200)
   await isDueNow("update meetings_meetings set roster_at = now() - interval '1 hour' where code = $1", [code])
 }
+/** They are off the list of who is on the body, as this meeting has it. */
+export const leave = async (code: string, ...those: string[]) => {
+  for (const sub of those) await isDueNow('delete from meetings_attendees where meeting = $1 and account = $2', [code, sub])
+}
 /** A committee is told of what a meeting sent it some minutes after that is over: they have gone by. And whether a draft has its approval is looked up again. */
 export const minutesLater = (code: string) => isDueNow('update meetings_referrals set next_at = now() where meeting = $1 and next_at is not null', [code])
 
 /** Whoever brings something without words is asked for them two weeks before the agenda closes: that is now. */
 export const asksNow = (code: string) => isDueNow(`update meetings_items set year = jsonb_set(year, '{askedAt}', to_jsonb($2::text)) where meeting = $1 and year ? 'askedAt'`, [code, new Date(Date.now() - 60_000).toISOString()])
+
+/** The election at one meeting is what another began and didn't come to the end of: whoever is elected there by now has the position. */
+export const comesFrom = (code: string, before: string) => isDueNow("update meetings_items set from_item = (select id from meetings_items where meeting = $2 and kind = 'election') where meeting = $1 and kind = 'election'", [code, before])
+/** Somebody's name is another: at one meeting. */
+export const isCalled = (code: string, name: string, now: string) => isDueNow('update meetings_attendees set name = $3 where meeting = $1 and name = $2', [code, name, now])
+
+/** Many more who were there and answered as the roll was called, every other one with yes, beginning with that. */
+export const crowded = async (code: string, many: number) => {
+  await isDueNow("insert into meetings_attendees (tenant, meeting, name, votes, status) select tenant, code, 'Neighbor ' || nth || ' ' || chr(64 + 1 + nth % 26) || '.', true, 'here' from meetings_meetings, generate_series(1, $2::int) nth where code = $1", [code, String(many)])
+  await isDueNow("insert into meetings_votes (tenant, motion, person, answer) select m.tenant, m.id, a.id, case split_part(a.name, ' ', 2)::int % 2 when 1 then 'yes' else 'no' end from meetings_motions m join meetings_attendees a on a.tenant = m.tenant and a.meeting = m.meeting where m.meeting = $1 and m.method = 'roll-call' and a.name like 'Neighbor %'", [code])
+}
+
+/** What is written of a meeting's agenda is nothing that a page can be made of, or can be again: nobody else reads that meeting. Its next `revision` with it, as one that is held is kept ready for as long as that is the same. */
+const written = async (code: string, filled: string) => {
+  await isDueNow(`update meetings_items set filled = ${filled} where meeting = $1 and motion is not null`, [code])
+  await isDueNow('update meetings_meetings set revision = revision + 1 where code = $1', [code])
+}
+export const breaks = (code: string) => written(code, "'7'")
+export const isWhole = (code: string) => written(code, 'null')
 
 export interface New {
   name: string
@@ -97,10 +143,11 @@ export const schedule = async (page: Page, { name, body = 'membership', purpose,
     await page.getByLabel('What is it called for?').fill(purpose)
   }
   // One the documents have a day for, or whose people said when they are free, is offered that first.
-  const another = page.getByText('Another day', { exact: true })
+  const [another, first] = [page.getByText('Another day', { exact: true }), page.getByLabel('Day', { exact: true })]
+  await expect(another.or(first).filter({ visible: true }).first()).toBeVisible()
   if (await another.isVisible()) await another.click()
   const [day, time] = minutes === undefined ? [inDays(days), '18:30'] : inMinutes(minutes)
-  await page.getByLabel('Day', { exact: true }).fill(day)
+  await first.fill(day)
   await page.getByLabel('Starts at').fill(time)
   // By its words, which is how it is picked without a script as well.
   await page.getByText(new RegExp(`^${where}`)).first().click()
@@ -150,7 +197,8 @@ export const early = async (page: Page, path: string): Promise<() => Promise<voi
   return async () => {
     letGo()
     await expect.poll(taken).not.toContain(false)
-    await page.waitForLoadState('networkidle')
+    // What comes late is there too. Firefox doesn't always say so, though all of it is.
+    await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined)
     await page.unrouteAll({ behavior: 'wait' })
   }
 }

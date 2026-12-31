@@ -20,6 +20,7 @@ export interface Its {
   body: string
   state: MeetingState
   startsAt: Date
+  endsAt?: Date
   chair: string | null
   secretary: string | null
   agendaClosesAt: Date | null
@@ -96,6 +97,10 @@ export interface Asked {
 
 /** Whether they schedule the meetings of a body. */
 export const keepsBody = ({ seats }: Who, body: string): boolean => isAmong(seats.chairs, body) || isAmong(seats.keepsMinutes, body)
+/** Whether they schedule those of any. */
+export const plansMeetings = (who: Who): boolean => who.seats.bodies.some((body) => keepsBody(who, body))
+/** Whether the year ahead is for them: whoever plans the meetings of a body, and any officer. */
+export const seesYear = (who: Who): boolean => who.seats.officer || plansMeetings(who)
 /** Whether they run or write down this one. */
 export const runs = ({ sub }: Who, { chair, secretary }: Its): boolean => sub === chair || sub === secretary
 export const keeps = (who: Who, meeting: Its): boolean => runs(who, meeting) || keepsBody(who, meeting.body)
@@ -134,7 +139,8 @@ export const may = (action: Action, who: Who, meeting: Its, { item, now = new Da
     case 'see':
       return isKept || isOn || seats.officer
     case 'answer':
-      return isOn && isPlanned
+      // Once its time went by and nobody opened it, there is nothing to come to.
+      return isOn && isPlanned && !(meeting.endsAt && meeting.endsAt <= now)
     case 'ask':
       return (isKept || isOn) && isPlanned
     case 'change-item':

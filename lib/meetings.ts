@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { orNothing, SaidNo } from './asking.ts'
 import { standingIn } from './ballots/asked.ts'
+import { filledSince, type FilledBy } from './ballots/filled.ts'
 import { planElections, standAgain } from './ballots/planning.ts'
 import { askForBookers } from './bookers.ts'
 import { bodiesOf, isAmong, isBodyRef, isSameBody, MEMBERSHIP, nameOfBody, seatsOf, type BodyRef } from './bodies.ts'
@@ -15,7 +16,7 @@ import { isToCome, purposeOf, TO_COME, type Booker, type MeetingKind, type Told 
 import { handInBesides, waitBesides } from './joined-since.ts'
 import { isCalled } from './live/electing.ts'
 import { handedTo, isWithOthers, settleWhere } from './minutes/handing.ts'
-import { bringLate, bringOver, withoutOthers } from './next-agenda.ts'
+import { bringLate, bringOver, calledOffAfter, carryAgain, leftFor, withoutOthers } from './next-agenda.ts'
 import { bringYearIfAtAll } from './year/bringing.ts'
 import { NotDone } from './not-done.ts'
 import { namesOf, type Standing } from './people.ts'
@@ -74,6 +75,8 @@ export interface WholeMeeting {
   mailings: Mailing[]
   /** Who stands in each election, by the item it is. */
   standing: ReadonlyMap<string, readonly string[]>
+  /** And who was elected before it after all, where there is nobody left to elect. */
+  filled: ReadonlyMap<string, FilledBy>
 }
 
 export const wholeIn = async (database: Executor, tenant: string, code: string): Promise<WholeMeeting | undefined> => {
@@ -86,8 +89,9 @@ export const wholeIn = async (database: Executor, tenant: string, code: string):
   const ownFiles = ownItems.length > 0 ? await database.select().from(files).where(and(eq(files.tenant, tenant), inArray(files.item, ownItems.map(({ id }) => id)))).orderBy(asc(files.position)) : []
   const people = await database.select().from(attendees).where(of(attendees)).orderBy(sql`lower(${attendees.name}) nulls last`, asc(attendees.id))
   const standing = await standingIn(database, tenant, ownItems.flatMap(({ id, kind }) => (kind === 'election' ? [id] : [])))
+  const filled = await filledSince(database, tenant, ownItems)
   const sent = await database.select().from(mailings).where(of(mailings)).orderBy(asc(mailings.nth))
-  return { ...found, meeting: asOfNow(found.meeting), at, sections: ownSections, items: ownItems, files: ownFiles, attendees: people, mailings: sent.map((one) => sentByNow(one)), standing }
+  return { ...found, meeting: asOfNow(found.meeting), at, sections: ownSections, items: ownItems, files: ownFiles, attendees: people, mailings: sent.map((one) => sentByNow(one)), standing, filled }
 }
 export const wholeMeeting = async (tenant: string, code: string): Promise<WholeMeeting | undefined> => wholeIn(await db(), tenant, code)
 
@@ -266,10 +270,11 @@ const renameOpeners = async (tx: Transaction, tenant: string, people: readonly R
 /**
  * Have a meeting's people as the members service has them now. Whoever is no
  * longer on the body goes, unless they said something, were marked, or run it,
- * and then it is written down that they are not; and somebody who was added by
- * hand stays.
+ * and then it is written down that they are not, and have no vote; and somebody
+ * who was added by hand stays. Nobody is looked up once it has begun, so what
+ * somebody voted there counts, whatever they leave after that.
  */
-export const takeRoster = async (tx: Transaction, tenant: string, { code, chair, secretary }: Pick<Meeting, 'code' | 'chair' | 'secretary'>, { people, withoutAccount = 0 }: Roster): Promise<void> => {
+export const takeRoster = async (tx: Transaction, tenant: string, { code, chair, secretary }: Pick<Meeting, 'code' | 'chair' | 'secretary'>, { people, withoutAccount = 0, suspended }: Roster): Promise<void> => {
   const rows = people.map(({ account, name, positions, votes }) => ({ tenant, meeting: code, account, name, positions, votes, onBody: true }))
   for (let at = 0; at < rows.length; at += 500) {
     await tx
@@ -280,17 +285,17 @@ export const takeRoster = async (tx: Transaction, tenant: string, { code, chair,
   const there = new Set<string | null>(people.map(({ account }) => account))
   const others = (
     await tx
-      .select({ id: attendees.id, account: attendees.account, said: attendees.said, markedBy: attendees.markedBy, onBody: attendees.onBody })
+      .select({ id: attendees.id, account: attendees.account, said: attendees.said, markedBy: attendees.markedBy, votes: attendees.votes, onBody: attendees.onBody })
       .from(attendees)
       .where(and(eq(attendees.tenant, tenant), eq(attendees.meeting, code), sql`${attendees.account} is not null`))
   ).filter(({ account }) => !there.has(account))
   const stays = ({ account, said, markedBy }: (typeof others)[number]) => said !== null || markedBy !== null || account === chair || account === secretary
   const of = (those: typeof others) => and(eq(attendees.tenant, tenant), inArray(attendees.id, those.map(({ id }) => id)))
-  const [gone, left] = [others.filter((one) => !stays(one)), others.filter((one) => stays(one) && one.onBody === true)]
+  const [gone, left] = [others.filter((one) => !stays(one)), others.filter((one) => stays(one) && (one.onBody === true || (one.onBody === false && one.votes)))]
   if (gone.length > 0) await tx.delete(attendees).where(of(gone))
-  if (left.length > 0) await tx.update(attendees).set({ onBody: false }).where(of(left))
+  if (left.length > 0) await tx.update(attendees).set({ onBody: false, votes: false }).where(of(left))
   await renameOpeners(tx, tenant, people)
-  await tx.update(meetings).set({ rosterAt: sql`now()`, withoutAccount }).where(its(tenant, code))
+  await tx.update(meetings).set({ rosterAt: sql`now()`, withoutAccount, suspended: suspended ?? null }).where(its(tenant, code))
 }
 
 /** How old what is known of who is on a body can be, until somebody looks. */
@@ -458,12 +463,13 @@ export const scheduleMeeting = async (site: Site, who: Who, { body, kind, title,
         await tx.insert(changes).values({ tenant, meeting: code, revision: 1, by: who.sub, what: 'scheduled' })
         // A special meeting is about its purpose alone.
         if (kind !== 'special') {
-          const lines = carriedOver(last && (await agendaOf(tx, tenant, last)), { day: wallAt(meeting.startsAt, timeZone).day, order, special: special.map((one) => one.code) })
+          const { day } = wallAt(meeting.startsAt, timeZone)
+          const lines = carriedOver(last && (await leftFor(tx, last, meeting, day)), { day, order, special: special.map((one) => one.code) })
           const own: Line[] = []
           // Minutes that others approved in the meantime, or are to, are not for this one.
           for (const line of last ? await withoutOthers(tx, last, meeting, lines) : lines) if (!('item' in line && line.item.kind === 'minutes' && line.item.minutesOf && (await isWithOthers(tx, meeting, line.item.minutesOf)))) own.push(line)
           await begin(tx, tenant, meeting, own, who.sub)
-          for (const one of [...besides, ...special.filter(({ state }) => state === 'adjourned')]) await bringOver(tx, one, meeting, who.sub, timeZone)
+          for (const one of [...besides, ...special.filter(({ state }) => state === 'adjourned'), ...(await calledOffAfter(tx, meeting))]) await bringOver(tx, one, meeting, who.sub, timeZone)
           await bringLate(tx, meeting, timeZone, who.sub)
           await linkBack(tx, meeting, timeZone)
           await bringAsked(tx, meeting, who.sub)
@@ -538,6 +544,7 @@ export const isPurposeTooLate = (meeting: Pick<Meeting, 'told' | 'purpose' | 'st
 /** Change when and where it is, what it is called, or who runs it. */
 export const changeDetails = async (site: Site, code: string, who: Who, { at, lasts, where, chair, secretary, ...said }: Details): Promise<void> => {
   await askNoticeAgain(site, code)
+  let movedOf: string | undefined
   await changeMeeting(site, code, who, 'change', {}, async (tx, { meeting, timeZone }) => {
     const startsAt = instantAt(at, timeZone)
     const endsAt = new Date(startsAt.getTime() + lasts * 60_000)
@@ -566,6 +573,7 @@ export const changeDetails = async (site: Site, code: string, who: Who, { at, la
     const before = { ...meeting, waiting: toTell(meeting, await bookingsOf(tx, site.tenant, [code])).length }
     const [changed] = await tx.update(meetings).set({ ...said, startsAt, endsAt, chair, secretary, agendaClosesAt, ...(isElsewhere ? placed : {}) }).where(its(site.tenant, code)).returning()
     const { meeting: now, bookings } = await settle(tx, changed, timeZone)
+    if (isMoved) movedOf = now.body
     if (isMoved || handed || isElsewhere) await planAhead(tx, now, timeZone)
     // All of them of what is new about it, or whoever it is for from now on.
     const isNew = !isPlaceOpen(before) || which.includes('time') || isElsewhere
@@ -576,6 +584,10 @@ export const changeDetails = async (site: Site, code: string, who: Who, { at, la
     if (handed) return { what: 'handed', detail: { part: handed, to: (await nameAt(tx, site.tenant, code, { chair, secretary }[handed])) ?? '' } }
     return { what: 'changed', detail: { which } }
   })
+  if (movedOf === undefined) return
+  await carryAgain(site, code, who.sub)
+  // Another month has something else in it, and so have the others around it.
+  await bringYearIfAtAll(site, movedOf)
 }
 
 const nameAt = async (tx: Transaction, tenant: string, code: string, account: string | null): Promise<string | null> =>

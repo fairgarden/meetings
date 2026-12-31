@@ -1,5 +1,6 @@
 import type { Named } from '../kinds.ts'
 import type { InsteadOf } from '../live/kinds.ts'
+import type { Matter } from '../matters.ts'
 
 /**
  * What there is of a decision: what it is, what carries it out, and how far
@@ -30,6 +31,8 @@ export interface Setting {
   bylaws: boolean
   /** Everybody who votes has to have the exact words before the meeting, as of the bylaws: this group asks for that. */
   wordForWord?: true
+  /** What a vote on it is held to, as procedure said it. */
+  heldTo?: Matter[]
   /** Of a number: what the documents take for it. */
   least?: number
   most?: number
@@ -72,7 +75,7 @@ export type Tie =
   | ({ what: 'setting'; setting: Setting; value: From } & Beginning)
   | ({ what: 'service'; action: ServiceAction; values: Record<string, From> } & Beginning)
   /** A policy that is in a draft in procedure already, with the day it takes effect. */
-  | { what: 'draft'; draft: string; title: string; /** It changes the bylaws, or something else that everybody has to have been sent word for word. */ bylaws?: true }
+  | { what: 'draft'; draft: string; title: string; /** It changes the bylaws, or something else that everybody has to have been sent word for word. */ bylaws?: true; heldTo?: Matter[] }
   /** Kept with the decisions, in its own words. */
   | { what: 'keep' }
   /** Somebody writes the policy afterwards. */
@@ -125,13 +128,18 @@ export interface Against {
   says: string
 }
 
+/** What was decided after it is carried out already, and doesn't have all of this in it: somebody has to say whether this still holds. */
+export const LATER_FIRST = 'LaterFirst'
+
 /** What the service says of it, as it was last asked. */
 export interface WaySays {
   state: 'to-write' | 'waiting' | 'ready' | 'in-force' | 'something-else' | 'given-up' | 'done' | 'refused' | 'asked'
   /** What it waits for, or why it is not done: sentences of that service's, shown as they are. */
   missing?: string[]
-  /** That service's own word for why it said no. */
+  /** That service's own word for why it said no; or `LATER_FIRST`, where nobody was asked. */
   reason?: string
+  /** The item of the same meeting that was decided after it, and was told first. */
+  later?: string
   since?: string | null
   /** It was in force until then, when something adopted later took its place: of that name, there. Where only a part of it says something else since, the rest is in force. */
   replaced?: { since: string; title?: string; partly?: true }
@@ -174,9 +182,10 @@ export interface CorrectedAt {
   /** What it was before that, for as long as the approval can be taken back. */
   was: Does
 }
-/** Something decided later took the place of it, as whoever keeps the meeting said: nothing of it is carried out any more. */
+/** Something decided later took the place of it: nothing of it is carried out any more. */
 export interface Replaced {
-  by: string
+  /** Whoever keeps the meeting said so. Nobody did where the same meeting decided it, and that was told before this one could be. */
+  by?: string
   at: string
   /** What did, by the item it was decided at: null where they said that it is none that was there to pick. */
   later?: string | null

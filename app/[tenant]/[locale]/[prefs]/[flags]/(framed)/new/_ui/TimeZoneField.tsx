@@ -6,7 +6,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@fairgarden/des
 import { useLocale } from '@fairgarden/meetings/lib/link'
 import { nameOfZone } from '@fairgarden/meetings/lib/times'
 import { useScripted } from '@fairgarden/meetings/lib/ui/scripted'
-import { useTyped } from '@fairgarden/meetings/lib/ui/SendForm'
+import { GoneTo, useTyped } from '@fairgarden/meetings/lib/ui/SendForm'
 import { LocaleNew } from '../_locales'
 
 const MOST = 60
@@ -22,25 +22,27 @@ export function TimeZoneField({ name }: { name: string }) {
   // By the city, or by what the time there is called.
   const found = zones.filter((zone) => words.every((word) => zone.toLowerCase().includes(word))).slice(0, MOST)
   return (
-    <Field name={name}>
-      <FieldLabel>
-        <LocaleNew.Zone />
-      </FieldLabel>
-      <Autocomplete
-        // Afresh once the browser has said where it is.
-        key={own}
-        items={found.map((zone) => ({ value: zone }))}
-        filter={null}
-        defaultValue={typed ?? own}
-        onValueChange={(value, { reason }) => setSought(reason === 'input-change' ? value : '')}
-        openOnInputClick
-        clearLabel={<LocaleNew.ZoneClear />}
-        emptyText={<LocaleNew.ZoneNone />}
-      />
-      <FieldDescription>
-        <LocaleNew.ZoneNote />
-      </FieldDescription>
-      <FieldError />
-    </Field>
+    <GoneTo name={name}>
+      <Field name={name}>
+        <FieldLabel>
+          <LocaleNew.Zone />
+        </FieldLabel>
+        <Autocomplete
+          // Afresh once the browser has said where it is.
+          key={own}
+          items={found.map((zone) => ({ value: zone }))}
+          filter={null}
+          defaultValue={typed ?? own}
+          onValueChange={(value, { reason }) => setSought(reason === 'input-change' ? value : '')}
+          openOnInputClick
+          clearLabel={<LocaleNew.ZoneClear />}
+          emptyText={<LocaleNew.ZoneNone />}
+        />
+        <FieldDescription>
+          <LocaleNew.ZoneNote />
+        </FieldDescription>
+        <FieldError />
+      </Field>
+    </GoneTo>
   )
 }

@@ -192,6 +192,12 @@ export interface Messages {
   TheScreen: Message<Record<never, never>>
   /**
    * ```ftl
+   * open-screen = Open the Screen
+   * ```
+   */
+  OpenScreen: Message<Record<never, never>>
+  /**
+   * ```ftl
    * full-screen = Full Screen
    * ```
    */
@@ -204,6 +210,78 @@ export interface Messages {
    * ```
    */
   NotReached: Message<Record<never, never>>
+  /**
+   * In place of any page of a meeting that is being held, where the server could not make it: under what says so.
+   *
+   * ```ftl
+   * trouble-held = If that doesn’t help, go on with the meeting without this page. Whoever keeps it writes down by hand each motion, who made it, and how the vote came out, and puts that in here later.
+   * ```
+   */
+  TroubleHeld: Message<Record<never, never>>
+  /**
+   * Beside the button that loads the page again: the way out of this window.
+   *
+   * ```ftl
+   * trouble-to-meeting = To the Meeting’s Page
+   * ```
+   */
+  TroubleToMeeting: Message<Record<never, never>>
+  /**
+   * Somebody signed out while a page of the meeting was open: nothing else is on it then.
+   *
+   * ```ftl
+   * signed-out = You’re signed out.
+   * ```
+   */
+  SignedOut: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * signed-out-note = This page stopped following the meeting. Sign in again to come back to it.
+   * ```
+   */
+  SignedOutNote: Message<Record<never, never>>
+  /**
+   * The same of a page that something can be typed on.
+   *
+   * ```ftl
+   * signed-out-typed = Nothing is saved from this page now. Sign in again in a new tab, then come back here. What you wrote is still here.
+   * ```
+   */
+  SignedOutTyped: Message<Record<never, never>>
+  /**
+   * They were taken off the list of the meeting, or it is not there any more.
+   *
+   * ```ftl
+   * not-theirs = This meeting isn’t open to you any more.
+   * ```
+   */
+  NotTheirs: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-theirs-note = If you think that’s wrong, ask the secretary.
+   * ```
+   */
+  NotTheirsNote: Message<Record<never, never>>
+  /**
+   * The same two on the screen in the room, where nobody in particular is signed in: as large as anything else there.
+   *
+   * ```ftl
+   * screen-stopped = This screen has stopped
+   * ```
+   */
+  ScreenStopped: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * screen-signed-out = It was opened by somebody who is signed out now. Sign in on this device to go on.
+   * ```
+   */
+  ScreenSignedOut: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * screen-not-theirs = The meeting isn’t open any more to whoever opened it. Open the screen again from the meeting’s own page.
+   * ```
+   */
+  ScreenNotTheirs: Message<Record<never, never>>
   /**
    * ```ftl
    * rule-floor = Raise your hand, and speak once the chair calls on you.
@@ -333,6 +411,24 @@ export interface Messages {
   QuorumOfficers: Message<{
     /**
      * How many of them have to be officers.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * Of the members’ meetings.
+   * Variables:
+   *   $count (Number) - How many of them have to be on the executive committee.
+   *
+   * ```ftl
+   * quorum-executive = { $count ->
+   *     [one] At least 1 of them has to be on the executive committee.
+   *    *[other] At least { $count } of them have to be on the executive committee.
+   *   }
+   * ```
+   */
+  QuorumExecutive: Message<{
+    /**
+     * How many of them have to be on the executive committee.
      */
     count: number | NumberValue
   }>
@@ -764,6 +860,190 @@ export interface Messages {
    * ```
    */
   TakesChair: Message<Record<never, never>>
+  /**
+   * How many votes that is, with everybody who is there voting.
+   * Variables:
+   *   $votes (Number) - The fewest for it.
+   *   $of (Number) - How many of those who have a vote are there.
+   *
+   * ```ftl
+   * needs-votes = If all { $of } of us vote, that is { $votes } or more for it.
+   * ```
+   */
+  NeedsVotes: Message<{
+    /**
+     * How many of those who have a vote are there.
+     */
+    of: number | NumberValue
+    /**
+     * The fewest for it.
+     */
+    votes: number | NumberValue
+  }>
+  /**
+   * The same where it doesn't go by how many vote, after what the documents ask for.
+   * Variables:
+   *   $votes (Number) - The fewest for it.
+   *
+   * ```ftl
+   * needs-always = That is { $votes } or more for it, however many of us vote.
+   * ```
+   */
+  NeedsAlways: Message<{
+    /**
+     * The fewest for it.
+     */
+    votes: number | NumberValue
+  }>
+  /**
+   * What it takes and how many votes that is, where it goes by how many members there are in all.
+   * Variables:
+   *   $share (String) - What share of them.
+   *   $all (Number) - How many there are.
+   *   $votes (Number) - The fewest for it.
+   *
+   * ```ftl
+   * needs-of-members = { $share ->
+   *     [more-than-half] More than half of all { $all } members have to vote for it: { $votes } or more.
+   *     [half] At least half of all { $all } members have to vote for it: { $votes } or more.
+   *     [two-thirds] At least two-thirds of all { $all } members have to vote for it: { $votes } or more.
+   *     [three-quarters] At least three-quarters of all { $all } members have to vote for it: { $votes } or more.
+   *    *[everybody] All { $all } members have to vote for it.
+   *   }
+   * ```
+   */
+  NeedsOfMembers: Message<{
+    /**
+     * How many there are.
+     */
+    all: number | NumberValue
+    /**
+     * What share of them.
+     */
+    share: 'more-than-half' | 'half' | 'two-thirds' | 'three-quarters' | 'everybody' | (string & {})
+    /**
+     * The fewest for it.
+     */
+    votes: number | NumberValue
+  }>
+  /**
+   * The same by whoever has a vote there, whether they are here or not.
+   * Variables:
+   *   $share (String) - What share of them.
+   *   $all (Number) - How many there are.
+   *   $votes (Number) - The fewest for it.
+   *
+   * ```ftl
+   * needs-of-voters = { $share ->
+   *     [more-than-half] More than half of all { $all } who have a vote, here or not, have to vote for it: { $votes } or more.
+   *     [half] At least half of all { $all } who have a vote, here or not, have to vote for it: { $votes } or more.
+   *     [two-thirds] At least two-thirds of all { $all } who have a vote, here or not, have to vote for it: { $votes } or more.
+   *     [three-quarters] At least three-quarters of all { $all } who have a vote, here or not, have to vote for it: { $votes } or more.
+   *    *[everybody] All { $all } who have a vote have to vote for it.
+   *   }
+   * ```
+   */
+  NeedsOfVoters: Message<{
+    /**
+     * How many there are.
+     */
+    all: number | NumberValue
+    /**
+     * What share of them.
+     */
+    share: 'more-than-half' | 'half' | 'two-thirds' | 'three-quarters' | 'everybody' | (string & {})
+    /**
+     * The fewest for it.
+     */
+    votes: number | NumberValue
+  }>
+  /**
+   * The same by the seats of a board, of which some can be empty.
+   * Variables:
+   *   $share (String) - What share of them.
+   *   $all (Number) - How many there are.
+   *   $votes (Number) - The fewest for it.
+   *
+   * ```ftl
+   * needs-of-seats = { $share ->
+   *     [more-than-half] It takes the votes of more than half of all { $all } seats on the board, also counting the empty ones: { $votes } or more.
+   *     [half] It takes the votes of at least half of all { $all } seats on the board, also counting the empty ones: { $votes } or more.
+   *     [two-thirds] It takes the votes of at least two-thirds of all { $all } seats on the board, also counting the empty ones: { $votes } or more.
+   *     [three-quarters] It takes the votes of at least three-quarters of all { $all } seats on the board, also counting the empty ones: { $votes } or more.
+   *    *[everybody] It takes a vote for it from each of all { $all } seats on the board.
+   *   }
+   * ```
+   */
+  NeedsOfSeats: Message<{
+    /**
+     * How many there are.
+     */
+    all: number | NumberValue
+    /**
+     * What share of them.
+     */
+    share: 'more-than-half' | 'half' | 'two-thirds' | 'three-quarters' | 'everybody' | (string & {})
+    /**
+     * The fewest for it.
+     */
+    votes: number | NumberValue
+  }>
+  /**
+   * The same by whoever is here, whether they vote or not.
+   * Variables:
+   *   $share (String) - What share of them.
+   *   $all (Number) - How many there are.
+   *   $votes (Number) - The fewest for it.
+   *
+   * ```ftl
+   * needs-of-here = { $share ->
+   *     [more-than-half] More than half of the { $all } of us who are here have to vote for it: { $votes } or more.
+   *     [half] At least half of the { $all } of us who are here have to vote for it: { $votes } or more.
+   *     [two-thirds] At least two-thirds of the { $all } of us who are here have to vote for it: { $votes } or more.
+   *     [three-quarters] At least three-quarters of the { $all } of us who are here have to vote for it: { $votes } or more.
+   *    *[everybody] All { $all } of us who are here have to vote for it.
+   *   }
+   * ```
+   */
+  NeedsOfHere: Message<{
+    /**
+     * How many there are.
+     */
+    all: number | NumberValue
+    /**
+     * What share of them.
+     */
+    share: 'more-than-half' | 'half' | 'two-thirds' | 'three-quarters' | 'everybody' | (string & {})
+    /**
+     * The fewest for it.
+     */
+    votes: number | NumberValue
+  }>
+  /**
+   * The same by itself, beside the words that change.
+   * Variables:
+   *   $votes (Number)
+   *   $of (Number)
+   *
+   * ```ftl
+   * needs-alone = It takes { $votes } or more for it, if all { $of } of us vote.
+   * ```
+   */
+  NeedsAlone: Message<{
+    of: number | NumberValue
+    votes: number | NumberValue
+  }>
+  /**
+   * Variables:
+   *   $of (Number)
+   *
+   * ```ftl
+   * needs-more-of-us = With only { $of } of us here, it can’t be adopted, however we vote.
+   * ```
+   */
+  NeedsMoreOfUs: Message<{
+    of: number | NumberValue
+  }>
   /**
    * Of a question.
    *
@@ -1333,6 +1613,22 @@ export interface Messages {
    */
   MeansVotesNext: Message<Record<never, never>>
   /**
+   * Under a motion that enough voted for before that could count, and over what the documents ask besides.
+   *
+   * ```ftl
+   * means-not-yet = Nothing changes by it so far. It is on the agenda of the next meeting.
+   * ```
+   */
+  MeansNotYet: Message<Record<never, never>>
+  /**
+   * Before anybody votes, over the same.
+   *
+   * ```ftl
+   * not-yet = A vote on it doesn’t count yet
+   * ```
+   */
+  NotYet: Message<Record<never, never>>
+  /**
    * ```ftl
    * recess = A break
    * ```
@@ -1658,10 +1954,60 @@ export interface Messages {
   OtherWords: Message<Record<never, never>>
   /**
    * ```ftl
+   * about-meeting = About how the meeting goes
+   * ```
+   */
+  AboutMeeting: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * can-be-now = It can be moved now.
+   * ```
+   */
+  CanBeNow: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * needs-motion = Write what should be done.
+   * ```
+   */
+  NeedsMotion: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * needs-new-words = Write how it would read.
+   * ```
+   */
+  NeedsNewWords: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-minutes = Write a number of minutes, up to 240.
+   * ```
+   */
+  NotMinutes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * needs-which = Pick one.
+   * ```
+   */
+  NeedsWhich: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * too-early = The meeting has not begun.
+   * ```
+   */
+  TooEarly: Message<Record<never, never>>
+  /**
+   * ```ftl
    * why-no-quorum = Too few people are here.
    * ```
    */
   WhyNoQuorum: Message<Record<never, never>>
+  /**
+   * Our documents ask for more people than there are, or for something that isn’t so with all of them.
+   *
+   * ```ftl
+   * why-never-enough = Nothing can be decided at this meeting, even with all of us here.
+   * ```
+   */
+  WhyNeverEnough: Message<Record<never, never>>
   /**
    * ```ftl
    * why-something-pending = Another motion is being decided.

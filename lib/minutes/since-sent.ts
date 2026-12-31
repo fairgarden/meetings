@@ -32,6 +32,7 @@ export const aboutOf = (of: string): string | null => (of.includes(':') ? of.sli
 const rowsBoth = (first: RowsBefore = {}, then: RowsBefore = {}): RowsBefore =>
   Object.fromEntries([...new Set([...Object.keys(first), ...Object.keys(then)])].map((id) => [id, first[id] === null || !(id in then) ? (first[id] ?? null) : !(id in first) ? then[id] : { ...then[id], ...first[id] }]))
 const both = (first: RecordBefore, then: RecordBefore): RecordBefore => ({
+  ...(first.meeting || then.meeting ? { meeting: { ...then.meeting, ...first.meeting } } : {}),
   items: rowsBoth(first.items, then.items),
   motions: rowsBoth(first.motions, then.motions),
   elections: rowsBoth(first.elections, then.elections),
@@ -68,10 +69,10 @@ export const noteSince = async (tx: Transaction, { tenant, code }: Pick<Meeting,
 
 /** Whether a meeting has every one of them among the corrections it settles. */
 export const hasAll = (corrections: readonly Correction[], sinceSent: SinceSent | null | undefined): boolean => Object.keys(sinceSent ?? {}).every((of) => corrections.some(({ since }) => since === of))
-/** How the record was before what a meeting did not take of them: the last that was put right goes first. */
+/** How the record was before what a meeting did not take of them: the last that was put right goes first. What it has yet to settle stays as it is. */
 export const turnedDown = (corrections: readonly Correction[], sinceSent: SinceSent | null | undefined): RecordBefore[] =>
   Object.entries(sinceSent ?? {})
-    .filter(([of]) => corrections.some(({ since, end }) => since === of && !isTaken(end)))
+    .filter(([of]) => corrections.some(({ since, end }) => since === of && end && !isTaken(end)))
     .sort(([, one], [, other]) => (one.at < other.at ? 1 : -1))
     .map(([, { before }]) => before)
 /** What a meeting took of them, by what each is about. */

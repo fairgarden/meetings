@@ -36,7 +36,7 @@ import { RowLink, RowsList } from '@fairgarden/meetings/lib/ui/Rows'
 import { opensIt } from '@fairgarden/meetings/lib/usable'
 import type { PageProps } from '@fairgarden/meetings/lib/viewer'
 import { unsentOf } from '@fairgarden/meetings/lib/unsent'
-import { isWaiting, noticeOf } from '@fairgarden/meetings/lib/waiting-notice'
+import { isGoingBack, isWaiting, noticeOf } from '@fairgarden/meetings/lib/waiting-notice'
 import { Locale } from '../../_locales'
 import { DecidedAbout } from '../../_told/DecidedAbout'
 import { StandsThere } from '../../_told/StandsThere'
@@ -46,6 +46,7 @@ import { Agenda, LeftBefore, Waiting } from './_ui/Agenda'
 import { Changes } from './_ui/Changes'
 import { Decided } from './_ui/Decided'
 import { Coming } from './_ui/Coming'
+import { NeverEnough } from './_ui/NeverEnough'
 import { Letters } from './_ui/NoticeStands'
 import { Status } from './_ui/Status'
 import { Told } from './_ui/Told'
@@ -419,6 +420,11 @@ export default async function MeetingPage(props: Props) {
           {meeting.cancelledBecause} {meeting.kind !== 'special' && hasAny ? <LocaleMeeting.CancelledCarried /> : null}
         </Alert>
       ) : null}
+      {state === 'cancelled' && isKept && isGoingBack(whole.mailings) ? (
+        <Alert status="warning" statusLabel={<Locale.StatusWarning />} title={<LocaleMeeting.UnsentBackTitle />} role="note">
+          <LocaleMeeting.UnsentBack />
+        </Alert>
+      ) : null}
       {state === 'cancelled' && isKept
         ? unsent.flatMap((one) =>
             one.what === 'cancellation' ? (
@@ -451,6 +457,7 @@ export default async function MeetingPage(props: Props) {
           ) : null}
         </Section>
       ) : null}
+      <NeverEnough here={here} />
       <AtIt here={here} />
       {isKept ? <StandsThere site={site} code={code} items={items} around={around} /> : null}
       {state === 'adjourned' ? <TheMinutes here={here} /> : null}

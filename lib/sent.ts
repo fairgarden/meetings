@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
-import { amendmentAt, decidesAmendments } from './amendments.ts'
+import { amendmentAt, decidesAmendments, heldToOf } from './amendments.ts'
 import { CouldNotAsk, ifAtAll, SaidNo } from './asking.ts'
 import type { Filled } from './blanks.ts'
 import { db, type Transaction } from './db.ts'
 import type { Tie } from './decisions/kinds.ts'
+import type { HeldTo } from './matters.ts'
 import { wholeMeeting, type Item, type Meeting } from './meetings.ts'
 import { lookingFor } from './outbox.ts'
 import { items, meetings } from './schema.ts'
@@ -23,13 +24,14 @@ interface Words {
   effectiveOn?: string
 }
 type OfDraft = Extract<Sent, { version: string | null }>
-/** Which words of a draft are the ones procedure has now, and whether everybody has to have had them before the meeting. Null where it can't say. */
-export const draftNow = async (site: Site, draft: string | null, { patienceMs }: { patienceMs?: number } = {}): Promise<{ sent: OfDraft; wordForWord: boolean | null }> => {
-  const unknown = { sent: { version: null }, wordForWord: null }
+/** Which words of a draft are the ones procedure has now, whether everybody has to have had them before the meeting, and what a vote on them is held to. Null where it can't say. */
+export const draftNow = async (site: Site, draft: string | null, { patienceMs }: { patienceMs?: number } = {}): Promise<{ sent: OfDraft; wordForWord: boolean | null; heldTo: HeldTo | null }> => {
+  const unknown = { sent: { version: null }, wordForWord: null, heldTo: null }
   if (!draft) return unknown
   try {
-    const { version, effectiveOn, wordForWord = null } = await amendmentAt(site, draft, { patienceMs })
-    return { sent: { version, ...(effectiveOn ? { effectiveOn } : {}) }, wordForWord }
+    const now = await amendmentAt(site, draft, { patienceMs })
+    const { version, effectiveOn, wordForWord = null } = now
+    return { sent: { version, ...(effectiveOn ? { effectiveOn } : {}) }, wordForWord, heldTo: heldToOf(now) }
   } catch (error) {
     if (error instanceof SaidNo || error instanceof CouldNotAsk) return unknown
     throw error

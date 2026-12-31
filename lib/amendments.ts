@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { ask } from './asking.ts'
 import type { Approval } from './kinds.ts'
+import { OF_A_DRAFT, type HeldTo } from './matters.ts'
 import type { Meeting } from './meetings.ts'
 import type { Site } from './site.ts'
 
@@ -17,6 +18,16 @@ const TOKEN_TYPE = 'fg-amendment+jwt'
 /** Whose approval of these words it takes before it goes on the members' agenda, and whether that is there. */
 const Approvals = z.array(z.object({ from: z.string().min(1).max(200), name: z.string().trim().min(1).max(200), met: z.boolean() })).max(50).default([]).catch([]) satisfies z.ZodType<Approval[]>
 const Day = z.string().regex(/^\d{4}-\d\d-\d\d$/).nullish().catch(null)
+/** What a vote on it is held to, by the names that the documents' own policies have for that. Something new among them that this service has never heard of can't be asked about. */
+export const Matters = z.array(z.enum(OF_A_DRAFT)).min(1).nullish().catch(null)
+const wordsAsked = {
+  /** It changes the bylaws, which take their own notice and vote. */
+  bylaws: z.boolean().nullish().catch(null),
+  heldTo: Matters,
+  /** The day everybody who votes got these words in front of them; and the first one on which a vote on them counts, where the bylaws ask for a notice. */
+  noticedOn: Day,
+  voteFrom: Day,
+}
 const Amendment = z.object({
   apiVersion: z.literal(VERSION),
   kind: z.literal('Amendment'),
@@ -29,6 +40,7 @@ const Amendment = z.object({
     /** Everybody has to have had its exact words before the meeting that votes on it; and where that is so, whether they can still be changed there, as long as that goes no further than what was sent. */
     wordForWord: z.boolean().nullish().catch(null),
     within: z.boolean().nullish().catch(null),
+    ...wordsAsked,
     approvals: Approvals,
     /** Each text it changes, as it is and as it would be. One that is new was nothing before, and one that goes is nothing after. */
     texts: z.array(z.object({ title: z.string().trim().min(1), before: z.string().nullable(), after: z.string().nullable() })),
@@ -42,7 +54,7 @@ export type Amendment = z.infer<typeof Amendment>['status'] & { draft: string }
 
 const Listed = z.object({
   metadata: z.object({ name: z.string().min(1).max(200) }),
-  status: z.object({ title: z.string().trim().min(1), state: z.enum(['open', 'review']), approvals: Approvals, editUrl: z.url({ protocol: /^https?$/ }) }),
+  status: z.object({ title: z.string().trim().min(1), state: z.enum(['open', 'review']), wordForWord: z.boolean().nullish().catch(null), ...wordsAsked, approvals: Approvals, editUrl: z.url({ protocol: /^https?$/ }) }),
 })
 const AmendmentList = z.object({ apiVersion: z.literal(VERSION), kind: z.literal('AmendmentList'), items: z.array(Listed).max(1000) })
 
@@ -52,8 +64,16 @@ export interface ListedAmendment {
   title: string
   state: 'open' | 'review'
   approvals: Approval[]
+  bylaws?: boolean | null
+  wordForWord?: boolean | null
+  heldTo?: HeldTo['to'] | null
+  noticedOn?: string | null
+  voteFrom?: string | null
   editUrl: string
 }
+
+/** What a vote on it is held to, as an item keeps it. Null where procedure doesn't say, as one that is older than that. */
+export const heldToOf = ({ heldTo, noticedOn, voteFrom }: Pick<ListedAmendment, 'heldTo' | 'noticedOn' | 'voteFrom'>): HeldTo | null => (heldTo ? { to: heldTo, ...(noticedOn ? { noticedOn } : {}), ...(voteFrom ? { voteFrom } : {}) } : null)
 
 /** Every draft there is to vote on, those last worked on first. Throws as `ask` does. */
 export const amendmentsOf = async (site: Site): Promise<ListedAmendment[]> =>

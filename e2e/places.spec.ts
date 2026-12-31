@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { add, as, atDelivery, button, delivered, fits, PHONE, RUN, schedule, scheduleNotice, sectionOf, sendNow, title } from './steps'
+import { add, as, atDelivery, button, delivered, fits, isSaved, isTaken, PHONE, RUN, schedule, scheduleNotice, sectionOf, sendNow, title } from './steps'
 
 /**
  * Where meetings are held: the list of places, and booking one. They come one
@@ -63,14 +63,19 @@ test('the vice president keeps a list of places, which nobody else sees', async 
 
   const order = () => vera.getByRole('button', { name: /^Move .* up$/ }).evaluateAll((buttons) => buttons.map((one) => (one.getAttribute('aria-label') ?? one.textContent!).replace(/^Move | up$/g, '')))
   await expect.poll(order).toEqual([LIBRARY, HALL, SHED])
-  await vera.getByRole('button', { name: `Move ${SHED} up` }).focus()
-  await vera.keyboard.press('Enter')
-  await expect.poll(order).toEqual([LIBRARY, SHED, HALL])
-  await vera.getByRole('button', { name: `Move ${HALL} up` }).click()
-  await expect.poll(order).toEqual([LIBRARY, HALL, SHED])
-  await vera.waitForLoadState('networkidle')
+  const up = (name: string) => vera.getByRole('button', { name: `Move ${name} up` })
+  await isTaken(up(SHED))
+  await isSaved(vera, async () => {
+    await up(SHED).focus()
+    await vera.keyboard.press('Enter')
+    await expect.poll(order).toEqual([LIBRARY, SHED, HALL])
+  })
+  await isSaved(vera, async () => {
+    await up(HALL).click()
+    await expect.poll(order).toEqual([LIBRARY, HALL, SHED])
+  })
   await vera.reload()
-  expect(await order()).toEqual([LIBRARY, HALL, SHED])
+  await expect.poll(order).toEqual([LIBRARY, HALL, SHED])
 
   const finn = await as(browser, 'finn')
   await expect(finn.getByRole('link', { name: 'Places' })).toHaveCount(0)
@@ -562,7 +567,7 @@ test('without JavaScript the server says that a meeting can’t be at a place, a
   await fits(vera)
   await dan.goto(new URL(ben.url()).pathname)
   await expect(dan.getByText('You are the only one who can open', { exact: false })).toBeVisible()
-  await button(dan, "I Can’t Come").click()
+  await Promise.all([dan.waitForEvent('load'), button(dan, "I Can’t Come").click()])
   // It was only proposed, so another is by now, and nobody is told.
   await ben.reload()
   await expect(ben.getByRole('main').getByText(YEARLY)).toHaveCount(0)

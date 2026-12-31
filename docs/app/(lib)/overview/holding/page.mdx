@@ -50,9 +50,35 @@ comes late, or leaves, is marked at any step under *Who is here*, and so is a gu
 had on a list.
 
 How many it takes is asked of [the documents](/overview/policy) as the meeting is opened,
-`quorum` for the members, `board-quorum` for the board, and `deciding` for a committee. Where
-they say nothing it is more than half of those who have a vote. It is said on every page
+with `enough-there`: of the members, of the board, or of a committee, and how many officers have
+to be among them where they say so. Nobody is on a committee's list only because they
+run the members' meetings, so nobody waits for them there. Where they say nothing it is more than half of those who have a vote. It is said on every page
 whether there are enough, and what can still be done where there are not.
+
+Members on the organization's list who have made no account yet have a vote like anybody else, so they
+are counted among those that the number goes by. The roll says how many those are, and Procedure
+is told the same number with each vote. Where the documents have a member's vote hang on something, such as
+good standing (`membership/voting`), nobody can say that of them here. As the meeting is opened it is worked out too how
+many it takes if none of them has a vote, and while too few are there, whoever keeps the meeting reads that number. The
+meeting goes by the higher one. Somebody who isn't a member any more is taken off the list in Members. Whoever
+left since the meeting was planned has no vote at it, and is counted nowhere.
+
+Where the documents say how many seats a board has, an empty one is told to Procedure as well: `entire-body`
+is the seats, and `in-office` those who are on it.
+
+Something can be asked for that Meetings doesn't know, as how many officers are there where Members has none
+of them on the list. Then nothing is said to be enough. The page says what that is, and who can put it right:
+whoever keeps the positions, whoever keeps the list of members, or whoever keeps the documents.
+
+The documents can ask for more people than there are: "At least ten members", of six. Nothing
+can be decided then, whoever comes. The meeting's page and the notice page say so and why before
+the meeting, with how many it would take, and so do the roll, the screen, and the minutes. The meeting
+can be held all the same, to hear reports. As soon as enough people have a vote it can decide.
+
+Where the documents [don't have anybody take part from somewhere else](/overview/planning#from-somewhere-else),
+that is said here as well, over the names. Whoever is on the call is marked *Online*, is counted, and
+votes all the same: whether the group lets them is for the group. The minutes say that the documents
+don't have it.
 
 ### The minutes of the last meeting
 
@@ -66,7 +92,8 @@ there from when the meeting opens. One about what a decision was taken to mean t
 that decision did, or the chair rules that it is a new change.
 
 Then the minutes are approved, with *Approved as They Are* or *Approved as Corrected*.
-Nobody votes on that. It waits until every correction is settled.
+Nobody votes on that. It waits until every correction is settled. If all of them together come to
+something that nobody has read yet, as that a motion was lost, that is said there first, with a tick.
 
 ### Something the notice did not have
 
@@ -96,6 +123,7 @@ meeting's own. Whoever could not come finds it there.
 | | |
 | --- | --- |
 | Adopted, or not adopted | It was voted on. Minutes are approved |
+| Had the votes, but didn't count yet | The documents [ask for something else](/overview/votes#a-vote-that-doesnt-count-yet) that isn't so. It is on the next agenda |
 | Done | A report was heard |
 | Heard | The same, where [a committee has something left to do](/overview/committees#work-for-a-committee) |
 | Sent to [the committee it says](/overview/committees), put off, set aside, or dropped | [Another motion](/overview/votes#one-on-top-of-the-other) did that |
@@ -111,6 +139,11 @@ An item that the meeting went on from with nothing decided is marked in the list
 then on. At *Adjourn*, whoever keeps the meeting has all of those together with what never
 came up. Each goes on the next agenda, unless they press *Let It Go*. Minutes that aren't
 approved, and a report that is given every time, are always on the next one.
+
+Where the next meeting is [a long time later](/overview/year#a-long-time-without-a-meeting), the page says its day, and
+that what is left ends with this one: it can be decided now, be sent to a committee, or have a meeting sooner. What goes on
+all the same says so. `endingOf` in `lib/live/ending.ts` goes by what the next agenda will have (`goesOn` in
+`lib/carry-over.ts`), so the two can't differ.
 
 If somebody voted from home on something that nobody opened, it says so there, and *End the
 Meeting* asks about that first. A meeting doesn't end while people are voting.
@@ -176,6 +209,17 @@ it does. Sent once more with the same number and the same content, it isn't done
 
 What is saved as it is typed goes [another way](/reference/api), so it waits for no press, and none waits for it.
 
+### Somebody is signed out
+
+Whoever signs out of the id service while one of these pages is open gets nothing more from
+here, and the page says so: *You're signed out*. It stops asking, what could be pressed is gone, and
+*Sign In* comes back to the same page. Where something can be typed on it, signing in opens in another tab, and what
+was typed is there again as soon as somebody is back. Somebody who isn't on the list any more, or whose
+meeting is gone, reads that. None of these is taken for a network that is away: `Gone` in
+`(window)/_live/` has them, and only an answer of this app's counts as one.
+
+On [the screen in the room](/overview/screen) it says to sign in on that device, and what was last shown is gone.
+
 ## Two who keep it
 
 The secretary and the chair can both have `/keep` open, each on a device of their own. What
@@ -231,7 +275,14 @@ Somebody who has no vote sees that they have none.
 
 Every button is a form, so all of this works without a script. The pages load themselves
 again every ten seconds then, but for one with a box to write in, which has a button for
-that.
+that. A form that can't be saved yet comes back with the page at the box that it is about.
+
+## When a page fails
+
+Where the server can't make a page, `error.tsx` is there in its place: one for the pages that a meeting is held
+from and followed on, and one for all the others. It says that nothing that was saved is lost, has a link that loads
+the page again, and says how to go on by hand if that doesn't help. In the window it leads to the meeting's own
+page too. A browser needs its script for this page: without one it is empty.
 
 ## What is kept
 

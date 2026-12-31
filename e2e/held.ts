@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { add, button, schedule, title } from './steps'
+import { add, button, isTaken, schedule, title } from './steps'
 
 /** What tests of a meeting do while it is held. */
 
@@ -18,8 +18,15 @@ export const noErrors = () => {
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 }).filter({ visible: true })
 /** A button, and what comes of it: whoever presses two at once has the second go to where the first was. */
 export const press = async (page: Page, name: string) => {
-  await button(page, name).first().click()
+  const one = button(page, name).first()
+  await isTaken(one)
+  await one.click()
   await expect(page.locator('form[aria-busy="true"]')).toHaveCount(0)
+}
+/** Tick a box as from a keyboard: that finds it wherever the page has got to by then. */
+export const tick = async (box: Locator) => {
+  await box.press('Space')
+  await expect(box).toBeChecked()
 }
 /** Pick one of a few that have no box to press, by its words. */
 export const choose = (page: Page, what: string) => page.getByRole('radiogroup').getByText(what, { exact: true }).click()
@@ -27,14 +34,18 @@ export const choose = (page: Page, what: string) => page.getByRole('radiogroup')
 export const choosePlain = (page: Page, what: string) => page.getByRole('radio', { name: what, exact: true }).check()
 /** Which of its steps the meeting is at, by the one whose link leads to where it is. Two can have one name: the minutes of two meetings on one day. */
 const stepAt = (page: Page) => page.locator('a[href$="/keep"], a[href*="/keep/at/"]').evaluateAll((all) => all.findIndex((one) => one.getAttribute('href')!.endsWith('/keep')))
+/** Go on to what is next. */
+export const onward = async (page: Page) => {
+  const at = await stepAt(page)
+  await press(page, 'Next')
+  await expect.poll(() => stepAt(page)).toBeGreaterThan(at)
+}
 /** Go on until the meeting is at something. */
 export const onTo = async (page: Page, what: string) => {
   // Whatever was adjourned while the other tests ran has its minutes on the way there.
   for (let steps = 0; steps < 20; steps += 1) {
     if ((await heading(page).innerText()).includes(what)) return
-    const at = await stepAt(page)
-    await press(page, 'Next')
-    await expect.poll(() => stepAt(page)).toBeGreaterThan(at)
+    await onward(page)
   }
   await expect(heading(page)).toContainText(what)
 }

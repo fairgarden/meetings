@@ -10,7 +10,7 @@ import { nameOfMeeting } from '@fairgarden/meetings/lib/in-words'
 import type { LanguageTag } from '@fairgarden/meetings/lib/languages'
 import { Link } from '@fairgarden/meetings/lib/link'
 import { timeZoneOf, whoIs } from '@fairgarden/meetings/lib/meetings'
-import { keepsBody } from '@fairgarden/meetings/lib/rights'
+import { keepsBody, plansMeetings, seesYear } from '@fairgarden/meetings/lib/rights'
 import { asDate } from '@fairgarden/meetings/lib/times'
 import { Empty } from '@fairgarden/meetings/lib/ui/Empty'
 import { Page, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
@@ -32,6 +32,8 @@ const TRAIL = [{ label: <Locale.Meetings />, href: '/' }]
 /** One meeting, planned or not, with what comes before it. Or something that is due while nobody plans to meet. */
 async function One({ one: { body, bodyName, day, planned, lines, work }, isKept, locale }: { one: MeetingAhead; isKept: boolean; locale: LanguageTag }) {
   const name = await nameOfMeeting(planned ?? { title: null, body, bodyName, kind: 'regular' }, { locale })
+  const isToSchedule = !planned && isKept
+  const schedules = isToSchedule && day ? await LocaleYear.ScheduleThis.text({ name, date: asDate(day) }) : undefined
   return (
     <IndexRow
       date={
@@ -73,11 +75,17 @@ async function One({ one: { body, bodyName, day, planned, lines, work }, isKept,
           ))}
         </div>
       ) : null}
-      {!planned && !day && isKept ? (
+      {isToSchedule ? (
         <Stack row>
-          <Button render={<Link href={pathToSchedule(body)} />} nativeButton={false}>
-            <Locale.Schedule />
-          </Button>
+          {day ? (
+            <Button render={<Link href={pathToSchedule(body, day)} />} nativeButton={false} aria-label={schedules}>
+              <LocaleYear.ScheduleIt />
+            </Button>
+          ) : (
+            <Button render={<Link href={pathToSchedule(body)} />} nativeButton={false}>
+              <Locale.Schedule />
+            </Button>
+          )}
         </Stack>
       ) : null}
     </IndexRow>
@@ -89,21 +97,20 @@ export default async function YearPage(props: PageProps) {
   const { site, place, standing } = await memberOf(props, '/year')
   const who = await whoIs(site, standing)
   const { bodies: refs, officer } = who.seats
-  const plans = refs.some((ref) => keepsBody(who, ref))
-  if (!plans && !officer) notFound()
+  if (!seesYear(who)) notFound()
   const [known, zone] = await Promise.all([bodiesOf(site), timeZoneOf(site.tenant)])
   // An officer reads what anybody has who meets; everybody else what is theirs.
   const theirs: Body[] = [...known.filter(({ ref }) => officer || refs.some((one) => isSameBody(one, ref))), ...refs.filter((ref) => !known.some((one) => isSameBody(one.ref, ref))).map((ref) => ({ ref, name: nameOfBody(ref, known) }))]
   const locale = languageOf(place)
   const months = await monthsAheadOf(site, theirs, locale, zone ?? 'UTC')
   const some = months.filter(({ meetings }) => meetings.length > 0)
-  const schedule = plans ? (
+  const schedule = plansMeetings(who) ? (
     <Button variant="outline" render={<Link href="/new" />} nativeButton={false}>
       <Locale.Schedule />
     </Button>
   ) : null
   return (
-    <Page trail={TRAIL} title={<Locale.YearAhead />} lede={<LocaleYear.Lede />}>
+    <Page trail={TRAIL} title={<Locale.YearAhead />} lede={<Locale.YearAheadLede />}>
       {some.length === 0 ? (
         <Empty title={<LocaleYear.Nothing />} action={schedule}>
           <LocaleYear.NothingNote />

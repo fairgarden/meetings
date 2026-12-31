@@ -50,6 +50,7 @@ export const useNeighbors = () => {
     neighbors.decides.again()
     neighbors.does.again()
     neighbors.byLetter = []
+    neighbors.suspended = undefined
     neighbors.instead = () => undefined
     neighbors.loses = () => false
   })

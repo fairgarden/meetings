@@ -6,16 +6,18 @@ import type from '@fairgarden/design/utils/type.module.css'
 import { Locale as LocalePages } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { Locale as LocaleApp } from '@fairgarden/meetings/app/_locales'
 import { MOST } from '@fairgarden/meetings/lib/item-forms'
-import { calledOf, isThere, isOfficer, quorumOf, type Held } from '@fairgarden/meetings/lib/live/held'
+import { calledOf, isOfExecutive, isThere, quorumOf, withoutAccounts, type Held } from '@fairgarden/meetings/lib/live/held'
 import type { Said } from '@fairgarden/meetings/lib/kinds'
 import type { Attendee } from '@fairgarden/meetings/lib/meetings'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
 import { Sure, TextField } from '@fairgarden/meetings/lib/ui/fields'
 import { Note, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
 import { RowLink, RowsList } from '@fairgarden/meetings/lib/ui/Rows'
+import { WhyNever } from '../../../../_told/WhyNever'
 import { ROLL } from '../../../_live/words'
 import { Locale as LocaleLive } from '../../../_locales'
 import { LocaleKeep as Locale } from '../_locales'
+import { Untold } from './Untold'
 import { Head } from './Head'
 import { Answers, Do } from '../../../_live/Keeping'
 import { WithGlyph } from '@fairgarden/meetings/lib/ui/WithGlyph'
@@ -30,21 +32,41 @@ const SAID: Partial<Record<Said, ReactNode>> = { here: <Locale.SaidHere />, onli
 const saidBy = ({ markedAt, said, status }: Attendee): ReactNode => (markedAt !== null ? undefined : said ? SAID[said] : status === 'excused' ? SAID.cannot : undefined)
 
 /** Whether enough are there, and what can be done without. */
-export function Quorum({ held }: { held: Held }) {
-  const quorum = quorumOf(held, isOfficer)
+export function Quorum({ kept: { held, here } }: { kept: Kept }) {
+  const quorum = quorumOf(held)
   if (!quorum) return null
   const { quorumSeen } = held.meeting
-  const { present, needed, enough } = quorum
+  const { present, needed, enough, outOfReach } = quorum
+  const without = withoutAccounts(held)
+  const theirs =
+    without > 0 ? (
+      <>
+        <Locale.QuorumWithout count={without} /> {enough === false && !outOfReach && quorumSeen?.fewest ? <Locale.QuorumFewer count={without} fewest={quorumSeen.fewest} /> : null}
+      </>
+    ) : null
+  if (outOfReach)
+    return (
+      <Alert status="warning" statusLabel={<LocalePages.StatusWarning />} title={<LocalePages.NeverTitle />} role="note">
+        <WhyNever {...outOfReach} /> <Locale.NoQuorumEver /> {theirs}
+      </Alert>
+    )
   return (
     <Alert status={enough ? 'success' : enough === null ? 'info' : 'warning'} statusLabel={enough ? <LocalePages.StatusSuccess /> : enough === null ? <LocalePages.StatusInformation /> : <LocalePages.StatusWarning />} title={<Locale.QuorumIs present={present} needed={needed} />} role="note">
-      {quorumSeen?.officers ? <LocaleLive.QuorumOfficers count={quorumSeen.officers} /> : null} {enough === false ? <Locale.NoQuorumNote /> : null}{' '}
-      {quorumSeen?.unread ? <Locale.QuorumUnread /> : quorumSeen?.inDocuments ? <Locale.QuorumInDocuments /> : <Locale.QuorumByBook />}
+      {quorumSeen?.officers ? isOfExecutive(held) ? <LocaleLive.QuorumExecutive count={quorumSeen.officers} /> : <LocaleLive.QuorumOfficers count={quorumSeen.officers} /> : null} {quorumSeen?.besides?.join(' ')} {enough === false ? <Locale.NoQuorumNote /> : null}{' '}
+      {quorumSeen?.unread ? <Locale.QuorumUnread /> : quorumSeen?.unknown ? <><Locale.QuorumUnknown /> <Untold those={quorumSeen.untold} locale={here.around.locale} /></> : quorumSeen?.inDocuments ? <Locale.QuorumInDocuments /> : <Locale.QuorumByBook />} {theirs}
     </Alert>
   )
 }
 
+const ELSEWHERE = { no: <Locale.ElsewhereNo />, call: <Locale.ElsewhereCall /> } as const
+/** Somebody takes part from elsewhere, or can, and the documents don't have that. */
+function Elsewhere({ held: { meeting, attendees } }: { held: Held }) {
+  const besides = meeting.quorumSeen?.elsewhere
+  return besides && (meeting.joinUrl !== null || attendees.some(({ status }) => status === 'online')) ? <WithGlyph status="warning">{ELSEWHERE[besides]}</WithGlyph> : null
+}
+
 /** Too few are there: on every page that a meeting is held from, but for one that says how many there are by itself. */
-export const TooFew = ({ held }: { held: Held }) => (quorumOf(held, isOfficer)?.enough === false ? <Quorum held={held} /> : null)
+export const TooFew = ({ kept }: { kept: Kept }) => (quorumOf(kept.held)?.enough === false ? <Quorum kept={kept} /> : null)
 
 /** Everybody on the list, each with the one thing that is most likely to be next for them. */
 export function EverybodyThere({ kept: { held }, heading = <h3 /> }: { kept: Kept; heading?: ReactElement }) {
@@ -119,7 +141,8 @@ export function Roll({ kept, isNow }: { kept: Kept; /** The meeting is at it, an
           </div>
         </Do>
       ) : null}
-      <Quorum held={held} />
+      <Quorum kept={kept} />
+      <Elsewhere held={held} />
       <Section title={<Locale.People />}>
         <EverybodyThere kept={kept} />
         <AddPerson />
@@ -157,7 +180,8 @@ export function PeoplePage({ kept }: { kept: Kept }) {
   return (
     <>
       <Head title={<Locale.People />} />
-      <Quorum held={kept.held} />
+      <Quorum kept={kept} />
+      <Elsewhere held={kept.held} />
       <EverybodyThere kept={kept} heading={<h2 />} />
       <AddPerson />
     </>

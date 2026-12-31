@@ -15,7 +15,7 @@ export const peopleChosen = async (site: Site, form: FormData, { body, path, peo
   const [what, segment, ...more] = path.split('/')
   if (what !== PEOPLE) return undefined
   const how = howIn(segment)
-  const theirs = theirsOf(body, await changeableAt(site))
+  const theirs = theirsOf(body, await changeableAt(site), how)
   if (!how || more.length > 0 || !theirs.hows.includes(how)) throw new NotDone('gone')
   const read = effectIn(form, how, { ...theirs, people })
   if ('wrong' in read) throw new NotTaken(read.wrong)

@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { addItem, type Written } from '../agenda.ts'
 import { decidesAmendments } from '../amendments.ts'
 import { holdersNow } from '../ballots/serving.ts'
@@ -23,7 +23,7 @@ import { archivedDecisions, items, meetings, minutes, ways } from '../schema.ts'
 import { digestOf } from '../services.ts'
 import type { Site } from '../site.ts'
 import { isAsTied, isDecision, kindOf, natureOf, valueFrom } from './decided.ts'
-import type { Beginning, BeginsOn, Does, Doer, Ended, GivenAs, Tie } from './kinds.ts'
+import { LATER_FIRST, type Beginning, type BeginsOn, type Does, type Doer, type Ended, type GivenAs, type Tie } from './kinds.ts'
 import type { Way } from './reading.ts'
 import { tiesOf } from './ties.ts'
 import { thatWords } from './words.ts'
@@ -40,6 +40,13 @@ import { wasWritten } from './written.ts'
 
 /** The last that was adopted of an item, as what it was for. */
 export const motionOf = (held: Pick<Held, 'motions'>, item: string): HeldMotion | null => held.motions.filter((one) => one.item === item && one.isItems && one.outcome === 'adopted').at(-1) ?? null
+
+/** Which of two things of one meeting was decided first: by the agenda, where nobody wrote down when. */
+export const asDecided = (held: Pick<Held, 'items' | 'motions'>) => {
+  const whenOf = (item: string) => motionOf(held, item)?.decidedAt?.getTime() ?? 0
+  const placeOf = (item: string) => held.items.findIndex(({ id }) => id === item)
+  return ({ item: one }: Pick<Way, 'item'>, { item: other }: Pick<Way, 'item'>): number => whenOf(one) - whenOf(other) || placeOf(one) - placeOf(other)
+}
 
 type Made = Pick<Way, 'origin' | 'does' | 'isVoted'>
 
@@ -160,9 +167,12 @@ export const settle = async (site: Site, code: string): Promise<void> => {
       const isLeftToAgree = (one: Way) => !one.replaced && !isAgreed(one.by === null || one.isVoted ? { ...one, isVoted: voted.get(one.id) ?? false } : one, item)
       for (const one of mine) if (one.state !== 'chosen' && isLeftToAgree(one)) await tx.update(ways).set({ state: 'chosen' }).where(itsWay(tenant, one.id))
     }
-    const wake = { nextAt: soon(), attempts: 0 }
     const isAwake = and(eq(ways.tenant, tenant), inArray(ways.state, ['chosen', 'waiting', 'told']))
-    await tx.update(ways).set(wake).where(and(isAwake, eq(ways.meeting, code)))
+    const wake = { nextAt: soon(), attempts: 0 }
+    // Each has its turn as it was decided: of two values for one thing, the later one is what holds. One that a later one went before has another, as that one can be lost by now.
+    const hasTurn = and(eq(ways.tenant, tenant), eq(ways.meeting, code), or(isAwake, eq(ways.problem, LATER_FIRST)))
+    const all = await tx.select({ id: ways.id, item: ways.item }).from(ways).where(hasTurn).orderBy(ways.madeAt, ways.id)
+    for (const [nth, { id }] of all.sort(asDecided(held)).entries()) await tx.update(ways).set({ ...wake, nextAt: wake.nextAt && sql`${wake.nextAt} + ${nth} * interval '1 millisecond'` }).where(itsWay(tenant, id))
     // Where it approved the minutes of others, what was decided there stands from now on.
     const approved = tx.select({ code: minutes.meeting }).from(minutes).where(and(eq(minutes.tenant, tenant), eq(minutes.approvedBy, code)))
     await tx.update(ways).set(wake).where(and(isAwake, eq(ways.isApprovalTold, false), inArray(ways.meeting, approved)))
@@ -228,6 +238,25 @@ export const isAbout = (one: Does, other: Does): boolean => {
   return one.what === 'kept' && other.what === 'kept'
 }
 
+/** What a service does it to: whom or what it asks for, or else the first that it has to have. */
+const toWhomOf = ({ action: { asks }, values }: Extract<Does, { what: 'service' }>): unknown => {
+  const its = asks.filter(({ kind }) => kind === 'person' || kind === 'position' || kind === 'committee')
+  return (its.length > 0 ? its : asks.filter(({ kind, optional }) => kind === 'one-of' && !optional).slice(0, 1)).map(({ name }) => values[name]?.is ?? null)
+}
+/**
+ * Whether only one of two that were decided can be what holds in the end, so
+ * that it matters which comes last: another value from the same day on, the
+ * same draft, or something else done to the same person.
+ */
+export const isAboutTheSame = (one: Does, other: Does): boolean => {
+  if (one.what === 'setting' && other.what === 'setting') return isAbout(one, other) && (one.begins ?? null) === (other.begins ?? null)
+  if (one.what === 'service' && other.what === 'service') return one.action.service === other.action.service && (one.begins ?? null) === (other.begins ?? null) && isSame(toWhomOf(one), toWhomOf(other))
+  return one.what === 'draft' && one.draft !== null && isAbout(one, other)
+}
+
+/** Whether all that one of them does is something else once the other has, which was decided after it: a service that does another thing to somebody, or was told less, leaves some of it. */
+export const isAllIn = (one: Does, later: Does): boolean => one.what !== 'service' || (later.what === 'service' && isAbout(one, later) && Object.keys(one.values).every((name) => name in later.values))
+
 /** Choose what carries a decision out, besides what there is. What was only for want of something better goes. */
 export const choose = async (site: Site, who: Who, id: string, does: Does): Promise<string> => {
   const { tenant } = site
@@ -246,10 +275,17 @@ export const choose = async (site: Site, who: Who, id: string, does: Does): Prom
       await tx.update(ways).set({ does, by: who.sub, state: 'chosen', chair: null, secretary: null, problem: null, attempts: 0, nextAt: null }).where(itsWay(tenant, stays.id))
       return stays.id
     }
-    for (const one of there) if (goes(one)) await tx.delete(ways).where(itsWay(tenant, one.id))
+    // What a meeting is to correct names it by its id, so the same with something else in it is still that one.
+    const itself = does.what === 'hand' ? undefined : there.find((one) => goes(one) && isAbout(one.does, does))
+    for (const one of there) if (goes(one) && one !== itself) await tx.delete(ways).where(itsWay(tenant, one.id))
+    const anew = { does, by: who.sub, state: 'chosen' as const, nextAt: isToBegin({ does, says: null }) || does.what === 'hand' ? soon() : null }
+    if (itself) {
+      await tx.update(ways).set({ ...anew, chair: null, secretary: null, problem: null, attempts: 0, told: null, says: null }).where(itsWay(tenant, itself.id))
+      return itself.id
+    }
     const [made] = await tx
       .insert(ways)
-      .values({ tenant, meeting: item.meeting, item: id, does, by: who.sub, state: 'chosen', nextAt: isToBegin({ does, says: null }) || does.what === 'hand' ? soon() : null })
+      .values({ tenant, meeting: item.meeting, item: id, ...anew })
       .returning({ id: ways.id })
     return made.id
   })
@@ -286,11 +322,12 @@ export const putWaysRight = async ({ tenant }: Pick<Site, 'tenant'>, code: strin
   wasWritten()
 }
 
-/** Whether something decided later can have taken its place: it was told, and is not in force. */
-export const canBeReplaced = ({ does, toldAt, state, says, replaced, further }: Way): boolean =>
-  (does.what === 'setting' || does.what === 'draft') && toldAt !== null && state !== 'refused' && !replaced && !further && (says?.state === 'to-write' || says?.state === 'waiting' || says?.state === 'ready')
+/** Whether something decided later can have taken its place: it was told, and is not in force; or it wasn't, as the later one went first. */
+export const canBeReplaced = ({ does, toldAt, state, says, replaced, further, problem }: Way): boolean =>
+  (problem === LATER_FIRST && !replaced) ||
+  ((does.what === 'setting' || does.what === 'draft') && toldAt !== null && state !== 'refused' && !replaced && !further && (says?.state === 'to-write' || says?.state === 'waiting' || says?.state === 'ready'))
 
-/** *It Took Its Place*: nothing of it is carried out any more, and procedure hears that it is as if it had not been adopted. `later` is what did, where somebody said. */
+/** *It Took Its Place*: nothing of it is carried out any more, and procedure, where it was told, hears that it is as if it had not been adopted. `later` is what did, where somebody said. */
 export const takeItsPlace = async (site: Site, who: Who, id: string, way: string, later?: string | null): Promise<void> => {
   await forKeepers(site, who, id)
   await withWay(site, id, way, async (tx, was) => {
@@ -351,12 +388,12 @@ export const goFurther = async (site: Site, who: Who, id: string, way: string, w
   return { meeting: next.code }
 }
 
-/** Ask a service that said no once more, as it is. */
+/** Ask a service that said no once more, as it is. What waited for somebody to look at it, as a later one went first, goes all the same then. */
 export const askAgain = async (site: Site, who: Who, id: string, way: string): Promise<void> => {
   await forKeepers(site, who, id)
   await withWay(site, id, way, async (tx, was) => {
     if (was.state !== 'refused' && was.says?.state !== 'refused') return
-    await tx.update(ways).set({ state: 'waiting', problem: null, told: null, says: null, attempts: 0, nextAt: soon() }).where(itsWay(site.tenant, way))
+    await tx.update(ways).set({ state: 'waiting', problem: null, told: null, says: null, attempts: 0, nextAt: soon(), ...(was.problem === LATER_FIRST ? { settled: { why: '', by: who.sub, at: new Date().toISOString() } } : {}) }).where(itsWay(site.tenant, way))
   })
 }
 

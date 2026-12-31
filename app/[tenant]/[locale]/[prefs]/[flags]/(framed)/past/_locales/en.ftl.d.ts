@@ -99,6 +99,21 @@ export interface Messages {
     position: string
   }>
   /**
+   * Enough voted for it, and it didn't count for want of something else: it came up again.
+   * Variables:
+   *   $what (String) - The same.
+   *
+   * ```ftl
+   * not-yet = Voted for, but it didn’t count yet: { $what }
+   * ```
+   */
+  NotYet: Message<{
+    /**
+     * The same.
+     */
+    what: string
+  }>
+  /**
    * ```ftl
    * lost = Not adopted: { $what }
    * ```

@@ -11,6 +11,7 @@ import { itemInWords, namesAt } from '../in-words.ts'
 import { DEFAULT_LANGUAGE, type LanguageTag } from '../languages.ts'
 import { datesOf, latestOf, timeZoneOf, whoIs, wholeMeeting, type Item } from '../meetings.ts'
 import { titlesFor } from '../minutes/keeping.ts'
+import { comesOfEach } from '../minutes/worked-out.ts'
 import { standingOf } from '../people.ts'
 import { giversOf } from '../referrals/heads.ts'
 import { remembering } from '../remembering.ts'
@@ -71,18 +72,19 @@ export const showing = async (site: Site, held: Held, locale: LanguageTag, now =
   const { tenant } = site
   const { meeting, items } = held
   const up = items.find(({ id }) => id === itemOf(meeting.step))
-  const [whole, timeZone, dates, decided, titles, change, givers, latest] = await Promise.all([
+  const [whole, timeZone, dates, decided, titles, comes, change, givers, latest] = await Promise.all([
     wholeMeeting(tenant, meeting.code),
     timeZoneOf(tenant),
     datesOf(tenant, items.map(({ minutesOf }) => minutesOf)),
     up?.kind === 'minutes' ? decidedAt(site, up.minutesOf, locale) : null,
     up?.kind === 'minutes' ? titlesFor(tenant, [up]) : undefined,
+    up?.kind === 'minutes' && up.outcome === null ? comesOfEach(site, up, locale) : undefined,
     changeUp(site, held, up),
     giversOf(site, items),
     meeting.step === 'next' || meeting.step === 'adjourn' || meeting.step === 'closed' ? latestOf(tenant, meeting.body) : null,
   ])
   const next = latest?.last && latest.last.startsAt > meeting.startsAt ? latest.last : null
-  return screenOf(held, { locale, timeZone: timeZone ?? 'UTC', dates, files: whole?.files ?? [], decided, givers, titles, change, address: `${site.url.replace(/^\w+:\/\//, '')}/${meeting.code}`, next, now })
+  return screenOf(held, { locale, timeZone: timeZone ?? 'UTC', dates, files: whole?.files ?? [], filled: whole?.filled, decided, givers, titles, comes, change, address: `${site.url.replace(/^\w+:\/\//, '')}/${meeting.code}`, next, now })
 }
 
 /** As long as one that nothing was done at since is shown to the next who asks: a file can have been added to it. */

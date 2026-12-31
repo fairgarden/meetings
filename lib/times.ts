@@ -157,6 +157,8 @@ const turnOf = (day: string, { often, months }: Pick<Regular, 'often' | 'months'
   if (often === 'twice-a-month') return monthOf(day) * 2 + (Number(day.slice(8)) > 14 ? 1 : 0)
   return months ? monthOf(day) : Math.floor(monthOf(day) / MONTHS_APART[often])
 }
+/** Whether a meeting on one day stands for the regular one of another: it was moved, and the turn is the same. */
+export const isOfTurn = (day: string, regularDay: string, regular: Pick<Regular, 'often' | 'months'>): boolean => turnOf(day, regular) === turnOf(regularDay, regular)
 /** Whether it meets in a month, which is counted on without end. */
 const isTurn = (month: number, { often, months }: Pick<Regular, 'often' | 'months'>): boolean => {
   if (months) return months.includes(MONTHS[month % 12])

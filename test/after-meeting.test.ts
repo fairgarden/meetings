@@ -83,10 +83,13 @@ const approvedAt = async (code: string, next: Meeting) => {
   await next.press('step', { step: `item:${item.id}` })
   await next.press('approve-minutes', { item: item.id })
 }
-/** What was sent to a committee was adopted, and not referred: whoever kept the record had it wrong. */
-const wasAdopted = async (code: string, who = ben) => {
-  const main = (await now(code)).motions.find(({ kind }) => kind === 'main')!
-  await putRight(site, code, who, { of: `motion:${main.id}`, about: 'Cold frame', why: 'It was adopted.' }, (record, doing) => putMotionRight(record, main.id, { text: main.words, outcome: 'adopted', count: null, method: 'voice' }, doing))
+/** The meeting was ended too soon: it goes on, what was to go to a committee stays with the members after all, and they adopt it. */
+const wasAdopted = async (one: Meeting) => {
+  const theirs = async () => (await now(one.code)).motions.find(({ kind }) => kind === 'refer')!
+  while ((await theirs()).outcome !== null) await one.press('undo', { revision: String((await lastDone(TENANT, one.code))!.revision) })
+  await one.press('decide', { motion: (await theirs()).id, adopted: 'no' })
+  await decided(one)
+  await over(one)
 }
 /** Something else in the record is put right: that somebody was not there. */
 const wasAway = async (code: string, who: string, by = ben) =>
@@ -95,21 +98,19 @@ const wasAway = async (code: string, who: string, by = ben) =>
 const stands = ({ tasks }: { tasks?: readonly { id: string; done?: string | null }[] | null }) => Object.fromEntries((tasks ?? []).map(({ id, done }) => [id, done ?? 'open']))
 
 describe('what a meeting puts right in the record of the one before it', () => {
-  it('reaches the committee that was sent something by it', async () => {
+  it('takes nothing from a committee that a motion sent it to: they have that until a meeting takes it back', async () => {
     const one = await begun(FRAME)
     const theirs = await toCome(site, TOOLS, dan, 12)
     await referred(one, one.ids[0])
     await overAndSent(one)
-    expect(await onIt(theirs)).toMatchObject([{ title: 'Cold frame' }])
     const main = (await now(one.code)).motions.find(({ kind }) => kind === 'main')!
     const next = await approving(one.code)
-    await next.correct(main.id, { words: FRAME.motion, outcome: 'adopted', method: 'voice', mover: 'Rosa P.' })
+    await expect(next.correct(main.id, { words: FRAME.motion, outcome: 'adopted', method: 'voice', mover: 'Rosa P.' })).rejects.toMatchObject({ why: 'done-there' })
     await next.approve()
-    expect(await onIt(theirs)).toHaveLength(1)
     await next.over()
-    expect((await now(one.code)).items.find(({ id }) => id === one.ids[0])).toMatchObject({ outcome: 'adopted' })
-    expect(await onIt(theirs)).toEqual([])
-    expect(await referrals()).toMatchObject([{ ended_at: expect.any(Date) }])
+    expect((await now(one.code)).items.find(({ id }) => id === one.ids[0])).toMatchObject({ outcome: 'referred' })
+    expect(await onIt(theirs)).toMatchObject([{ title: 'Cold frame' }])
+    expect(await referrals()).toMatchObject([{ ended_at: null }])
   })
 
   it('takes back work that was not adopted after all', async () => {
@@ -135,7 +136,7 @@ describe('what is taken back from a committee', () => {
     await recommended(first, { recommends: 'not', report: 'No time.' })
     await approvedAt(first, await held(second, dan))
     const was = (await onIt(first))[0]
-    await wasAdopted(one.code)
+    await wasAdopted(one)
     expect((await now(one.code)).items.find(({ id }) => id === one.ids[0])).toMatchObject({ outcome: 'adopted' })
     expect((await onIt(first))[0]).toEqual(was)
     expect(await referrals()).toMatchObject([{ ended_at: expect.any(Date) }])
@@ -148,7 +149,7 @@ describe('what is taken back from a committee', () => {
     await over(one)
     await later()
     expect((await told()).map(([to]) => to)).toEqual(['dan', 'eva'])
-    await wasAdopted(one.code)
+    await wasAdopted(one)
     await later()
     const news = await emails()
     expect(news.map(({ to, subject }) => [to, subject])).toEqual([['dan', 'Taken back from the Tool Committee: “Cold frame”'], ['eva', 'Taken back from the Tool Committee: “Cold frame”']])
@@ -160,7 +161,7 @@ describe('what is taken back from a committee', () => {
     const one = await begun(FRAME)
     await referred(one, one.ids[0])
     await over(one)
-    await wasAdopted(one.code)
+    await wasAdopted(one)
     await later()
     expect(await told()).toEqual([])
   })
@@ -171,7 +172,7 @@ describe('what is taken back from a committee', () => {
     await referred(one, one.ids[0])
     await over(one)
     const theirs = await held(first, dan)
-    await wasAdopted(one.code)
+    await wasAdopted(one)
     // They see that while they are at it.
     expect(await onIt(first)).toMatchObject([{ asks: { isBack: true } }])
     await over(theirs)
@@ -185,7 +186,7 @@ describe('what is taken back from a committee', () => {
       await referred(each, each.ids[0])
       await over(each)
     }
-    await wasAdopted(one.code)
+    await wasAdopted(one)
     expect((await onIt(theirs)).map(({ title }) => title)).toEqual(['Hoses'])
     expect((await referrals()).map(({ ended_at }) => ended_at !== null)).toEqual([true, false])
   })
@@ -337,6 +338,19 @@ describe('a meeting that is put in between', () => {
     const main = (await now(between)).motions.at(-1)!
     await putRight(site, between, ben, { of: `motion:${main.id}`, about: 'Cold frame', why: 'It was put off.' }, (record) => ({ ...record, items: record.items.map((other) => (other.id === item ? { ...other, outcome: 'postponed' as const } : other)) }))
     expect(await onIt(last)).toMatchObject([{ title: 'Cold frame', fromOutcome: 'postponed' }])
+  })
+
+  it('has it dealt with for all that are after it, and not only for the next', async () => {
+    const one = await begun(FRAME)
+    await over(one)
+    const [last, soon, between] = [await toCome(site, 'membership', ben, 50), await toCome(site, 'membership', ben, 30), await toCome(site, 'membership', ben, 10)]
+    const meeting = await held(between)
+    const { id: item } = await theOne(between)
+    await meeting.press('step', { step: `item:${item}` })
+    await meeting.press('put', { item })
+    await decided(meeting)
+    await over(meeting)
+    expect([await onIt(soon), await onIt(last)]).toEqual([[], []])
   })
 
   it('can be a special one, which has nothing but what it is for', async () => {

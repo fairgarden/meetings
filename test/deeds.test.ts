@@ -3,7 +3,7 @@ import { addFile, addItem, type Written } from '@fairgarden/meetings/lib/agenda'
 import { inSections } from '@fairgarden/meetings/lib/agenda-order'
 import { begunFrom } from '@fairgarden/meetings/lib/blanks'
 import { correctRecord, doIt, makeIt, type Press } from '@fairgarden/meetings/lib/live/deeds'
-import { topOf, type Held } from '@fairgarden/meetings/lib/live/held'
+import { takesOf, topOf, type Held } from '@fairgarden/meetings/lib/live/held'
 import { heldAt, hold, lastDone } from '@fairgarden/meetings/lib/live/holding'
 import { write } from '@fairgarden/meetings/lib/live/doing'
 import { madeOf, movedIn } from '@fairgarden/meetings/lib/live/moving'
@@ -46,7 +46,7 @@ describe('a whole meeting', () => {
   it('goes from the welcome to its end by what is pressed', async () => {
     const { code, ids, press } = await planned(benches, { kind: 'report', title: 'The water', reporter: 'Dan W.' })
     let now = await press('open')
-    expect([now.meeting.state, now.meeting.step, now.meeting.quorum, now.meeting.quorumSeen]).toEqual(['gathering', 'welcome', 4, expect.objectContaining({ voters: 6, inDocuments: false })])
+    expect([now.meeting.state, now.meeting.step, now.meeting.quorum, now.meeting.quorumSeen]).toEqual(['gathering', 'welcome', 5, expect.objectContaining({ voters: 8, inDocuments: false })])
     now = await press('step', { step: 'order' })
     expect([now.meeting.state, (await lastDone(TENANT, code))?.what]).toEqual(['inSession', 'called-to-order'])
 
@@ -241,10 +241,10 @@ describe('a change to the documents', () => {
 
   it('is counted, told to procedure as it was, and once', async () => {
     const { code, now } = await voted()
-    expect(now.motions[0]).toMatchObject({ takes: 'two-thirds', version: 'sha256-one' })
+    expect([takesOf(now, now.motions[0]), now.motions[0].version]).toEqual(['two-thirds', 'sha256-one'])
     await tellVotes(site, code)
     await tellVotes(site, code)
-    expect(votes()).toEqual([expect.objectContaining({ version: 'sha256-one', inFavor: 5, against: 1, abstained: 0, entitled: 6, body: 'membership', revision: 1, minutes: `${SITE_URL}/${code}/minutes` })])
+    expect(votes()).toEqual([expect.objectContaining({ version: 'sha256-one', inFavor: 5, against: 1, abstained: 0, entitled: 8, body: 'membership', revision: 1, minutes: `${SITE_URL}/${code}/minutes` })])
     expect((await heldAt(TENANT, code))!.motions[0].procedure).toMatchObject({ isTold: true, counts: true })
   })
 

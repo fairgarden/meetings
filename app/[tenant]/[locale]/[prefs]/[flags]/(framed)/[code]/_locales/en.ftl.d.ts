@@ -1121,17 +1121,28 @@ export interface Messages {
     what: 'notice' | 'correction' | 'cancellation' | (string & {})
   }>
   /**
+   * Variables:
+   *   $what (String) - The notice, what has changed since, or that it is cancelled.
+   *
    * ```ftl
-   * unsent-printing = The agenda is being printed to go with it. That takes a minute or two.
+   * unsent-printing = { $what ->
+   *     [cancellation] It goes in a moment.
+   *    *[notice] The agenda is being printed to go with it. That takes a minute or two.
+   *   }
    * ```
    */
-  UnsentPrinting: Message<Record<never, never>>
+  UnsentPrinting: Message<{
+    /**
+     * The notice, what has changed since, or that it is cancelled.
+     */
+    what: 'cancellation' | 'notice' | (string & {})
+  }>
   /**
    * Variables:
    *   $since (Date) - When somebody sent it.
    *
    * ```ftl
-   * unsent-waits = Nobody has it yet: the service that sends email can’t be reached. It has been waiting since { DATETIME($since, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit") }, and is tried again by itself until it goes.
+   * unsent-waits = Nobody has it yet: the service that sends email can’t be reached. It has been waiting since { DATETIME($since, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit") }, and is tried again by itself until it goes or the meeting begins.
    * ```
    */
   UnsentWaits: Message<{
@@ -1141,11 +1152,33 @@ export interface Messages {
     since: Date | DateValue
   }>
   /**
+   * Beside the button that does.
+   *
+   * ```ftl
+   * unsent-again = Try Again does no harm: nobody gets it twice.
+   * ```
+   */
+  UnsentAgain: Message<Record<never, never>>
+  /**
    * ```ftl
    * unsent-over = The service that sends email did not take it, so nobody has it. Try again. If it still isn’t sent, somebody who looks after this site can see why.
    * ```
    */
   UnsentOver: Message<Record<never, never>>
+  /**
+   * The meeting was cancelled while its notice waited for its time, and the service that delivers it doesn't know yet.
+   *
+   * ```ftl
+   * unsent-back-title = The notice could still go out.
+   * ```
+   */
+  UnsentBackTitle: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * unsent-back = The service that delivers it can’t be reached, so it could not be told yet that the meeting is cancelled. That is tried again by itself. If the notice goes out first, everybody who gets it is sent word that the meeting is cancelled.
+   * ```
+   */
+  UnsentBack: Message<Record<never, never>>
   /**
    * What to do where that takes too long.
    * Variables:
@@ -2241,6 +2274,80 @@ export interface Messages {
     who: string
   }>
   /**
+   * On a meeting where not even everybody would be enough to decide anything, after why that is.
+   *
+   * ```ftl
+   * never-means = Reports can be heard there. Nothing that is decided counts. Ask an officer about it before the meeting: either more people need a vote, or that rule has to change.
+   * ```
+   */
+  NeverMeans: Message<Record<never, never>>
+  /**
+   * Before anybody has them. "Its" is the change's.
+   * Variables:
+   *   $day (Date) - The last day for that.
+   *   $days (Number) - How many days before the meeting that is.
+   *
+   * ```ftl
+   * counts-by = For a vote on it to count, everybody has to have its words by { DATETIME($day, month: "long", day: "numeric") }, { $days ->
+   *     [one] a day
+   *    *[other] { $days } days
+   *   } before the meeting. Procedure sends them once the draft goes to review there.
+   * ```
+   */
+  CountsBy: Message<{
+    /**
+     * The last day for that.
+     */
+    day: Date | DateValue
+    /**
+     * How many days before the meeting that is.
+     */
+    days: number | NumberValue
+  }>
+  /**
+   * The same where its words are in the notice of the meeting.
+   *
+   * ```ftl
+   * counts-by-notice = For a vote on it to count, the notice has to go by { DATETIME($day, month: "long", day: "numeric") }, { $days ->
+   *     [one] a day
+   *    *[other] { $days } days
+   *   } before the meeting.
+   * ```
+   */
+  CountsByNotice: Message<{
+    day: Date | number | DateValue
+    days: number | NumberValue
+  }>
+  /**
+   * That day is over.
+   *
+   * ```ftl
+   * counts-late = A vote on it doesn’t count at this meeting. Everybody had to have its words by { DATETIME($day, month: "long", day: "numeric") }, { $days ->
+   *     [one] a day
+   *    *[other] { $days } days
+   *   } before it.
+   * ```
+   */
+  CountsLate: Message<{
+    day: Date | number | DateValue
+    days: number | NumberValue
+  }>
+  /**
+   * They have them, but not for long enough by then.
+   * Variables:
+   *   $day (Date) - The first day on which it counts, which is after the meeting.
+   *
+   * ```ftl
+   * counts-from = A vote on it doesn’t count at this meeting. It does from { DATETIME($day, month: "long", day: "numeric") } on, when everybody has had its words for long enough.
+   * ```
+   */
+  CountsFrom: Message<{
+    /**
+     * The first day on which it counts, which is after the meeting.
+     */
+    day: Date | DateValue
+  }>
+  /**
    * ```ftl
    * draft-other = Another, by its address
    * ```
@@ -2907,6 +3014,12 @@ export interface Messages {
    */
   TheySay: Message<Record<never, never>>
   /**
+   * ```ftl
+   * they-say-unread = Your documents can’t be read just now, so something may be missing here. Try again in a few minutes.
+   * ```
+   */
+  TheySayUnread: Message<Record<never, never>>
+  /**
    * Variables:
    *   $who (String) - Who approves it, in the words of the documents: "the treasurer".
    *   $amount (String) - "$40"
@@ -3234,6 +3347,20 @@ export interface Messages {
    * ```
    */
   ElectionMayServeUnknown: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $why (String) - What the documents ask, in their words: a sentence, or several.
+   *
+   * ```ftl
+   * election-may-serve-asks = The documents ask something that nobody here knows of them. { $why } Look into it before the meeting.
+   * ```
+   */
+  ElectionMayServeAsks: Message<{
+    /**
+     * What the documents ask, in their words: a sentence, or several.
+     */
+    why: string
+  }>
   /**
    * ```ftl
    * election-stand-down = Stand Down
@@ -3608,6 +3735,39 @@ export interface Messages {
     count: number | NumberValue
   }>
   /**
+   * Under it, each has a link to where that is done.
+   * Variables:
+   *   $count (Number) - How many changes.
+   *
+   * ```ftl
+   * decided-not-in-force = { $count ->
+   *     [one] One change to your documents was adopted, and isn’t in force yet. An officer puts it into force in Procedure.
+   *    *[other] { $count } changes to your documents were adopted, and aren’t in force yet. An officer puts them into force in Procedure.
+   *   }
+   * ```
+   */
+  DecidedNotInForce: Message<{
+    /**
+     * How many changes.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * A link.
+   * Variables:
+   *   $title (String) - "How the bylaws are changed"
+   *
+   * ```ftl
+   * decided-in-procedure = “{ $title }” in Procedure
+   * ```
+   */
+  DecidedInProcedure: Message<{
+    /**
+     * "How the bylaws are changed"
+     */
+    title: string
+  }>
+  /**
    * ```ftl
    * decided-finished = This meeting is finished: its minutes are out, and nothing it decided is left open.
    * ```
@@ -3675,7 +3835,7 @@ export interface Messages {
   DecidedNotOver: Message<Record<never, never>>
   /**
    * ```ftl
-   * changes-nothing = If this motion changes something in your documents, or something that a service keeps, you can say so now. The meeting then votes on the exact change, and there is nothing left to do afterwards.
+   * changes-nothing = If this motion changes something in your documents, or something that a service keeps, you can say so now. The meeting then votes on the exact change. Once that is adopted, an officer puts a change to your documents into force in Procedure, and a service does its part by itself.
    * ```
    */
   ChangesNothing: Message<Record<never, never>>
@@ -3934,6 +4094,32 @@ export interface Messages {
      */
     words: string
   }>
+  /**
+   * Variables:
+   *   $says (String) - What would come of it, as sentences: "It was lost, and not adopted."
+   *
+   * ```ftl
+   * suggested-comes = What comes of it: { $says }
+   * ```
+   */
+  SuggestedComes: Message<{
+    /**
+     * What would come of it, as sentences: "It was lost, and not adopted."
+     */
+    says: string
+  }>
+  /**
+   * ```ftl
+   * suggested-came-otherwise = By the votes and our documents something else came of it. Change what this says first.
+   * ```
+   */
+  SuggestedCameOtherwise: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * suggested-needs-may = By these votes somebody who was written in is elected. Say first whether they may serve, where you change its words.
+   * ```
+   */
+  SuggestedNeedsMay: Message<Record<never, never>>
   /**
    * ```ftl
    * suggested-waits = The meeting that approves the minutes settles it.

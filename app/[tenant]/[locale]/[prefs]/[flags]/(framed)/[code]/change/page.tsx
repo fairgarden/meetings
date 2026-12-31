@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import { IndexRow, IndexRowMeta, IndexRows, IndexRowTitle } from '@fairgarden/design/content/index-rows'
-import { FormRow } from '@fairgarden/design/forms/form'
 import { Locale as LocaleApp } from '@fairgarden/meetings/app/_locales'
 import { nameOfMeeting } from '@fairgarden/meetings/lib/in-words'
 import { meetingHere, titleOf, type MeetingHere } from '@fairgarden/meetings/lib/meeting-here'
@@ -14,7 +13,7 @@ import { lettersHere } from '@fairgarden/meetings/lib/notice-here'
 import { wasTold } from '@fairgarden/meetings/lib/notices'
 import { noticeDueIs, noticeDueOn } from '@fairgarden/meetings/lib/planned-ahead'
 import { asDate, wallAt } from '@fairgarden/meetings/lib/times'
-import { ChecksField, RadioField, Sure, TextField } from '@fairgarden/meetings/lib/ui/fields'
+import { ChecksField, DayAndTime, RadioField, Sure, TextField } from '@fairgarden/meetings/lib/ui/fields'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
 import { NameField } from '@fairgarden/meetings/lib/ui/NameField'
 import { Note, Page, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
@@ -24,6 +23,7 @@ import type { PageProps } from '@fairgarden/meetings/lib/viewer'
 import { isWaiting } from '@fairgarden/meetings/lib/waiting-notice'
 import { Locale } from '../../../_locales'
 import { lengthsWith } from '../../new/_ui/lengths'
+import { LinkField } from '../../new/_ui/LinkField'
 import { WhereField } from '../../new/_ui/WhereField'
 import { Locale as LocaleMeeting } from '../_locales'
 import { NoticeStands } from '../_ui/NoticeStands'
@@ -89,13 +89,13 @@ async function Details({ here: { site, place, who, whole, around, on } }: { here
       }
     >
       {kind === 'special' ? <TextField name="purpose" label={<Locale.Purpose />} note={<PurposeSays whole={whole} />} lines={3} most={MOST.purpose} defaultValue={meeting.purpose} /> : null}
-      <FormRow>
+      <DayAndTime>
         <TextField name="day" label={<Locale.Day />} type="date" defaultValue={day} />
         <TextField name="time" label={<Locale.Time />} type="time" defaultValue={time} />
-      </FormRow>
+      </DayAndTime>
       <RadioField name="lasts" label={<Locale.Lasts />} beside defaultValue={String(lasts)} items={await lengthsWith(lasts)} />
       <WhereField site={site} who={who} body={body} locale={locale} now={meeting} />
-      <TextField name="link" label={<Locale.Link />} note={<Locale.LinkNote />} optional type="url" most={MOST.link} defaultValue={meeting.joinUrl} />
+      <LinkField site={site} body={body} defaultValue={meeting.joinUrl} />
       <TextField name="title" label={<Locale.Name />} note={<Locale.NameNote name={called} />} optional most={MOST.title} defaultValue={meeting.title} />
       {runs('chair', <LocaleMeeting.Chair />, <LocaleChange.ChairNote />)}
       {runs('secretary', <LocaleMeeting.Secretary />, <LocaleChange.SecretaryNote />)}

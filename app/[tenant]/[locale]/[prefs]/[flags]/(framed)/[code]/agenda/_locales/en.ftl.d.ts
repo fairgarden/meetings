@@ -241,6 +241,67 @@ export interface Messages {
    */
   PutOn: Message<Record<never, never>>
   /**
+   * What committees were to be asked for at a meeting before this one, and nobody did.
+   * Variables:
+   *   $date (Date) - When that meeting was, or was to be.
+   *
+   * ```ftl
+   * late-work = Work that nobody was asked for in { DATETIME($date, month: "long") }
+   * ```
+   */
+  LateWork: Message<{
+    /**
+     * When that meeting was, or was to be.
+     */
+    date: Date | DateValue
+  }>
+  /**
+   * Variables:
+   *   $was (String) - "off" where that meeting was called off, and "ended" where it didn't get to it, long ago.
+   *
+   * ```ftl
+   * late-work-note = { $was ->
+   *     [off] That meeting was called off, and by this one these are late. Add what is still worth doing. It goes to the committee without a day.
+   *    *[other] That meeting didn’t get to these, more than three months ago. Add what is still worth doing.
+   *   }
+   * ```
+   */
+  LateWorkNote: Message<{
+    /**
+     * "off" where that meeting was called off, and "ended" where it didn't get to it, long ago.
+     */
+    was: 'off' | 'other' | (string & {})
+  }>
+  /**
+   * ```ftl
+   * ask-late = Add It
+   * ```
+   */
+  AskLate: Message<Record<never, never>>
+  /**
+   * Read out once something was put on the agenda.
+   * Variables:
+   *   $name (String) - What it is called.
+   *
+   * ```ftl
+   * added = Added: { $name }
+   * ```
+   */
+  Added: Message<{
+    /**
+     * What it is called.
+     */
+    name: string
+  }>
+  /**
+   * On an agenda whose notice is scheduled.
+   *
+   * ```ftl
+   * late-work-set = Some work for the committees is late, as nobody was asked for it. Once the notice has gone out, you can add it here.
+   * ```
+   */
+  LateWorkSet: Message<Record<never, never>>
+  /**
    * What whoever kept the last agenda took off of what the organization has every year.
    *
    * ```ftl

@@ -1,5 +1,5 @@
 import type { Meeting } from './meetings.ts'
-import { isNoticeDueOver, noticeDueAt, noticeDueOn, type DueBy } from './planned-ahead.ts'
+import { isNoticeDueOver, noticeDueAt, noticeDueIs, noticeDueOn, type DueBy } from './planned-ahead.ts'
 import { isEarlyEnough } from './planning-rules.ts'
 import type { Site } from './site.ts'
 import { addDays, instantAt, timeOf, wallAt, type Wall } from './times.ts'
@@ -18,11 +18,12 @@ export interface Offered {
   isAsBefore?: boolean
 }
 
-/** A full hour later that day, as long as there is one; or else the last minute of it. */
-const laterOn = (now: Date, timeZone: string): Wall => {
+/** A full hour later that day, as long as there is one before the meeting; or else halfway to that, to the minute. */
+const laterOn = (now: Date, timeZone: string, { startsAt }: Pick<DueBy, 'startsAt'>): Wall => {
   const { day, time } = wallAt(now, timeZone)
   const hour = Number(time.slice(0, 2)) + 2
-  return { day, time: hour < 24 ? timeOf(hour * 60) : '23:59' }
+  const at = { day, time: hour < 24 ? timeOf(hour * 60) : '23:59' }
+  return instantAt(at, timeZone) < startsAt ? at : wallAt(new Date((now.getTime() + Math.max(now.getTime(), startsAt.getTime())) / 2), timeZone)
 }
 
 /** What to offer now. `had` is when one was to go that was taken back since: that again, where it is still ahead and early enough. */
@@ -34,14 +35,19 @@ export const offeredFor = (meeting: DueBy, timeZone: string, now = new Date(), h
   const morning = (day: string) => ({ day, time: IN_THE_MORNING })
   if (isOver) {
     const tomorrow = morning(addDays(today, 1))
-    return { now: 'late', at: instantAt(tomorrow, timeZone) < meeting.startsAt ? tomorrow : laterOn(now, timeZone) }
+    return { now: 'late', at: instantAt(tomorrow, timeZone) < meeting.startsAt ? tomorrow : laterOn(now, timeZone, meeting) }
   }
   // Where that is by the hour, no later than its hour.
   const inTime = (at: Wall): Wall => (isNoticeDueOver(meeting, timeZone, instantAt(at, timeZone)) ? wallAt(noticeDueAt(meeting)!, timeZone) : at)
-  if (today === last) return { now: 'last-day', at: inTime(laterOn(now, timeZone)) }
+  if (today === last) return { now: 'last-day', at: inTime(laterOn(now, timeZone, meeting)) }
   const soon = addDays(today, DAYS_FROM_NOW)
   return { at: inTime(morning(soon < last ? soon : last)) }
 }
+
+/** In the form that sends it: where that stood as the page was drawn. */
+export const STOOD = 'stood'
+/** It has become late since then, by the documents: at midnight, say, or as the meeting was moved. Whoever sends it has a page that says it isn't. */
+export const becameLate = (stood: unknown, meeting: DueBy, timeZone: string, now = new Date()): boolean => stood === 'ahead' && noticeDueIs(meeting, timeZone, now) === 'late'
 
 /** The service that delivers it takes nothing that is to go later than this, in days. */
 export const MOST_AHEAD_DAYS = 40

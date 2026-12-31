@@ -301,6 +301,9 @@ export const tellByItself = async (site: Site, code: string): Promise<void> => {
   looking.wasWritten()
 }
 
+/** How they came to it, or left it: by a vote for them, where nothing says otherwise. */
+const howOf = ({ takesOffice, leavesOffice }: Extract<ToldSpec, { what: 'position' }>) => takesOffice[0]?.how ?? leavesOffice.flatMap(({ how }) => (how === 'term-over' ? [] : [how]))[0]
+
 /** What a meeting decided that nobody had told so far, by what it is about. */
 export const untoldOf = async (site: Site, code: string): Promise<string[]> =>
   (await decidedAt(site, code, { holders: undefined, terms: {} })).all.flatMap(({ spec, telling, isKept, isTheirs }) => (isKept && isTheirs !== false && !telling ? [spec.what === 'position' ? spec.position.title : spec.committee.name] : []))
@@ -314,7 +317,7 @@ const decidedAt = async (site: Site, code: string, about: Pick<AboutIt, 'holders
   const those = await withTheirAccounts(site, toTellOf(held, { ...about, heldOn, told }))
   const { body } = held.meeting
   const whose = body !== MEMBERSHIP && those.some(({ spec }) => spec.what === 'position') ? await whoseAt(site) : undefined
-  const isTheirs = ({ spec }: ToTell) => (body === MEMBERSHIP ? true : spec.what === 'committee' ? isCommitteeOf(body, { committee: spec.committee, how: spec.created ? 'created' : 'joined' }) : whose && isPositionOf(body, spec.position, whose))
+  const isTheirs = ({ spec }: ToTell) => (body === MEMBERSHIP ? true : spec.what === 'committee' ? isCommitteeOf(body, { committee: spec.committee, how: spec.created ? 'created' : 'joined' }) : whose && isPositionOf(body, spec.position, whose, howOf(spec)))
   const all = those.map((one) => {
     const telling = told.find(({ id }) => id === one.id)
     // What was told once was theirs then, and is put right there as it is here.

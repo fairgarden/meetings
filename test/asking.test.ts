@@ -32,6 +32,9 @@ describe('who is on a body', () => {
     expect(withoutAccount).toBeUndefined()
     expect((await rosterOf(site, 'committee:tool')).people.map(({ name }) => name)).toEqual(['Dan W.', 'Eva S.'])
     expect(await rosterOf(site, 'membership')).toMatchObject({ people: { length: 6 }, withoutAccount: 2 })
+    expect(await rosterOf(site, 'membership')).not.toHaveProperty('suspended')
+    neighbors.suspended = 1
+    expect(await rosterOf(site, 'membership')).toMatchObject({ people: { length: 6 }, suspended: 1 })
     expect(neighbors.kept[0]).toEqual({ to: 'members', method: 'POST', path: 'rosterreviews', body: { apiVersion: 'members.fairgarden.org/v1alpha1', kind: 'RosterReview', spec: { body: 'board' } } })
   })
 })

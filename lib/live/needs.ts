@@ -3,7 +3,7 @@ import { rulesOf } from '../order/motions.ts'
 import { noBallot } from './electing.ts'
 import { isToAsk, itemToAsk } from './purpose.ts'
 import { itemOf } from './steps.ts'
-import { isOfficer, isThere, pileOf, quorumOf, takesOf, topOf, type Held, type HeldMotion } from './held.ts'
+import { isThere, pileOf, quorumOf, takesOf, topOf, type Held, type HeldMotion } from './held.ts'
 
 /**
  * What has to be so for whatever is done at a meeting. `hold` asks for it while
@@ -47,7 +47,8 @@ const voteOn: Need = (held, about) => {
 
 /** Enough people are here to decide anything. Before the roll is called nobody knows, and it is not for the app to say no. */
 const enough: Need = (held) => {
-  if (quorumOf(held, isOfficer)?.enough === false) throw new NotDone('no-quorum')
+  const quorum = quorumOf(held)
+  if (quorum?.enough === false) throw new NotDone(quorum.outOfReach ? 'never-enough' : 'no-quorum')
 }
 /** The same with whoever voted, and went home before anybody said what came of it: they were here for that. */
 const enoughWith = (held: Held, voted: ReadonlySet<string>) => enough({ ...held, attendees: held.attendees.map((one) => (voted.has(one.id) && !isThere(one) ? { ...one, status: 'here' } : one)) })
@@ -103,7 +104,7 @@ const notApproved: Need = ({ items }, about) => {
 /** Nothing was decided about it that is as it is by now. */
 const notDecided: Need = ({ items }, about) => {
   const outcome = items.find(({ id }) => id === about)?.outcome
-  if (outcome === 'adopted' || outcome === 'lost') throw new NotDone('not-pending')
+  if (outcome === 'adopted' || outcome === 'lost' || outcome === 'not-yet') throw new NotDone('not-pending')
 }
 
 export const NEEDS = {
@@ -118,6 +119,7 @@ export const NEEDS = {
   mark: [],
   call: [],
   'has-vote': [],
+  suspended: [],
   person: [],
   'hand-over': [],
   lower: [],
@@ -154,6 +156,7 @@ export const NEEDS = {
   tie: [noVote],
   // Have it be about the words that its draft has by now.
   'bring-up-to-date': [noVote],
+  'say-anew': [],
   // The document that a motion speaks of is a part of its words.
   'add-document': [noVote, notDecided],
   'let-through': [noVote],

@@ -11,9 +11,10 @@ import type { WholeMeeting } from '../meetings.ts'
 import { noticeEmail, pagesOf, type Said } from '../notice-email.tsx'
 import { editions, mailings } from '../schema.ts'
 import type { Site } from '../site.ts'
+import { approvedWhere } from './approved-where.ts'
 import { isApproved } from './approving.ts'
 import { fileOfEdition } from './called.ts'
-import { nextAfter, type Edition } from './keeping.ts'
+import type { Edition } from './keeping.ts'
 import { asText, decidedIn } from './text.ts'
 import { writtenMinutes } from './written.ts'
 
@@ -62,10 +63,10 @@ const unchangedIn = (most: number): Promise<string[]> => Promise.all(Array.from(
 
 /** What the email says. */
 export const minutesEmail = async (site: Site, edition: Edition, { meeting, timeZone }: Pick<WholeMeeting, 'meeting' | 'timeZone'>, { was, hasPrinted }: { was?: Edition; hasPrinted: boolean }): Promise<Said> => {
-  const [written, next, name] = await Promise.all([writtenMinutes(edition.minutes, DEFAULT_LANGUAGE), nextAfter(site.tenant, meeting), nameOfMeeting(meeting, words)])
+  const [written, at, name] = await Promise.all([writtenMinutes(edition.minutes, DEFAULT_LANGUAGE), approvedWhere(site.tenant, meeting.code), nameOfMeeting(meeting, words)])
   const heading = await Locale.MinutesSubject.text({ name, date: { value: meeting.startedAt ?? meeting.startsAt, timeZone } }, words)
   const [until, read, label, attached, empty, note, printed, open] = await Promise.all([
-    next ? Locale.MinutesDraftUntil.text({ date: { value: next.startsAt, timeZone } }, words) : Locale.MinutesDraft.text({}, words),
+    at ? Locale.MinutesDraftUntil.text({ date: { value: at.startsAt, timeZone } }, words) : Locale.MinutesDraft.text({}, words),
     Locale.MinutesReadThem.text({}, words),
     Locale.MinutesDecided.text({}, words),
     Locale.LabelAttached.text({}, words),

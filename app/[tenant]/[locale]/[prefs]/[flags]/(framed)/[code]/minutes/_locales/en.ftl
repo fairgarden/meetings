@@ -218,12 +218,16 @@ correcting-election = Correct the election: { $position }
 # Over what the record says now, and over the boxes to put it right in.
 as-it-is = What was written down
 as-it-was = What happened
-correct-why = What was wrong
+correct-why = Why you change it
 correct-why-note = One sentence. The chair and the secretary can read it in the list of changes.
+# What there is no other box for: folded away under the first, with one box in it.
+correct-no-box = Something else is wrong that has no box here
+correct-no-box-what = What else is wrong
+correct-no-box-note = In your own words. The meeting that approves the minutes has it before it, as a correction to settle. Everybody who can read the minutes sees it with your name.
 correct-save = Save the Correction
 correct-people = Who was there
 back-to-writing = Back to the Minutes
-needs-why = Write what was wrong.
+needs-why = Write why you change it.
 
 ## Suggesting a correction
 

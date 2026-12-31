@@ -14,7 +14,7 @@ import type { LanguageTag } from '@fairgarden/meetings/lib/languages'
 import { Link } from '@fairgarden/meetings/lib/link'
 import { whoIs, wholeMeeting } from '@fairgarden/meetings/lib/meetings'
 import { standingOf } from '@fairgarden/meetings/lib/people'
-import { keeps, keepsTemplates } from '@fairgarden/meetings/lib/rights'
+import { keeps, keepsTemplates, may } from '@fairgarden/meetings/lib/rights'
 import { asDate, wallAt } from '@fairgarden/meetings/lib/times'
 import { TextField } from '@fairgarden/meetings/lib/ui/fields'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
@@ -51,10 +51,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** What carries it out where nothing in `ways` does. */
-const otherwise = ({ looking: { decision } }: About): ReactNode => {
-  const { nature, meeting, stands } = decision
+const otherwise = ({ who, looking: { decision } }: About): ReactNode => {
+  const { nature, meeting, stands, handed } = decision
   if (nature === 'nothing') return <LocaleDecisions.CarriesDone />
   if (nature === 'work') return stands === 'done' ? <LocaleDecisions.CarriesWorkDone /> : <LocaleDecisions.CarriesWork />
+  if (nature === 'minutes') {
+    if (!handed) return <LocaleDecisions.CarriesMinutesDone />
+    return (
+      <>
+        <LocaleDecisions.CarriesMinutes />{' '}
+        {handed.meeting && may('see', who, handed.meeting) ? (
+          <TextLink render={<Link href={`/${handed.meeting.code}`} />}>
+            <LocaleDecisions.SeeMeeting />
+          </TextLink>
+        ) : null}
+      </>
+    )
+  }
   if (nature === 'advice') return <LocaleDecisions.CarriesAdvice />
   if (nature === 'people') {
     return (
@@ -82,7 +95,7 @@ async function Carries(about: About) {
       {isKept ? <OnPreview /> : null}
       {says ? (
         <Stack tight>
-          <HowItStands stands={stands} locale={about.locale} />
+          <HowItStands stands={stands} whole={decision} locale={about.locale} />
           <p>{says}</p>
         </Stack>
       ) : null}

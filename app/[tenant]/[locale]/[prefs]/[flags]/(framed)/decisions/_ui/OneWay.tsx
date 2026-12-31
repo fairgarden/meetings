@@ -20,6 +20,7 @@ import type { LanguageTag } from '@fairgarden/meetings/lib/languages'
 import { Link } from '@fairgarden/meetings/lib/link'
 import { meetingAt } from '@fairgarden/meetings/lib/meetings'
 import { nextToAsk } from '@fairgarden/meetings/lib/minutes/approved-where'
+import { LATER_FIRST } from '@fairgarden/meetings/lib/decisions/kinds'
 import { RIGHTS, type RightAs } from '@fairgarden/meetings/lib/minutes/kinds'
 import { ended } from '@fairgarden/meetings/lib/motion-words'
 import { keeps, type Who } from '@fairgarden/meetings/lib/rights'
@@ -91,6 +92,7 @@ const HELP: Partial<Record<string, ReactNode>> = {
   AnotherChange: <Locale.HelpOfItsOwn />,
   MinutesApproved: <Locale.HelpOfItsOwn />,
   Finished: <Locale.HelpOfItsOwn />,
+  [LATER_FIRST]: <Locale.HelpLaterFirst />,
   NotInForce: <Locale.HelpOfItsOwn />,
 }
 
@@ -338,11 +340,12 @@ export async function OneWay({ stands, ...its }: Its & { stands: Stands }) {
   const isKept = isOf(its)
   const isRefused = stands === 'refused'
   const isUnsaid = stands === 'unsaid' && isKept
+  const isLaterFirst = way.problem === LATER_FIRST
   // It is done, or will be, and leaves nobody who can let people in: that is to be seen before anything else.
   const isAlone = says?.reason === 'NobodyLeft'
   const waitsForTwo = asksForTwo(way) && state === 'chosen' && !went && says?.state !== 'to-write'
   const to = went && (await meetingAt(site.tenant, went.meeting))
-  const later = stands === 'replaced' ? await tookItsPlace(site, who, held.meeting, way, locale) : undefined
+  const later = stands === 'replaced' || says?.later ? await tookItsPlace(site, who, held.meeting, way, locale) : undefined
   const there = does.what === 'service' && stands === 'done' ? serviceUrl(site, does.action.service) : undefined
   const change =
     canChange(way) && (does.what === 'setting' || does.what === 'service') ? (
@@ -399,16 +402,19 @@ export async function OneWay({ stands, ...its }: Its & { stands: Stands }) {
               </Button>
             </Stack>
           ) : null}
-          {isRefused ? <SendForm action={again.bind(null, place, item.id, way.id)} on={on} inline submit={<Locale.AskAgain />} button={{ variant: 'outline' }} /> : null}
+          {isRefused ? (
+            <Stack row>
+              {isLaterFirst ? <SendForm action={replaced.bind(null, place, item.id, way.id)} on={on} inline submit={<Locale.ReplacedButton />} button={{ variant: 'outline' }} ask={{ title: <Locale.ReplacedSure />, description: <Locale.ReplacedNever />, keep: <Locale.LeaveKeep /> }} /> : null}
+              <SendForm action={again.bind(null, place, item.id, way.id)} on={on} inline submit={<Locale.AskAgain />} button={{ variant: 'outline' }} />
+            </Stack>
+          ) : null}
           {waitsForTwo && held.meeting && canAgree(who, held, way, item).length > 0 && does.what !== 'service' ? <GoesFurther {...its} /> : null}
           {canLeave(way) && !isByVote(way) ? (
             <SendForm action={takeOut.bind(null, place, item.id, way.id)} on={on} inline="row" submit={<Locale.Leave />} button={{ variant: 'outline' }} ask={{ title: <Locale.LeaveSure />, description: <Locale.LeaveNote />, keep: <Locale.LeaveKeep /> }} besides={change} />
           ) : change ? (
             <Stack row>{change}</Stack>
           ) : null}
-          {canBeReplaced(way) ? (
-            <Replaced {...its} />
-          ) : null}
+          {canBeReplaced(way) && !isLaterFirst ? <Replaced {...its} /> : null}
         </Stack>
       ) : null}
     </Stack>

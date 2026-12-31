@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
 import { Button } from '@fairgarden/design/actions/button'
 import { IndexRow, IndexRowMeta, IndexRows, IndexRowTitle } from '@fairgarden/design/content/index-rows'
+import { isFilledAlready } from '@fairgarden/meetings/lib/ballots/filled'
 import { wayFor } from '@fairgarden/meetings/lib/ballots/serving'
 import { Link } from '@fairgarden/meetings/lib/link'
 import { candidatesOf, elected, seatsLeft, standing, stillIn, wantsSecond } from '@fairgarden/meetings/lib/live/electing'
 import type { Candidate, Election } from '@fairgarden/meetings/lib/live/held'
 import type { Item } from '@fairgarden/meetings/lib/meetings'
 import { canDeclare } from '@fairgarden/meetings/lib/order/elections'
+import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
 import { Note, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
 import { RowsList } from '@fairgarden/meetings/lib/ui/Rows'
 import { WithGlyph } from '@fairgarden/meetings/lib/ui/WithGlyph'
@@ -61,7 +63,7 @@ function Nominee({ kept: { here, held }, election, one, canChange }: { kept: Kep
         </div>
       ) : mayServe === null && isIn ? (
         <WithGlyph status="info">
-          <Locale.MayServeAsk /> {whyNot}
+          {whyNot ? <Locale.MayServeAsks /> : <Locale.MayServeAsk />} {whyNot}
         </WithGlyph>
       ) : null}
       {canChange ? (
@@ -134,6 +136,68 @@ export async function ElectionStep({ kept, item, isNow }: { kept: Kept; item: It
   const last = held.ballots.findLast(({ election, state }) => election === id && state === 'declared')
   const isAsking = state === 'planned' || state === 'nominating'
   const alone = state === 'closed' && canDeclare(standing(held, id).length, left, way)
+  const whoStands =
+    state === 'decided' && others.length === 0 ? null : (
+      <Section title={<Locale.WhoStands />}>
+        {canChange && isAsking ? (
+          <Note>
+            <Locale.SeatsToFill seats={seats} />
+          </Note>
+        ) : null}
+        {others.length === 0 ? (
+          <Note>
+            <Locale.NobodyStandsYet />
+          </Note>
+        ) : (
+          <IndexRows kind="article">
+            <RowsList>
+              {others.map((one) => (
+                <Nominee key={one.id} kept={kept} election={its} one={one} canChange={canChange} />
+              ))}
+            </RowsList>
+          </IndexRows>
+        )}
+        {canChange && isAsking ? (
+          // Each is another, with somebody of their own.
+          <Do key={all.length} does="nominate" about={{ item: id }} submit={<Locale.WriteName />}>
+            <NameHere kept={kept} name="candidate" label={<Locale.Nominee />} isAnybody />
+            <NameHere kept={kept} name="mover" label={<Locale.NominatedBy />} optional />
+          </Do>
+        ) : null}
+        {isNow && state === 'nominating' ? (
+          <>
+            <p>
+              <Locale.ChairSays /> <Locale.SayAgain />
+            </p>
+            <Press does="close-names" about={{ item: id }} variant={others.length > 0 ? 'solid' : 'outline'} size="lg">
+              <Locale.CloseNames />
+            </Press>
+          </>
+        ) : null}
+        {isNow && state === 'closed' ? (
+          <Press does="ask-names" about={{ item: id }}>
+            <Locale.AskNamesAgain />
+          </Press>
+        ) : null}
+      </Section>
+    )
+  // What stands out is the way on. The meeting can still elect somebody, as it can do anything else.
+  if (isNow && isFilledAlready(its, here.whole.filled))
+    return (
+      <>
+        <WithGlyph status="info">
+          <Locale.SeatFilledHint />
+        </WithGlyph>
+        <Folded name={<Locale.ElectAllTheSame />}>
+          <Stack>
+            <Press does="ask-names" about={{ item: id }} size="lg">
+              <Locale.AskNames />
+            </Press>
+            {whoStands}
+          </Stack>
+        </Folded>
+      </>
+    )
   return (
     <>
       {isNow && state === 'planned' ? (
@@ -187,50 +251,7 @@ export async function ElectionStep({ kept, item, isNow }: { kept: Kept; item: It
           </Stack>
         </>
       ) : null}
-      {state === 'decided' && others.length === 0 ? null : (
-        <Section title={<Locale.WhoStands />}>
-          {canChange && isAsking ? (
-            <Note>
-              <Locale.SeatsToFill seats={seats} />
-            </Note>
-          ) : null}
-          {others.length === 0 ? (
-            <Note>
-              <Locale.NobodyStandsYet />
-            </Note>
-          ) : (
-            <IndexRows kind="article">
-              <RowsList>
-                {others.map((one) => (
-                  <Nominee key={one.id} kept={kept} election={its} one={one} canChange={canChange} />
-                ))}
-              </RowsList>
-            </IndexRows>
-          )}
-          {canChange && isAsking ? (
-            // Each is another, with somebody of their own.
-            <Do key={all.length} does="nominate" about={{ item: id }} submit={<Locale.WriteName />}>
-              <NameHere kept={kept} name="candidate" label={<Locale.Nominee />} isAnybody />
-              <NameHere kept={kept} name="mover" label={<Locale.NominatedBy />} optional />
-            </Do>
-          ) : null}
-          {isNow && state === 'nominating' ? (
-            <>
-              <p>
-                <Locale.ChairSays /> <Locale.SayAgain />
-              </p>
-              <Press does="close-names" about={{ item: id }} variant={others.length > 0 ? 'solid' : 'outline'} size="lg">
-                <Locale.CloseNames />
-              </Press>
-            </>
-          ) : null}
-          {isNow && state === 'closed' ? (
-            <Press does="ask-names" about={{ item: id }}>
-              <Locale.AskNamesAgain />
-            </Press>
-          ) : null}
-        </Section>
-      )}
+      {whoStands}
     </>
   )
 }

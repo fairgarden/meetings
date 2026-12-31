@@ -17,6 +17,7 @@ import { asDate } from '@fairgarden/meetings/lib/times'
 import { ChecksField } from '@fairgarden/meetings/lib/ui/fields'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
 import { Note, Section, Stack } from '@fairgarden/meetings/lib/ui/Page'
+import { WithGlyph } from '@fairgarden/meetings/lib/ui/WithGlyph'
 import { Locale as LocalePages } from '../../../../_locales'
 import { SaysFields, TaskFields } from '../../../../_referral/Says'
 import { NobodyHeads } from '../../../../_told/NobodyHeads'
@@ -127,8 +128,15 @@ export async function WorkForThem({ kept, item, parts, isNow }: Its & { parts: r
   const each = parts.flatMap(({ lines }) => lines)
   const sent = forCommittees(item.work!)
   const called = (committee: string) => inTheirWords(committee, locale)
+  // What was taken out of it, which nobody would know of but by a line at the foot.
+  const apart = isOpen ? (kept.screen.up?.apart ?? null) : null
   return (
     <>
+      {apart ? (
+        <div data-came tabIndex={-1}>
+          <WithGlyph status="info">{apart}</WithGlyph>
+        </div>
+      ) : null}
       {!isOpen || sent.length === 0 ? null : (
         <p>
           {sent.reduce((many, { tasks }) => many + tasks.length, 0) > READ_OUT ? (
@@ -164,9 +172,18 @@ export async function WorkForThem({ kept, item, parts, isNow }: Its & { parts: r
             )}
           </Stack>
           {each.length > 1 ? (
-            <Folded name={<Locale.SomebodyObjects />}>
-              <Do does="by-itself" about={about} submit={<Locale.ObjectsToButton />}>
-                <ChecksField name="task" label={<Locale.ObjectsTo />} note={<Locale.ObjectsToNote />} stacked items={[{ value: ALL_OF_IT, label: <Locale.ObjectsToAll /> }, ...each.map(({ id, says }) => ({ value: id, label: says }))]} />
+            // Closed again once something was taken out: the others are asked for next.
+            <Folded key={apart} name={<Locale.SomebodyObjects />}>
+              <Do does="by-itself" about={about}>
+                <ChecksField name="task" label={<Locale.ObjectsTo />} note={<Locale.ObjectsToNote />} stacked items={each.map(({ id, says }) => ({ value: id, label: says }))} />
+                <Stack row>
+                  <Answers>
+                    <Locale.ObjectsToButton />
+                  </Answers>
+                  <Answers name="task" value={ALL_OF_IT}>
+                    <Locale.ObjectsToAll />
+                  </Answers>
+                </Stack>
               </Do>
             </Folded>
           ) : null}

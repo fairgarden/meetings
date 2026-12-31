@@ -312,6 +312,14 @@ export interface Messages {
    */
   SignOut: Message<Record<never, never>>
   /**
+   * A page, and the links to it: the meetings of the next twelve months, and what the documents have for each.
+   *
+   * ```ftl
+   * year-ahead = The year ahead
+   * ```
+   */
+  YearAhead: Message<Record<never, never>>
+  /**
    * ```ftl
    * past-meetings = Past meetings
    * ```
@@ -564,6 +572,28 @@ export interface Messages {
    */
   GoToPastMeetings: Message<Record<never, never>>
   /**
+   * In place of a page that the server could not make, with the button that loads it again.
+   *
+   * ```ftl
+   * trouble = This page can’t be shown right now
+   * ```
+   */
+  Trouble: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * trouble-lede = Nothing that was saved is lost. Load the page again.
+   * ```
+   */
+  TroubleLede: Message<Record<never, never>>
+  /**
+   * Under the button, on any page about meetings to come and the ones that are over.
+   *
+   * ```ftl
+   * trouble-framed = If that doesn’t help, try again in a few minutes. If a meeting is about to begin, go on from the notice that everybody was sent: the agenda is in it.
+   * ```
+   */
+  TroubleFramed: Message<Record<never, never>>
+  /**
    * ```ftl
    * meetings-lede = The next one first.
    * ```
@@ -581,6 +611,12 @@ export interface Messages {
    * ```
    */
   NoMeetingsNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * year-ahead-lede = The meetings of the next twelve months, and what your documents have for each.
+   * ```
+   */
+  YearAheadLede: Message<Record<never, never>>
   /**
    * ```ftl
    * past-meetings-lede = The latest first, with their minutes.
@@ -902,6 +938,24 @@ export interface Messages {
     count: number | NumberValue
   }>
   /**
+   * To the same two: it was adopted, and somebody else puts it into force.
+   * Variables:
+   *   $count (Number) - How many changes to the documents.
+   *
+   * ```ftl
+   * waits-for-officer = { $count ->
+   *     [one] A change to your documents waits for an officer to put it into force
+   *    *[other] { $count } changes to your documents wait for an officer to put them into force
+   *   }
+   * ```
+   */
+  WaitsForOfficer: Message<{
+    /**
+     * How many changes to the documents.
+     */
+    count: number | NumberValue
+  }>
+  /**
    * To whoever keeps the minutes.
    * Variables:
    *   $count (Number) - How many corrections somebody suggested.
@@ -1165,6 +1219,21 @@ export interface Messages {
     what: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Over a list of such things, where one meeting would do for all of them.
+   * Variables:
+   *   $who (String) - "the executive committee"
+   *
+   * ```ftl
+   * waits-meeting = No meeting of { $who } is planned in time for this
+   * ```
+   */
+  WaitsMeeting: Message<{
+    /**
+     * "the executive committee"
+     */
+    who: string
+  }>
+  /**
    * Under each of these.
    * Variables:
    *   $who (String) - "the executive committee", "the Tool Committee"
@@ -1193,6 +1262,14 @@ export interface Messages {
    * ```
    */
   WaitsToDoNote: Message<{
+    who: string | number | NumberValue | Date | DateValue
+  }>
+  /**
+   * ```ftl
+   * waits-work-note = No meeting of { $who } is planned in time to ask a committee for it.
+   * ```
+   */
+  WaitsWorkNote: Message<{
     who: string | number | NumberValue | Date | DateValue
   }>
   /**
@@ -1235,14 +1312,6 @@ export interface Messages {
    * ```
    */
   Schedule: Message<Record<never, never>>
-  /**
-   * A page, and the link to it: the meetings of the next twelve months, and what the documents have for each.
-   *
-   * ```ftl
-   * year-ahead = The year ahead
-   * ```
-   */
-  YearAhead: Message<Record<never, never>>
   /**
    * ```ftl
    * state-planned = Planned
@@ -1478,6 +1547,38 @@ export interface Messages {
    * ```
    */
   LinkNote: Message<Record<never, never>>
+  /**
+   * Under that, where the documents have something against it. A link can be put there all the same.
+   *
+   * ```ftl
+   * elsewhere-no = Your documents don’t have anybody take part from somewhere else. You can put a link here if it was decided otherwise. If somebody uses it, the minutes say that your documents don’t have it.
+   * ```
+   */
+  ElsewhereNo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * elsewhere-call = Your documents have a whole meeting on a call. They don’t say that somebody can join one at a place that way. If somebody does, the minutes say so.
+   * ```
+   */
+  ElsewhereCall: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * elsewhere-unsaid = Your documents don’t say whether people can take part from somewhere else. By Robert’s Rules, they can only where the bylaws let them.
+   * ```
+   */
+  ElsewhereUnsaid: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * elsewhere-unread = Your documents can’t be read just now, so nobody can tell whether they let people take part from somewhere else.
+   * ```
+   */
+  ElsewhereUnread: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * elsewhere-says = What your documents say
+   * ```
+   */
+  ElsewhereSays: Message<Record<never, never>>
   /**
    * ```ftl
    * name = A name of its own
@@ -2715,6 +2816,14 @@ export interface Messages {
    */
   ResultPostponed: Message<Record<never, never>>
   /**
+   * Enough voted for it, and the documents ask something besides that is not so yet. It is neither adopted nor lost.
+   *
+   * ```ftl
+   * result-not-yet = It has the votes, but it doesn’t count yet
+   * ```
+   */
+  ResultNotYet: Message<Record<never, never>>
+  /**
    * ```ftl
    * result-dropped = Dropped
    * ```
@@ -3450,6 +3559,14 @@ export interface Messages {
    */
   DecisionStandsRefusedProcedure: Message<Record<never, never>>
   /**
+   * Nobody was asked: a later decision about the same person was carried out before this one could be.
+   *
+   * ```ftl
+   * decision-stands-later-first = Not carried out: a later decision went first
+   * ```
+   */
+  DecisionStandsLaterFirst: Message<Record<never, never>>
+  /**
    * Variables:
    *   $what (String) - What in the documents it goes against, by its title: "What a committee may spend".
    *
@@ -3535,6 +3652,55 @@ export interface Messages {
    * ```
    */
   DecisionStandsWithThem: Message<Record<never, never>>
+  /**
+   * That others approve the minutes of that meeting, as long as they haven’t.
+   * Variables:
+   *   $who (String) - "the executive committee"
+   *
+   * ```ftl
+   * decision-stands-handed = For { $who } to approve at its next meeting
+   * ```
+   */
+  DecisionStandsHanded: Message<{
+    /**
+     * "the executive committee"
+     */
+    who: string
+  }>
+  /**
+   * The same where that is planned.
+   * Variables:
+   *   $who (String) - "the executive committee"
+   *   $date (Date) - The day of the meeting.
+   *
+   * ```ftl
+   * decision-stands-handed-on = On the agenda of { $who } for { DATETIME($date, dateStyle: "long") }
+   * ```
+   */
+  DecisionStandsHandedOn: Message<{
+    /**
+     * The day of the meeting.
+     */
+    date: Date | DateValue
+    /**
+     * "the executive committee"
+     */
+    who: string
+  }>
+  /**
+   * Variables:
+   *   $date (Date) - The day they were approved.
+   *
+   * ```ftl
+   * decision-stands-approved = Approved on { DATETIME($date, dateStyle: "long") }
+   * ```
+   */
+  DecisionStandsApproved: Message<{
+    /**
+     * The day they were approved.
+     */
+    date: Date | DateValue
+  }>
   /**
    * ```ftl
    * decision-stands-officer = Waiting for an officer to put it into force
@@ -3828,6 +3994,21 @@ export interface Messages {
     date: Date | number | DateValue
   }>
   /**
+   * Of minutes that others were to approve.
+   * Variables:
+   *   $date (Date) - Since when.
+   *
+   * ```ftl
+   * decision-archived-approved = Archived on { DATETIME($date, dateStyle: "long") }: the minutes are approved.
+   * ```
+   */
+  DecisionArchivedApproved: Message<{
+    /**
+     * Since when.
+     */
+    date: Date | DateValue
+  }>
+  /**
    * ```ftl
    * decision-archived-wont = Archived on { DATETIME($date, dateStyle: "long") }: it won’t happen.
    * ```
@@ -3943,10 +4124,18 @@ export interface Messages {
   PeopleCreated: Message<Record<never, never>>
   /**
    * ```ftl
-   * people-filled = Somebody Is Given a Position
+   * people-filled = Somebody Fills an Empty Position
    * ```
    */
   PeopleFilled: Message<Record<never, never>>
+  /**
+   * Where a position is typed, as the ones in the documents are not there to pick.
+   *
+   * ```ftl
+   * positions-unread = Your documents can’t be read just now, so there are no positions to pick from.
+   * ```
+   */
+  PositionsUnread: Message<Record<never, never>>
   /**
    * ```ftl
    * people-resigned = Somebody Resigns From a Position
@@ -4836,6 +5025,58 @@ export interface Messages {
    */
   RecordAgainst: Message<Record<never, never>>
   /**
+   * A roll call: each name with what they answered.
+   *
+   * ```ftl
+   * record-answers = Who answered what
+   * ```
+   */
+  RecordAnswers: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-answers-note = As the roll was called. The numbers follow from the answers. If somebody is missing here, correct who was there first.
+   * ```
+   */
+  RecordAnswersNote: Message<Record<never, never>>
+  /**
+   * The same for whoever was there and has no answer written down, folded away.
+   *
+   * ```ftl
+   * record-more-answers = Somebody Else Answered
+   * ```
+   */
+  RecordMoreAnswers: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-more-answers-note = These people were there, and no answer is written down for them.
+   * ```
+   */
+  RecordMoreAnswersNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-answered-yes = Yes
+   * ```
+   */
+  RecordAnsweredYes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-answered-no = No
+   * ```
+   */
+  RecordAnsweredNo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-abstained = Abstained
+   * ```
+   */
+  RecordAbstained: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-no-answer = No answer
+   * ```
+   */
+  RecordNoAnswer: Message<Record<never, never>>
+  /**
    * ```ftl
    * record-elected = Who was elected
    * ```
@@ -4863,7 +5104,7 @@ export interface Messages {
   RecordPeople: Message<Record<never, never>>
   /**
    * ```ftl
-   * record-people-note = Tick everybody who was in the room or on the call, also whoever left early.
+   * record-people-note = Tick everybody who was in the room or on the call, also whoever left early. What the chair said was decided stays decided.
    * ```
    */
   RecordPeopleNote: Message<Record<never, never>>
@@ -4954,6 +5195,167 @@ export interface Messages {
    */
   RecordNothingOther: Message<Record<never, never>>
   /**
+   * Where the votes were counted, in the place of what came of it.
+   *
+   * ```ftl
+   * record-by-votes = What came of it follows from these numbers and our documents. If it is wrong, correct the numbers.
+   * ```
+   */
+  RecordByVotes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-by-answers = What came of it follows from these answers and our documents. If it is wrong, correct the answers.
+   * ```
+   */
+  RecordByAnswers: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-elected-by-votes = Who was elected follows from these votes and our documents. If it is wrong, correct the votes.
+   * ```
+   */
+  RecordElectedByVotes: Message<Record<never, never>>
+  /**
+   * The box to tick under what other votes come to, or that our documents could not be read, which stands over it as a sentence: "It was lost, and not adopted."
+   *
+   * ```ftl
+   * record-comes-sure = I have read that, and want it saved like this
+   * ```
+   */
+  RecordComesSure: Message<Record<never, never>>
+  /**
+   * How many members were suspended at the meeting, where a rule asks for a share of all members.
+   *
+   * ```ftl
+   * record-suspended = Members who were suspended then
+   * ```
+   */
+  RecordSuspended: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-suspended-note = How many, and nobody’s name. Our documents count all members for this vote, with those who can’t vote.
+   * ```
+   */
+  RecordSuspendedNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-by-today = That goes by our documents as they are today. They have changed since this meeting.
+   * ```
+   */
+  RecordByToday: Message<Record<never, never>>
+  /**
+   * Of a motion that sent something to a committee, or ended the meeting, and of one that something like that was done with.
+   *
+   * ```ftl
+   * record-done-there = What came of it was carried out at the meeting, so nobody can change that here. If it is wrong, say in your own words what happened.
+   * ```
+   */
+  RecordDoneThere: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $name (String) - Somebody who was written in on a ballot.
+   *
+   * ```ftl
+   * record-may = May { $name } serve?
+   * ```
+   */
+  RecordMay: Message<{
+    /**
+     * Somebody who was written in on a ballot.
+     */
+    name: string
+  }>
+  /**
+   * ```ftl
+   * record-may-note = They were written in, and nobody has said that yet. It matters only where they are elected.
+   * ```
+   */
+  RecordMayNote: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-needs-may = By these votes they were elected. Say whether they may serve.
+   * ```
+   */
+  RecordNeedsMay: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-not-on-roll = Only somebody who was there and could vote can have answered. Correct who was there first.
+   * ```
+   */
+  RecordNotOnRoll: Message<Record<never, never>>
+  /**
+   * Refused, as the count or our documents say something else.
+   *
+   * ```ftl
+   * came-adopted = By that count it was adopted. If it wasn’t, the count is what is wrong.
+   * ```
+   */
+  CameAdopted: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * came-lost = By that count and our documents it wasn’t adopted. If it was, the count is what is wrong.
+   * ```
+   */
+  CameLost: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * came-not-yet = By that count it had the votes, though it doesn’t count yet. If it didn’t, the count is what is wrong.
+   * ```
+   */
+  CameNotYet: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * came-must-count = Our documents have this counted, so nobody can say without a count that it was adopted.
+   * ```
+   */
+  CameMustCount: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * came-elected = By the votes somebody else was elected, or nobody was. If that is wrong, the votes are what is wrong.
+   * ```
+   */
+  CameElected: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * came-earlier = By those votes the ballots after it would have been about something else. Say in your own words what happened.
+   * ```
+   */
+  CameEarlier: Message<Record<never, never>>
+  /**
+   * As the minutes are approved, or a suggestion is put into the record.
+   *
+   * ```ftl
+   * came-otherwise = One of the corrections says what came of a vote, and by the votes and our documents that was something else. Change that one, or turn it down.
+   * ```
+   */
+  CameOtherwise: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * corrections-clash = Two of the corrections say something different about the same thing. Change one of them, or turn it down.
+   * ```
+   */
+  CorrectionsClash: Message<Record<never, never>>
+  /**
+   * As the minutes are approved with a correction of what something changed, and that change is not on the list any more.
+   * As the minutes are approved.
+   *
+   * ```ftl
+   * too-many-together = With all the corrections there were more votes than people who could vote. Change one of them, or turn it down.
+   * ```
+   */
+  TooManyTogether: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * way-is-gone = One of the corrections is about a change that was taken off the list since. Say it again, or turn it down.
+   * ```
+   */
+  WayIsGone: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * came-too-few = By our documents that wasn’t enough with so few there, however they voted.
+   * ```
+   */
+  CameTooFew: Message<Record<never, never>>
+  /**
    * ```ftl
    * record-adopted = Adopted
    * ```
@@ -4965,6 +5367,12 @@ export interface Messages {
    * ```
    */
   RecordLost: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * record-not-yet = Had the votes, but didn’t count yet
+   * ```
+   */
+  RecordNotYet: Message<Record<never, never>>
   /**
    * ```ftl
    * record-withdrawn = Withdrawn
@@ -5005,7 +5413,7 @@ export interface Messages {
    * Under what a motion changes once it is adopted, before anybody has voted on it.
    *
    * ```ftl
-   * motion-then-done = The meeting then votes on the exact change, and there is nothing left to do afterwards.
+   * motion-then-done = The meeting then votes on the exact change. Once that is adopted, an officer puts a change to your documents into force in Procedure, and a service does its part by itself.
    * ```
    */
   MotionThenDone: Message<Record<never, never>>
@@ -5390,6 +5798,40 @@ export interface Messages {
    * ```
    */
   IsAwaited: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * never-title = Nothing can be decided at this meeting.
+   * ```
+   */
+  NeverTitle: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $needed (Number) - How many have to be there.
+   *   $voters (Number) - How many there are who could be.
+   *
+   * ```ftl
+   * never-count = { $voters ->
+   *     [one] Our documents ask for { $needed } of us to be there, and only one has a vote.
+   *    *[other] Our documents ask for { $needed } of us to be there, and only { $voters } have a vote.
+   *   }
+   * ```
+   */
+  NeverCount: Message<{
+    /**
+     * How many have to be there.
+     */
+    needed: number | NumberValue
+    /**
+     * How many there are who could be.
+     */
+    voters: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * never-whoever = Even with all of us there, what our documents ask for isn’t met.
+   * ```
+   */
+  NeverWhoever: Message<Record<never, never>>
 }
 
 declare const messages: LocaleMessages<Messages>

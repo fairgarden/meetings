@@ -14,17 +14,18 @@ import { useText } from '@fairgarden/localization/locale'
 import { Locale as LocaleApp } from '@fairgarden/meetings/app/_locales'
 import { MotionWords } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/(framed)/_motion/MotionWords'
 import type { NotSent } from '@fairgarden/meetings/lib/live/kinds'
-import { amendedRows, atOnce, atOnceWithCount, changePages, crowdOf, crowdOfWork, isLongByName, largeFor, largeForChange, linesOf, minutesPages, NAMES, namesAt, pagesOf, saysMore, takenIn, textOf, type Large, type Passage } from '@fairgarden/meetings/lib/live/screen-pages'
+import { amendedRows, atOnce, atOnceWithCount, changePages, crowdOf, crowdOfAgenda, crowdOfWork, isLongByName, largeFor, largeForChange, linesBesideWork, linesOf, minutesPages, NAMES, namesAt, pagesOf, saysMore, takenIn, textOf, type Large, type Passage } from '@fairgarden/meetings/lib/live/screen-pages'
 import type { Screen, ShownItem, ShownMotion } from '@fairgarden/meetings/lib/live/screen-shape'
 import type { QrCode } from '@fairgarden/meetings/lib/qr'
 import { Link, useHref } from '@fairgarden/meetings/lib/link'
 import { Locale as LocalePages } from '../../_locales'
 import { glyphOf, outcomeOf } from '../../_outcome/outcomes'
+import { WhyNever } from '../../_told/WhyNever'
 import { Locale } from '../_locales'
 import { ByBallot, ElectedNow, Election } from './Elected'
 import { Lead, Over, Say } from './saying'
 import { BECAUSE, NOT_SENT } from './why'
-import { ANSWER, HOW, KIND, meansOf, resultOf, ROLL, takesInWords } from './words'
+import { ANSWER, HOW, KIND, meansOf, needsAlone, needsInWords, resultOf, ROLL, takesInWords } from './words'
 import styles from './shown.module.css'
 
 /**
@@ -113,8 +114,7 @@ function Order() {
 }
 
 /** The agenda, or part of it, with the header of each section over what is in it. */
-function Items({ items, sections = true }: { items: readonly ShownItem[]; sections?: boolean }) {
-  const crowd = crowdOf(linesOf(items))
+function Items({ items, sections = true, crowd = crowdOf(linesOf(items)) }: { items: readonly ShownItem[]; sections?: boolean; /** How large it is, where that isn't only for this one to say. */ crowd?: ReturnType<typeof crowdOf> }) {
   const became = items.map((item) => outcomeOf(item))
   return (
     <ol className={`${crowd === 'few' ? type.typeItemhead : crowd === 'some' ? type.typeLead : type.typeBodyUi} ${styles.items}`} data-crowd={crowd}>
@@ -135,6 +135,8 @@ function Items({ items, sections = true }: { items: readonly ShownItem[]; sectio
 }
 
 function Agenda({ screen: { items, asked, isAgendaApproved }, listed }: { screen: Screen; listed: boolean }) {
+  // Where the whole of it is under this, with its links, only what waits is here.
+  const crowd = crowdOfAgenda({ items: listed ? [] : items, asked })
   return (
     <>
       <Say size="l">
@@ -145,14 +147,14 @@ function Agenda({ screen: { items, asked, isAgendaApproved }, listed }: { screen
           <Locale.NothingOnAgenda />
         </Lead>
       ) : listed ? null : (
-        <Items items={items} />
+        <Items items={items} crowd={crowd} />
       )}
       {asked.length > 0 ? (
         <div className={styles.group}>
           <p className={`${type.typeEyebrow} ${styles.muted}`}>
             <Locale.WaitsForAgenda />
           </p>
-          <Items items={asked} sections={false} />
+          <Items items={asked} sections={false} crowd={crowd} />
         </div>
       ) : null}
       {isAgendaApproved ? (
@@ -170,9 +172,20 @@ function Agenda({ screen: { items, asked, isAgendaApproved }, listed }: { screen
 
 /** Whether enough are there, as a bar with a line across it at how many that is. */
 function Quorum({ quorum }: { quorum: NonNullable<Screen['quorum']> }) {
-  const { present, needed, enough, officers } = quorum
+  const { present, needed, enough, officers, isExecutive, outOfReach } = quorum
   const label = useText(Locale.Quorum)
   const said = useText(Locale.QuorumOf, { present, needed })
+  if (outOfReach)
+    return (
+      <div className={styles.quorum}>
+        <p className={`${type.typeSubhead} ${styles.with}`}>
+          <StatusGlyph status="warning" /> <LocalePages.NeverTitle />
+        </p>
+        <p className={type.typeCaption}>
+          <WhyNever {...outOfReach} />
+        </p>
+      </div>
+    )
   return (
     <div className={styles.quorum}>
       <Meter
@@ -186,7 +199,7 @@ function Quorum({ quorum }: { quorum: NonNullable<Screen['quorum']> }) {
       />
       {officers && enough !== true ? (
         <p className={type.typeCaption}>
-          <Locale.QuorumOfficers count={officers} />
+          {isExecutive ? <Locale.QuorumExecutive count={officers} /> : <Locale.QuorumOfficers count={officers} />}
         </p>
       ) : null}
     </div>
@@ -419,7 +432,9 @@ function Change({ screen: { meeting, address, ballot }, up, motion, listed }: Up
   const reads = motion?.reads ?? (item.kind === 'amendment' ? null : up.reads)
   const said = reads ? <MotionWords pieces={reads} /> : item.title
   const isVoting = motion?.state === 'voting'
-  const comes = motion ? isVoting ? <Voting motion={motion} ballot={ballot} address={address} /> : <Stands motion={motion} /> : <Became item={item} />
+  const short = change?.length ? atOnce(change) : null
+  const isBesideWords = !listed && (short !== null || page !== null)
+  const comes = motion ? isVoting ? <Voting motion={motion} ballot={ballot} address={address} isBesideWords={isBesideWords} /> : <Stands motion={motion} /> : <Became item={item} />
   const where = motion ? null : <Where item={item} />
   if (!change?.length)
     return (
@@ -433,7 +448,6 @@ function Change({ screen: { meeting, address, ballot }, up, motion, listed }: Up
       </>
     )
 
-  const short = atOnce(change)
   const texts = short ?? (listed ? change : page === null ? null : [changePages(change)[page]])
   // Where that keeps it from being voted on, it says so itself.
   const isOtherwise = up.isOtherwise && !motion?.notSent
@@ -534,7 +548,12 @@ function Item({ screen, up, listed }: UpNow) {
       {since ? <Lead muted>{since}</Lead> : null}
       {up.words ? <Changed rows={amendedRows(up.words, { isWhole: listed })} /> : null}
       {up.isAtOnce && item.outcome === null ? <Lead>{HOW.consent}</Lead> : null}
-      <Work work={up.work} />
+      {up.apart ? (
+        <p className={`${type.typeLead} ${styles.with}`}>
+          <StatusGlyph status="info" /> {up.apart}
+        </p>
+      ) : null}
+      <Work work={up.work} beside={linesBesideWork(up)} />
       <Became item={item} />
       {item.documents + item.photos > 0 ? (
         <p className={type.typeSubhead}>
@@ -546,8 +565,8 @@ function Item({ screen, up, listed }: UpNow) {
 }
 
 /** What committees are to do, each under its name; or how what one is to do stands. */
-function Work({ work }: Pick<NonNullable<Screen['up']>, 'work'>) {
-  const crowd = crowdOfWork(work)
+function Work({ work, beside }: Pick<NonNullable<Screen['up']>, 'work'> & { /** How many lines there are besides. */ beside: number }) {
+  const crowd = crowdOfWork(work, beside)
   return work.map(({ committee, tasks }, nth) => (
     <div key={nth} className={styles.group}>
       {committee ? <p className={`${type.typeEyebrow} ${styles.muted}`}>{committee}</p> : null}
@@ -638,7 +657,7 @@ function Moved({ screen, listed }: { screen: Screen; listed: boolean }) {
           <MotionWords pieces={motion.reads} />
         </Say>
         {changed}
-        {isVoting ? <Voting motion={motion} ballot={ballot} address={address} /> : <Stands motion={motion} />}
+        {isVoting ? <Voting motion={motion} ballot={ballot} address={address} isBesideWords={!listed} /> : <Stands motion={motion} />}
       </>
     )
   const words = textOf(motion.reads)
@@ -684,7 +703,18 @@ function ByName({ motion, roll, words, listed }: { motion: ShownMotion; roll: No
           ) : null}
           {/* The last has answered: nobody is asked any more. */}
           {method && roll.calling !== null ? <Lead>{HOW[method]}</Lead> : null}
-          {count ? <Count count={count}>{takesInWords(motion)}</Count> : null}
+          {count ? (
+            <Count count={count}>
+              {words && !listed ? (
+                needsAlone(motion)
+              ) : (
+                <>
+                  {takesInWords(motion)} {needsInWords(motion)}
+                </>
+              )}
+            </Count>
+          ) : null}
+          <NotYet unmet={motion.unmet} />
         </div>
         <div className={styles.group}>
           {words}
@@ -722,6 +752,17 @@ const NotToday = ({ why }: { why: NotSent }) => (
   </div>
 )
 
+/** What the documents ask besides that isn't so yet: before anybody votes, as it does nothing then. */
+export const NotYet = ({ unmet }: Pick<ShownMotion, 'unmet'>) =>
+  unmet.length === 0 ? null : (
+    <div className={`${type.typeSubhead} ${styles.facts}`}>
+      <p className={styles.with}>
+        <StatusGlyph status="warning" /> <Locale.NotYet />
+      </p>
+      <p>{unmet.join(' ')}</p>
+    </div>
+  )
+
 function Stands({ motion }: { motion: ShownMotion }) {
   if (motion.notSent) return <NotToday why={motion.notSent} />
   return (
@@ -756,19 +797,32 @@ function Stands({ motion }: { motion: ShownMotion }) {
   )
 }
 
-function Voting({ motion, ballot, address }: { motion: ShownMotion } & Pick<Screen, 'ballot' | 'address'>) {
+/** How they vote, and what it takes. On the screen the words that change have the room, so there it is only how many votes that is: what our documents ask was there until then. */
+function Voting({ motion, ballot, address, isBesideWords = false }: { motion: ShownMotion; isBesideWords?: boolean } & Pick<Screen, 'ballot' | 'address'>) {
   const { method } = motion
   if (method === 'ballot' && ballot)
     return (
       <ByBallot ballot={ballot} address={address}>
         <p className={type.typeSubhead}>{takesInWords(motion)}</p>
+        <NotYet unmet={motion.unmet} />
       </ByBallot>
     )
   return (
     <div className={styles.vote}>
       <VoteNow />
       {method ? <Lead>{HOW[method]}</Lead> : null}
-      {method === 'consent' ? null : <p className={type.typeSubhead}>{takesInWords(motion)}</p>}
+      {method === 'consent' ? null : (
+        <p className={type.typeSubhead}>
+          {isBesideWords ? (
+            needsAlone(motion)
+          ) : (
+            <>
+              {takesInWords(motion)} {needsInWords(motion)}
+            </>
+          )}
+        </p>
+      )}
+      <NotYet unmet={motion.unmet} />
       {motion.advised ? <p className={type.typeSubhead}>{motion.advised}</p> : null}
       {motion.isAsSent ? (
         <p className={type.typeSubhead}>
@@ -799,6 +853,7 @@ function Result({ motion, up }: { motion: ShownMotion; up: Screen['up'] }) {
           <Texts texts={changed} size="m" />
         </div>
       ) : null}
+      {motion.unmet.length > 0 ? <Lead>{motion.unmet.join(' ')}</Lead> : null}
       {motion.ruling ? <Lead>{motion.ruling}</Lead> : motion.why && motion.why !== 'no-second' ? <Lead>{BECAUSE[motion.why]}</Lead> : null}
       {motion.count ? <Count count={motion.count}>{takesInWords(motion)}</Count> : null}
     </div>
@@ -900,7 +955,7 @@ export function Shown({ screen, inRoom = false, listed = false, organization, fo
           <p>{name}</p>
           {quorum && quorum.enough !== null && step !== 'roll' ? (
             <p className={styles.with}>
-              <StatusGlyph status={quorum.enough ? 'success' : 'warning'} /> <Locale.QuorumOf present={quorum.present} needed={quorum.needed} />
+              <StatusGlyph status={quorum.enough ? 'success' : 'warning'} /> {quorum.outOfReach ? <LocalePages.NeverTitle /> : <Locale.QuorumOf present={quorum.present} needed={quorum.needed} />}
             </p>
           ) : null}
         </div>

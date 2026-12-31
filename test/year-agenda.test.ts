@@ -4,7 +4,7 @@ import type { BodyRef } from '@fairgarden/meetings/lib/bodies'
 import { endedWith } from '@fairgarden/meetings/lib/carry-over'
 import { itemInWords } from '@fairgarden/meetings/lib/in-words'
 import { written } from '@fairgarden/meetings/lib/mailings-written'
-import { asMonth } from '@fairgarden/meetings/lib/times'
+import { asMonth, monthOn, MONTHS, wallAt } from '@fairgarden/meetings/lib/times'
 import { cancelMeeting, missingIn, sendNotice, withoutCommittee, withoutWords } from '@fairgarden/meetings/lib/notices'
 import { previousOf, scheduleMeeting, wholeMeeting, type Item } from '@fairgarden/meetings/lib/meetings'
 import { changeWork, workWritten } from '@fairgarden/meetings/lib/referrals/working'
@@ -13,7 +13,7 @@ import type { Who } from '@fairgarden/meetings/lib/rights'
 import { monthsAheadOf } from '@fairgarden/meetings/lib/year/ahead'
 import { bringYear } from '@fairgarden/meetings/lib/year/bringing'
 import { couldApproveFor, couldBeSame, decideSame, handTo, takenOffAt } from '@fairgarden/meetings/lib/year/deciding'
-import { dueWithoutMeeting, wordsToWrite } from '@fairgarden/meetings/lib/year/waiting'
+import { byMeeting, dueWithoutMeeting, wordsToWrite } from '@fairgarden/meetings/lib/year/waiting'
 import { TENANT } from './helpers/neighbors'
 import { BLANK, useMeetings, ZONE } from './helpers/meeting'
 import { ana, ben, dan, finn } from './helpers/people'
@@ -31,8 +31,8 @@ beforeEach(() => {
   documents['order-of-business'] = { terms: { order: ['Minutes', 'Reports', 'Unfinished business', 'New business'] } }
 })
 
-const schedule = (day: string, { body = 'membership', by = ben }: { body?: BodyRef; by?: Who } = {}) =>
-  scheduleMeeting(siteOf(), by, { body, kind: 'regular', title: null, purpose: null, at: { day, time: '18:30' }, lasts: 60, where: { at: 'call' }, joinUrl: 'https://meet.example.org/garden', timeZone: ZONE })
+const schedule = (day: string, { body = 'membership', by = ben, kind = 'regular' }: { body?: BodyRef; by?: Who; kind?: 'regular' | 'annual' } = {}) =>
+  scheduleMeeting(siteOf(), by, { body, kind, title: null, purpose: null, at: { day, time: '18:30' }, lasts: 60, where: { at: 'call' }, joinUrl: 'https://meet.example.org/garden', timeZone: ZONE })
 const whole = async (code: string) => (await wholeMeeting(TENANT, code))!
 const itsItems = async (code: string): Promise<Item[]> => [...(await whole(code)).items].sort((one, other) => one.position - other.position)
 const onIt = async (code: string) => (await itsItems(code)).filter(({ state }) => state === 'on')
@@ -99,6 +99,7 @@ describe('what is taken off', () => {
     const april = await schedule(mondayOf(4))
     expect(takenOffAt(await previousOf(TENANT, (await whole(april)).meeting))).toEqual([
       expect.objectContaining({ title: 'The annual budget', why: 'The treasurer needs another month.' }),
+      expect.objectContaining({ title: 'Ordering the plants', why: 'The shed is new.' }),
       expect.objectContaining({ title: 'Cleaning the shed', why: 'The shed is new.' }),
     ])
     // It is not brought again by itself, neither there nor here.
@@ -164,7 +165,7 @@ describe('work for committees by the year', () => {
     expect(await bringYear(siteOf(), 'membership')).toBe(false)
   })
   it('is asked about where no committee is named for it, and holds nothing up', async () => {
-    documents.year = () => ({ terms: { business: MEMBERS_YEAR.map((one) => ('to' in one && one.id === 'shed' ? { ...one, to: undefined } : one)) } })
+    documents.year = () => ({ terms: { business: MEMBERS_YEAR.filter(({ id }) => id !== 'plant-order').map((one) => ('to' in one && one.id === 'shed' ? { ...one, to: undefined } : one)) } })
     const code = await schedule(mondayOf(3))
     const all = await whole(code)
     expect(withoutCommittee(all.items).map(({ title }) => title)).toEqual(['Cleaning the shed'])
@@ -295,21 +296,41 @@ describe('the year ahead', () => {
     expect(members.length).toBeGreaterThanOrEqual(7)
     expect(members.every(({ planned }) => planned === null)).toBe(true)
     const lines = members.flatMap((one) => one.lines.map(({ title, by }) => `${title} ${by ?? ''}`.trim()))
-    expect(lines).toEqual(expect.arrayContaining(['The spring projects the Tool Committee', 'Nominations for the officers', 'The election of the officers']))
-    expect(lines.filter((one) => one.startsWith('The spring projects'))).toHaveLength(1)
+    // Their day of this month may be over, and there is no other in the year.
+    const isAhead = (month: string) => !thisMonth.endsWith(month)
+    const yearly = [['04', 'The spring projects the Tool Committee'], ['09', 'Nominations for the officers'], ['10', 'The election of the officers']].flatMap(([month, line]) => (isAhead(month) ? [line] : []))
+    expect(lines).toEqual(expect.arrayContaining(yearly))
+    expect(lines.filter((one) => one.startsWith('The spring projects')).length).toBeLessThanOrEqual(1)
     const work = members.flatMap((one) => one.work.flatMap((part) => part.lines.map(({ says: line }) => `${part.name}: ${line}`)))
-    expect(work).toContain('Compost Committee: Raking the leaves, in January')
-    expect(new Set(work).size).toBe(work.length)
+    if (isAhead('10')) expect(work).toContain('Compost Committee: Raking the leaves, in January')
+    // What is for a March is with the first meeting that there is, and for the March after it with the last before the winter.
+    const isOnceAYear = (one: string) => !one.endsWith('in March')
+    expect(new Set(work.filter(isOnceAYear)).size).toBe(work.filter(isOnceAYear).length)
+  })
+  it('has the days before one that is planned long ahead, and what comes before each of those stays there', async () => {
+    const theirs = async () => (await monthsAheadOf(siteOf(), [...bodies], 'en', ZONE)).flatMap(({ meetings }) => meetings).filter(({ body, day }) => body === 'membership' && day)
+    const before = await theirs()
+    const [soon, yearly] = [before[0].day!, before.at(-1)!.day!]
+    await schedule(soon)
+    // The yearly one has its day as soon as anybody knows it.
+    await schedule(yearly, { kind: 'annual' })
+    await bringYear(siteOf(), 'membership')
+    const planned = await theirs()
+    expect(planned.map(({ day, planned }) => [day, planned !== null])).toEqual(before.map(({ day }) => [day, day === soon || day === yearly]))
+    expect(planned.map(({ lines }) => lines.map(({ title }) => title))).toEqual(before.map(({ lines }) => lines.map(({ title }) => title)))
   })
   it('has what is due while nobody plans to meet under its month', async () => {
     const months = await monthsAheadOf(siteOf(), [...bodies], 'en', ZONE)
     const without = months.flatMap(({ month, meetings }) => meetings.filter(({ day }) => day === null).map(({ body, lines }) => [month.slice(5), body, lines.map(({ title }) => title)]))
     expect(without).toEqual(expect.arrayContaining([['11', 'executive', ['The treasurer’s report']], ['02', 'executive', ['The treasurer’s report']], ['03', 'committee:compost', ['Asking for the hydrant permit']]]))
-    const theirs = await schedule(mondayOf(2), { body: 'executive', by: ana })
+    // The next month of theirs that is not this one, whose day may be over.
+    const is = Number(thisMonth.slice(5))
+    const month = is === 2 ? 11 : 2
+    const theirs = await schedule(mondayOf(month, month > is ? -1 : 0), { body: 'executive', by: ana })
     const after = await monthsAheadOf(siteOf(), [...bodies], 'en', ZONE)
     const its = after.flatMap(({ meetings }) => meetings).filter(({ planned }) => planned?.code === theirs)
     expect(its).toMatchObject([{ lines: [{ title: 'The treasurer’s report', by: 'the treasurer' }] }])
-    expect(after.flatMap(({ month, meetings }) => meetings.filter(({ day, body }) => day === null && body === 'executive').map(() => month.slice(5)))).not.toContain('02')
+    expect(after.flatMap(({ month, meetings }) => meetings.filter(({ day, body }) => day === null && body === 'executive').map(() => month.slice(5)))).not.toContain(String(month).padStart(2, '0'))
   })
   it('is their meetings alone where the documents have nothing for them', async () => {
     documents.year = () => null
@@ -321,8 +342,7 @@ describe('the year ahead', () => {
 })
 
 describe('what is due and nobody plans to meet for', () => {
-  const MONTH = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: ZONE })
-  const monthIn = (add: number) => MONTH.format(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth() + add, 15))).toLowerCase()
+  const monthIn = (add: number) => MONTHS[Number(monthOn(wallAt(new Date(), ZONE).day, add).slice(5)) - 1]
   const due = (add: number[]) => (body: unknown) => {
     const months = add.map(monthIn)
     return { terms: { business: body === 'executive' ? [{ ...EXECUTIVE_YEAR[0], months }] : body === 'committee:tool' ? [{ ...COMPOST_YEAR[0], to: 'committee:tool', months }] : [] } }
@@ -345,6 +365,12 @@ describe('what is due and nobody plans to meet for', () => {
     expect(await dueWithoutMeeting(siteOf(), ana, ZONE)).toMatchObject([{ isLate: true, titles: ['The treasurer’s report'] }])
     documents.year = due([-5])
     expect(await dueWithoutMeeting(siteOf(), ana, ZONE)).toEqual([])
+  })
+  it('is one thing to see to for all that one meeting does, and what committees do by themselves is each its own', async () => {
+    documents.year = due([-1, 0, 1])
+    await already()
+    const those = byMeeting([...(await dueWithoutMeeting(siteOf(), ana, ZONE)), ...(await dueWithoutMeeting(siteOf(), dan, ZONE))])
+    expect(those.map((row) => row.map(({ body, isLate }) => [body, isLate]))).toEqual([[['executive', true], ['executive', false], ['executive', false]], [['committee:tool', false]], [['committee:tool', false]]])
   })
   it('is what a committee does by itself, where it has no regular day', async () => {
     documents.year = due([1])

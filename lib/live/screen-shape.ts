@@ -3,7 +3,7 @@ import { BALLOT_METHODS, ELECTION_STATES } from '../ballots/kinds.ts'
 import { ITEM_KINDS } from '../kinds.ts'
 import { MOTION_KINDS, type MotionKind, type Takes } from '../order/motions.ts'
 import { METHODS } from '../order/votes.ts'
-import { BECAUSE, CORRECTED, NOT_SENT, type Step } from './kinds.ts'
+import { BECAUSE, CORRECTED, NOT_SENT, SHARES, WHOSE, type Step } from './kinds.ts'
 
 /**
  * What the screen in the room shows, as it goes from one place to another: from
@@ -18,7 +18,7 @@ const maybe = <Its extends z.ZodMiniType>(its: Its) => z.nullable(its)
 const count = z.int().check(z.minimum(0))
 const time = z.iso.datetime()
 
-const OUTCOMES = ['adopted', 'lost', 'withdrawn', 'unseconded', 'postponed', 'dropped', 'referred', 'tabled', 'unreached', 'passed', 'let-go', 'done'] as const
+const OUTCOMES = ['adopted', 'lost', 'not-yet', 'withdrawn', 'unseconded', 'postponed', 'dropped', 'referred', 'tabled', 'unreached', 'passed', 'let-go', 'done'] as const
 const TAKES = ['majority', 'two-thirds', 'more-if-untold', 'ruling-stands', 'considered', 'unless-set-aside', 'demand', 'chair'] as const satisfies readonly Takes[]
 const STATES = ['planned', 'noticed', 'gathering', 'inSession', 'adjourned', 'cancelled'] as const
 const ROLL = ['waiting', 'here', 'online', 'excused', 'absent', 'left', 'expected'] as const
@@ -69,6 +69,10 @@ const ShownMotion = z.object({
   /** What the documents ask for, in their words. */
   asks: maybe(text),
   told: z.boolean(),
+  /** While it is voted on, and nobody has come or gone since: how many votes for it that is, with everybody voting. Null for `votes` where no number of them would do. Null altogether by ballot, as somebody can have voted from home, unless it is a share of all there are. */
+  needs: maybe(z.object({ votes: maybe(count), of: count, /** However many vote. */ always: z.optional(z.literal(true)), by: z.optional(z.object({ whose: z.enum(WHOSE), share: z.enum(SHARES), all: count })) })),
+  /** What the documents ask besides, that is not so yet: a vote on it doesn't count without that, however many are for it. */
+  unmet: z.array(text),
   /** What the committee that it was sent to says of it. */
   advised: maybe(text),
   /** Why it can't be voted on today: everybody has to have had these very words. */
@@ -105,6 +109,8 @@ const ShownElection = z.object({
   left: count,
   /** Nobody votes from here on, or yet: which vote it would be. */
   round: count,
+  /** That an earlier meeting elected somebody to it after all, where its record was put right. */
+  filled: maybe(text),
   standing: z.array(z.object({ name: text, /** Whom they are there from. */ by: maybe(text), /** It waits for a second. */ waits: z.boolean() })),
   /** Those who were not there have yet to say whether they take it. */
   elected: z.array(z.object({ name: text, isAsked: z.boolean() })),
@@ -155,7 +161,7 @@ export const ScreenStatus = z.object({
   chair: maybe(text),
   secretary: maybe(text),
   section: maybe(text),
-  quorum: maybe(z.object({ present: count, needed: count, enough: maybe(z.boolean()), officers: maybe(count), inDocuments: z.boolean(), unread: z.boolean() })),
+  quorum: maybe(z.object({ present: count, needed: count, enough: maybe(z.boolean()), officers: maybe(count), /** Those are of the executive committee, and not of the officers. */ isExecutive: z.boolean(), inDocuments: z.boolean(), unread: z.boolean(), /** Nothing can be decided, whoever comes. */ outOfReach: maybe(z.object({ needed: maybe(count), voters: count, because: z.array(text) })) })),
   items: z.array(ShownItem),
   /** Asked for after the agenda closed. */
   asked: z.array(ShownItem),
@@ -175,6 +181,8 @@ export const ScreenStatus = z.object({
       work: z.array(z.object({ committee: maybe(text), tasks: z.array(text) })),
       /** All of it is adopted at once, unless somebody objects. */
       isAtOnce: z.boolean(),
+      /** What somebody took out of that, to be voted on by itself right after it: in a sentence. */
+      apart: maybe(text),
       photos: z.array(ShownPhoto),
       /** Of a change to the documents: one that is voted on as such, or what a motion does to them. */
       isChange: z.boolean(),
@@ -187,7 +195,7 @@ export const ScreenStatus = z.object({
       isOtherwise: z.boolean(),
       /** Of the minutes: what was decided, and what was put right since, each with what it is about there. */
       decided: maybe(z.array(ShownDecision)),
-      corrections: z.array(z.object({ id: text, about: maybe(text), words: text, wordsFirst: maybe(text), end: maybe(z.enum(CORRECTED)) })),
+      corrections: z.array(z.object({ id: text, about: maybe(text), words: text, /** What comes of it, or of all of them. */ comes: maybe(text), wordsFirst: maybe(text), end: maybe(z.enum(CORRECTED)) })),
       /** Which photo the secretary has turned to: null while they turn by themselves. */
       photo: maybe(count),
       /** The page they have turned to: see `pagesOf`. */

@@ -279,6 +279,20 @@ export interface Messages {
    */
   CarriesWorkDone: Message<Record<never, never>>
   /**
+   * Of the minutes of that meeting, which others approve.
+   *
+   * ```ftl
+   * carries-minutes = This app does. It puts the minutes on the agenda of whoever approves them.
+   * ```
+   */
+  CarriesMinutes: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * carries-minutes-done = This app did. The minutes are approved, so nothing is left to do.
+   * ```
+   */
+  CarriesMinutesDone: Message<Record<never, never>>
+  /**
    * ```ftl
    * choose = Say How It Is Carried Out
    * ```
@@ -547,6 +561,12 @@ export interface Messages {
    * ```
    */
   WriteHow: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * help-later-first = The later decision was carried out first. If that one holds, press “It Took Its Place.” If this one holds, press “Ask Again”: it is then carried out now, in place of the later one.
+   * ```
+   */
+  HelpLaterFirst: Message<Record<never, never>>
   /**
    * ```ftl
    * help-otherwise = Ask whoever looks after that app, and ask again after that.
@@ -820,6 +840,14 @@ export interface Messages {
    * ```
    */
   ReplacedSureNote: Message<Record<never, never>>
+  /**
+   * Of one that no app was ever told of.
+   *
+   * ```ftl
+   * replaced-never = Nothing comes of this one then. This can’t be undone.
+   * ```
+   */
+  ReplacedNever: Message<Record<never, never>>
   /**
    * Variables:
    *   $date (Date) - The day of a later decision.

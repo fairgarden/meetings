@@ -2,8 +2,8 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-
 import { canTell } from '../ballots/telling.ts'
 import { db } from '../db.ts'
 import { effectOf } from '../effects.ts'
-import { itemInWords } from '../in-words.ts'
-import { isAllDone, type Outcome, type Task } from '../kinds.ts'
+import { itemInWords, whoInSentence } from '../in-words.ts'
+import { isAllDone, TO_COME, type Outcome, type Task } from '../kinds.ts'
 import type { LanguageTag } from '../languages.ts'
 import type { HeldMotion } from '../live/held.ts'
 import { datesOf, timeZoneOf, type Item, type Meeting } from '../meetings.ts'
@@ -49,6 +49,8 @@ export interface Decision {
   /** It is in force, but for a part of it that says something else since. */
   changed: Changed | null
   told: Told | null
+  /** Of minutes that others are to approve, and haven’t: whose agenda they are on, and for which day; or whose they go on, where no meeting is planned. */
+  handed: { to: string; on: string | null; meeting: Meeting | null } | null
   /** That somebody put it among the archived ones. */
   archivedBy: typeof archivedDecisions.$inferSelect | null
   /** The day its minutes were approved. */
@@ -115,6 +117,16 @@ export const decisionsIn = async (site: Site, over: readonly Meeting[], locale: 
   const approvers = [...new Set(approved.flatMap(({ approvedBy }) => (approvedBy ? [approvedBy] : [])))]
   const by = approvers.length > 0 ? await database.select().from(meetings).where(and(eq(meetings.tenant, tenant), inArray(meetings.code, approvers))) : []
   const further = carrying.flatMap(({ further: one }) => (one ? [one.item] : []))
+  const handedOn = its.flatMap(({ year, meeting }) => (year?.as === 'minutes' && !approved.some((one) => one.meeting === meeting) ? [meeting] : []))
+  const waiting =
+    handedOn.length === 0
+      ? []
+      : await database
+          .select({ of: items.minutesOf, meeting: meetings })
+          .from(items)
+          .innerJoin(meetings, and(eq(meetings.tenant, items.tenant), eq(meetings.code, items.meeting)))
+          .where(and(eq(items.tenant, tenant), eq(items.kind, 'minutes'), inArray(items.minutesOf, handedOn), eq(items.state, 'on'), isNull(items.outcome), inArray(meetings.state, [...TO_COME, 'gathering', 'inSession'])))
+          .orderBy(asc(meetings.startsAt))
   const elsewhere = further.length > 0 ? await database.select({ id: items.id, state: items.state, outcome: items.outcome }).from(items).where(and(eq(items.tenant, tenant), inArray(items.id, further))) : []
   const all = await Promise.all(
     its.map(async (item): Promise<Decision> => {
@@ -124,6 +136,7 @@ export const decisionsIn = async (site: Site, over: readonly Meeting[], locale: 
       const words = await itemInWords(item, { locale, timeZone, dates, names: called, body: meeting.body }, { isPast: true })
       const row = approved.find((one) => one.meeting === item.meeting)
       const approver = by.find(({ code }) => code === row?.approvedBy)
+      const approvedOn = row ? (approver ? dayOf(approver) : wallAt(row.approvedAt!, timeZone).day) : null
       const mine = carrying.filter((one) => one.item === item.id)
       const nature = natureOf({ item, motion }, meeting)
       const kind = kindOf({ item, motion })
@@ -135,10 +148,10 @@ export const decisionsIn = async (site: Site, over: readonly Meeting[], locale: 
         kind,
         ways: mine.map(({ does, state, says, ended, settled, replaced, further }) => ({ does, state, says, ended, settled, replacedOn: replaced ? wallAt(new Date(replaced.at), timeZone).day : (untilOf(says) ?? says?.instead?.heldOn), further: further && becameOf(elsewhere.find(({ id }) => id === further.item)), isToCome: 'begins' in does && does.begins !== undefined && does.begins > today, isUnsaid: does.what !== 'amendment' && !votedOn(motion) })),
         told: nature === 'people' ? toldOf(site, item, told.find(({ id }) => id === item.id)) : null,
-        doneOn: nature === 'work' ? doneOnOf(sent.filter((one) => one.item === item.id)) : null,
+        doneOn: nature === 'work' ? doneOnOf(sent.filter((one) => one.item === item.id)) : nature === 'minutes' ? approvedOn : null,
       }
       const archivedBy = put.find((one) => one.item === item.id) ?? null
-      const approvedOn = row ? (approver ? dayOf(approver) : wallAt(row.approvedAt!, timeZone).day) : null
+      const there = waiting.find(({ of }) => of === item.meeting)?.meeting ?? null
       const archived = archivedOf({ ...stands, day: worth.day, byHand: archivedBy && wallAt(archivedBy.at, timeZone).day, approvedOn, today })
       const isPast = archived?.because === 'day-past'
       const each = stands.ways.map((one) => ofItsDay(one, isPast))
@@ -161,6 +174,7 @@ export const decisionsIn = async (site: Site, over: readonly Meeting[], locale: 
         each,
         changed: whole === 'in-force' || whole === 'done' ? (changes.sort((one, other) => one.on.localeCompare(other.on))[0] ?? null) : null,
         told: stands.told,
+        handed: nature === 'minutes' && !approvedOn ? { to: await whoInSentence(there ?? { body: item.year!.to!, bodyName: null }, locale), on: there && dayOf(there), meeting: there } : null,
         archivedBy,
         approvedOn,
         stands: whole,

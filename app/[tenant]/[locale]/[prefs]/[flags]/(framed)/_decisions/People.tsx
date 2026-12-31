@@ -28,7 +28,7 @@ export const PEOPLE_TITLE: Record<EffectHow, ReactNode> = {
 
 /** What is asked of one of them. */
 export async function PeopleFields({ body, how, was, there, locale }: { body: string; how: EffectHow; /** What somebody said before. */ was: Effect | null; there: Changeable & { people: readonly Named[] }; locale: string }) {
-  const { positions, committees } = theirsOf(body, there)
+  const { positions, committees } = theirsOf(body, there, how)
   const [names, words] = [namesOfThose(there.people, locale), await wordsOfPicking()]
   const same = was?.how === how ? was : null
   const position = same?.what === 'office' ? same.position : undefined
@@ -41,7 +41,7 @@ export async function PeopleFields({ body, how, was, there, locale }: { body: st
         positions.length > 0 ? (
           <RadioField name="position" label={<Locale.PeoplePosition />} beside canBeRefused defaultValue={position?.id} items={positions.map(({ id, title }) => ({ value: id, label: title }))} />
         ) : (
-          <TextField name="position" label={<Locale.PeoplePosition />} note={<Locale.PeoplePositionNote />} most={MOST.name} defaultValue={position?.title} />
+          <TextField name="position" label={<Locale.PeoplePosition />} note={<>{there.isUnread ? <Locale.PositionsUnread /> : null} <Locale.PeoplePositionNote /></>} most={MOST.name} defaultValue={position?.title} />
         )
       ) : how === 'created' ? (
         <TextField name="committee" label={<Locale.PeopleCommitteeName />} most={MOST.name} defaultValue={committee?.name} />

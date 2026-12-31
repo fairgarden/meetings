@@ -114,6 +114,9 @@ export const reworded = (text: string, { filled }: Pick<Worded, 'filled'>, local
   return { words: null, filled: { ...filled, words, atNoCost: null, blanks, isReworded: true } }
 }
 
+/** As it reads once its words are these: a day is written out whole, whichever way somebody typed it. */
+export const asRead = (text: string, motion: Pick<Worded, 'filled'>, locale: string): string => asText(reworded(text, motion, locale), locale)
+
 /** How much something is, for those that are voted on by that. */
 const sizeOf = (is: Value): number | undefined => ('money' in is ? is.money : 'number' in is ? is.number : 'date' in is ? Date.parse(is.date) : undefined)
 

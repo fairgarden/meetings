@@ -5,6 +5,7 @@ import { openBlanks } from '../blanks.ts'
 import { comesByItself } from '../carry-over.ts'
 import { effectOf } from '../effects.ts'
 import { isAllDone, isToCome, type Attendance, type Effect, type ItemKind, type Outcome, type Recommending, type Reported, type Task } from '../kinds.ts'
+import type { HeldTo } from '../matters.ts'
 import type { Attendee, Item } from '../meetings.ts'
 import type { Tie } from '../decisions/kinds.ts'
 import { isOfBylaws, tiesOf } from '../decisions/ties.ts'
@@ -16,7 +17,7 @@ import { isSame } from '../same.ts'
 import { answersTo, countOf, isAwaited, isMain, isThere, notSentOf, nowOf, pileOf, quorumOf, topOf, votersOf, whyNotNow, wordsStand, type Held, type HeldMotion, type WhyNotNow } from './held.ts'
 import { electionFrom } from '../ballots/planning.ts'
 import { isCalled, leftOver, noBallot } from './electing.ts'
-import type { Corrected, Correction, QuorumSeen, RollAnswer, Shown, Step } from './kinds.ts'
+import type { Corrected, Correction, Needs, QuorumSeen, RollAnswer, Shown, Step } from './kinds.ts'
 import { inSession, nothingUp } from './needs.ts'
 import { asText, inTurn, reworded } from './rewording.ts'
 import { askedIfItBelongs, belongsBy } from './purpose.ts'
@@ -38,8 +39,6 @@ export interface Doing {
   locale: string
   /** Whether something of the last meeting lies on the table. */
   onTable?: boolean
-  /** Who of them is an officer, where the documents ask for some to be there. */
-  isOfficer?: (one: Attendee) => boolean
 }
 
 /** For how long what came of a vote is over everything else on the screen. */
@@ -140,9 +139,9 @@ export const handOver = (held: Held, part: 'chair' | 'secretary', account: strin
  * Who is there.
  */
 
-const sawQuorum = (held: Held, { isOfficer }: Pick<Doing, 'isOfficer'> = {}): Held => {
+const sawQuorum = (held: Held): Held => {
   const { quorumSeen } = held.meeting
-  if (!quorumSeen || quorumSeen.had || quorumOf(held, isOfficer)?.enough !== true) return held
+  if (!quorumSeen || quorumSeen.had || quorumOf(held)?.enough !== true) return held
   return withMeeting(held, { quorumSeen: { ...quorumSeen, had: true } })
 }
 
@@ -150,18 +149,15 @@ export const MARKS = ['here', 'online', 'excused', 'absent', 'left'] as const sa
 export type Mark = (typeof MARKS)[number]
 
 /** What somebody is to the meeting, as their name is called or whenever that changes. */
-export const mark = (held: Held, person: string, status: Mark, doing: Pick<Doing, 'by' | 'now' | 'isOfficer'>): Held => {
+export const mark = (held: Held, person: string, status: Mark, doing: Pick<Doing, 'by' | 'now'>): Held => {
   const { account } = personAt(held, person)
   const isGone = status !== 'here' && status !== 'online'
-  return sawQuorum(
-    {
-      ...held,
-      attendees: patched(held.attendees, person, { status, markedAt: doing.now, markedBy: doing.by }),
-      hands: isGone ? held.hands.filter((hand) => hand.account !== account) : held.hands,
-      meeting: { ...held.meeting, calling: held.meeting.calling === person ? null : held.meeting.calling },
-    },
-    doing
-  )
+  return sawQuorum({
+    ...held,
+    attendees: patched(held.attendees, person, { status, markedAt: doing.now, markedBy: doing.by }),
+    hands: isGone ? held.hands.filter((hand) => hand.account !== account) : held.hands,
+    meeting: { ...held.meeting, calling: held.meeting.calling === person ? null : held.meeting.calling },
+  })
 }
 
 /** Call a name again, or before its turn. */
@@ -176,6 +172,9 @@ export const setVote = (held: Held, person: string, votes: boolean): Held => {
   return { ...held, attendees: patched(held.attendees, person, { votes }) }
 }
 
+/** How many members are suspended: for whoever keeps the meeting to say, where a rule counts them and the members service doesn't tell. */
+export const setSuspended = (held: Held, suspended: number): Held => withMeeting(held, { suspended })
+
 /** The most who can be at a meeting: a list that is longer than that is no list of people. */
 const MOST_PEOPLE = 2_000
 /** Somebody who is on no list came, and is written down by their name: a guest, or a member nobody had. */
@@ -186,13 +185,15 @@ export interface Added {
   status?: 'here' | 'online'
   /** Whoever adds them has said that it is another person. */
   isAnother?: boolean
+  /** Which row they get, where that is known before. */
+  id?: string
 }
-export const addPerson = (held: Held, { name, votes, status = 'here', isAnother = false }: Added, doing: Pick<Doing, 'by' | 'now' | 'isOfficer'>): Held => {
+export const addPerson = (held: Held, { name, votes, status = 'here', isAnother = false, id = randomUUID() }: Added, doing: Pick<Doing, 'by' | 'now'>): Held => {
   if (!isAnother && isCalled(held.attendees, name)) throw new NotDone('same-name')
   if (held.attendees.length >= MOST_PEOPLE) throw new NotDone('too-far')
   const { tenant, code: meeting } = held.meeting
-  const one: Attendee = { tenant, meeting, id: randomUUID(), account: null, name, positions: [], votes, status, said: null, reason: null, onBody: null, markedAt: doing.now, markedBy: doing.by }
-  return sawQuorum({ ...held, attendees: [...held.attendees, one] }, doing)
+  const one: Attendee = { tenant, meeting, id, account: null, name, positions: [], votes, status, said: null, reason: null, onBody: null, markedAt: doing.now, markedBy: doing.by }
+  return sawQuorum({ ...held, attendees: [...held.attendees, one] })
 }
 
 /** Somebody says that they are there. It is only what they say, until their name is called. */
@@ -243,7 +244,7 @@ export interface Moved {
 }
 
 /** What the documents ask of a motion: the vote it takes, in what words of theirs, and which words of a change to them it is about. */
-export type Asks = Pick<Moved, 'takes' | 'asks' | 'version'> & { /** Of a change to them: whether everybody has to have had its words before the meeting. */ wordForWord?: boolean | null }
+export type Asks = Pick<Moved, 'takes' | 'asks' | 'version'> & { /** Of a change to them: whether everybody has to have had its words before the meeting, and what a vote on it is held to. */ wordForWord?: boolean | null; heldTo?: HeldTo | null }
 
 const rowOf = (held: Held, { kind, ...said }: Moved, state: 'written' | 'pending', { now }: Pick<Doing, 'now'>): HeldMotion => {
   const { tenant, code: meeting, step } = held.meeting
@@ -262,6 +263,7 @@ const rowOf = (held: Held, { kind, ...said }: Moved, state: 'written' | 'pending
     template: said.filled?.from ?? null,
     wordsFirst: null,
     wordsAdopted: null,
+    wordsVotedOn: null,
     suggested: [],
     turned: [],
     mover: said.mover ?? null,
@@ -272,6 +274,7 @@ const rowOf = (held: Held, { kind, ...said }: Moved, state: 'written' | 'pending
     isClosed: false,
     takes: said.takes ?? null,
     asks: said.asks ?? null,
+    needs: null,
     told: said.told ?? false,
     bylaws: said.bylaws ?? isOfBylaws(tiesOf(said)),
     letThrough: null,
@@ -279,7 +282,9 @@ const rowOf = (held: Held, { kind, ...said }: Moved, state: 'written' | 'pending
     for: null,
     against: null,
     abstained: null,
+    takingPart: null,
     outcome: null,
+    unmet: null,
     ruling: null,
     why: null,
     committee: said.committee ?? null,
@@ -327,8 +332,8 @@ export const decline = (held: Held, id: string, why: WhyNotNow | null): Held => 
  * What is moved.
  */
 
-const inOrder = (held: Held, kind: MotionKind, doing: Pick<Doing, 'onTable' | 'isOfficer'>, but: Partial<Now> = {}) => {
-  const quorum = quorumOf(held, doing.isOfficer)
+const inOrder = (held: Held, kind: MotionKind, doing: Pick<Doing, 'onTable'>, but: Partial<Now> = {}) => {
+  const quorum = quorumOf(held)
   const why = whyNotNow(held, kind, { ...nowOf(held, { ...(quorum ? { quorum } : {}), onTable: doing.onTable }), ...but })
   // It is said now and taken up later, which is for the chair to remember.
   if (why) throw new NotDone(`not-now:${why}`)
@@ -384,6 +389,7 @@ export const addToAgenda = (held: Held, item: NewItem, after: string | undefined
     approvals: null,
     version: null,
     wordForWord: null,
+    heldTo: null,
     backOn: null,
     referral: null,
     asks: null,
@@ -459,11 +465,11 @@ const withCorrection = (held: Held, item: string, id: string, how: (one: Correct
   return withItem(held, item, { corrections: corrections.map((one) => (one.id === id ? how(one) : one)) })
 }
 /** The meeting would have it read otherwise than whoever said it did: that is what they agree to then, or vote on. */
-export const recorrect = (held: Held, item: string, id: string, { words, right, besides }: Pick<Correction, 'words' | 'right' | 'besides'>): Held =>
-  withCorrection(held, item, id, ({ end: _, right: __, besides: ___, ...one }) => {
+export const recorrect = (held: Held, item: string, id: string, { words, right, besides, read }: Pick<Correction, 'words' | 'right' | 'besides' | 'read'>): Held =>
+  withCorrection(held, item, id, ({ end: _, right: __, besides: ___, read: ____, ...one }) => {
     // What is so in the record by now is taken or turned down: anything else is a correction of its own.
     if (one.since) throw new NotDone('wrong')
-    return { ...one, ...(words === one.words ? {} : { words, wordsFirst: one.wordsFirst ?? one.words }), ...(right ? { right } : {}), ...(besides ? { besides } : {}) }
+    return { ...one, ...(words === one.words ? {} : { words, wordsFirst: one.wordsFirst ?? one.words }), ...(right ? { right } : {}), ...(besides ? { besides } : {}), ...(read ? { read } : {}) }
   })
 /** What becomes of one, each by itself; null where that is open again. `count` is of a vote on one that takes as many as what it changes. */
 export const settle = (held: Held, item: string, id: string, end: Corrected | null, how: Pick<Correction, 'count' | 'method'> = {}): Held => withCorrection(held, item, id, ({ end: _, count: __, method: ___, ...one }) => (end ? { ...one, end, ...how } : one))
@@ -473,16 +479,19 @@ export const openCorrections = ({ corrections }: Pick<Item, 'corrections'>): Cor
 export const bring = (held: Held, item: string, those: readonly Correction[]): Held => {
   const { corrections } = itemAt(held, item)
   // What was put right once more since they looked is settled as it says now.
-  const stay = corrections.filter(({ since, words }) => !since || those.some((one) => one.since === since && one.words === words))
+  const kept = corrections.filter(({ since, words }) => !since || those.some((one) => one.since === since && one.words === words))
+  // What was done before the meeting, and was put back since, is there to settle.
+  const stay = kept.map((one) => (one.isDone && those.find(({ id, isDone }) => id === one.id && !isDone)) || one)
   const isThere = ({ id, since }: Correction) => stay.some((one) => (since ? one.since === since : one.id === id))
   return withItem(held, item, { corrections: [...stay, ...those.filter((one) => !isThere(one))] })
 }
-/** They are approved: as they are, or as corrected. */
-export const approveMinutes = (held: Held, item: string): Held => {
+/** They are approved: as they are, or as corrected. `came` is what comes of all of that, by which of them it stands beside. */
+export const approveMinutes = (held: Held, item: string, came: ReadonlyMap<string, string> = new Map()): Held => {
   inSession(held)
-  if (itemAt(held, item).kind !== 'minutes') throw new NotDone('gone')
-  if (openCorrections(itemAt(held, item)).length > 0) throw new NotDone('corrections-open')
-  return withItem(held, item, { outcome: 'adopted' })
+  const { kind, corrections } = itemAt(held, item)
+  if (kind !== 'minutes') throw new NotDone('gone')
+  if (openCorrections({ corrections }).length > 0) throw new NotDone('corrections-open')
+  return withItem(held, item, { outcome: 'adopted', ...(came.size > 0 ? { corrections: corrections.map((one) => (came.has(one.id) ? { ...one, came: came.get(one.id)! } : one)) } : {}) })
 }
 
 /** What becomes of the meeting where something new is moved at it. */
@@ -572,7 +581,7 @@ export const putItem = (held: Held, id: string, { mover, moverName }: Pick<Moved
     // It was moved and seconded before, here or at the last meeting. A change to the bylaws that came up there without its notice is moved here for the first time.
     seconded: before?.seconded ?? (!item.bylaws && (item.fromOutcome === 'postponed' || item.fromOutcome === 'tabled' || (item.fromOutcome === 'referred' && item.fromCommittee === null))),
   }
-  const up = putOn(withMeeting(withItem(held, id, { outcome: null, ...(asks.wordForWord === undefined ? {} : { wordForWord: asks.wordForWord }), ...(asks.version === undefined ? {} : { version: asks.version }) }), { step: `item:${id}`, shown: null }), main)
+  const up = putOn(withMeeting(withItem(held, id, { outcome: null, ...(asks.wordForWord === undefined ? {} : { wordForWord: asks.wordForWord }), ...(asks.heldTo === undefined ? {} : { heldTo: asks.heldTo }), ...(asks.version === undefined ? {} : { version: asks.version }) }), { step: `item:${id}`, shown: null }), main)
   const other = before ? undefined : otherWordsOf(up, main)
   return other ? putOn(up, rowOf(up, { kind: 'amend', on: main.id, words: other.words, fromCommittee: other.committee }, 'pending', doing)) : up
 }
@@ -654,12 +663,18 @@ export const reportOn = (held: Held, id: string, until: string | null): Held => 
   return withMotion(held, id, { until })
 }
 
-/** What goes to committees is adopted as nobody objects, all of it at once: whoever asks for that needs no second. */
-export const noObjection = (held: Held, id: string, doing: Doing, asks: Asks = {}): Held => {
+/** What goes to committees is before the meeting, all of it at once, with the question whether anybody objects: whoever asks that needs no second. */
+export const askForAll = (held: Held, id: string, doing: Doing, asks: Asks): { up: Held; motion: HeldMotion } => {
   if (!itemAt(held, id).work) throw new NotDone('gone')
   const up = putItem(held, id, {}, doing, asks)
-  const motion = topOf(up.motions)!.id
-  return decide(putToVote(up, motion, 'consent'), motion, { adopted: true }, doing)
+  const { id: motion } = topOf(up.motions)!
+  const asked = putToVote(up, motion, 'consent')
+  return { up: asked, motion: topOf(asked.motions)! }
+}
+/** It is adopted as nobody objects. */
+export const noObjection = (held: Held, id: string, doing: Doing, asks: Asks = {}, comes: Pick<Decision, 'unmet' | 'takingPart'> = {}): Held => {
+  const { up, motion } = askForAll(held, id, doing, asks)
+  return decide(up, motion.id, { ...comes, adopted: true }, doing)
 }
 
 /** Somebody objects to some of them, or would talk about them: each is a motion of its own, right after what the others are still asked for at once, as any one member can ask (27:10). `was` is what was there as they said so. */
@@ -717,17 +732,16 @@ export const say = (held: Held, id: string, said: Partial<Pick<HeldMotion, 'titl
   })
 }
 
-/** What a motion takes as one that would change the documents, or as one that would not: with either it is another vote. */
-export type AsksEither = (isOfDocuments: boolean) => Asks
-const asked = (asks: Asks): Pick<HeldMotion, 'takes' | 'asks'> => ({ takes: asks.takes ?? null, asks: asks.asks ?? null })
+/** What it takes by the documents, once it is about something else, or others are there; and what that is for a vote that is under way. */
+export const takesNow = (held: Held, id: string, { takes = null, asks = null }: Pick<Asks, 'takes' | 'asks'>, needs?: Needs | null): Held => withMotion(held, id, { takes, asks, ...(needs === undefined ? {} : { needs }) })
 
 /** Whoever keeps the meeting says that it would change the bylaws, or that it does not after all: but for one that does by what it is tied to. */
-export const touchesBylaws = (held: Held, id: string, bylaws: boolean, asks: AsksEither = () => ({})): Held => {
+export const touchesBylaws = (held: Held, id: string, bylaws: boolean): Held => {
   const motion = pendingAt(held, id)
   if (!isMain(motion.kind)) throw new NotDone('gone')
   if (!bylaws && motion.isItems && isOfBylaws(tiesOf(itemAt(held, motion.item!)))) throw new NotDone('is-tied')
   // It is so at the next meeting too, where it comes up there.
-  return withMotion(motion.isItems ? withItem(held, motion.item, { bylaws }) : held, id, { bylaws, ...asked(asks(bylaws)) })
+  return withMotion(motion.isItems ? withItem(held, motion.item, { bylaws }) : held, id, { bylaws })
 }
 /** One of which it can still be said what it changes: not once they vote on it. */
 const stillToSay = (held: Held, item: string): { its: Item; motion: HeldMotion | undefined } => {
@@ -744,7 +758,7 @@ export const sayPeople = (held: Held, item: string, effect: Effect | null): Held
   return withItem(held, item, { effect })
 }
 /** What it changes once it is adopted, as somebody says while the meeting has it before them. */
-export const tieTo = (held: Held, item: string, how: (ties: readonly Tie[], filled: Item['filled']) => Tie[], asks: AsksEither = () => ({})): Held => {
+export const tieTo = (held: Held, item: string, how: (ties: readonly Tie[], filled: Item['filled']) => Tie[]): Held => {
   const { its, motion } = stillToSay(held, item)
   if (effectOf(its)) throw new NotDone('not-pending')
   const filled = motion?.filled ?? its.filled
@@ -753,7 +767,7 @@ export const tieTo = (held: Held, item: string, how: (ties: readonly Tie[], fill
   // What the secretary said of the bylaws stays, where this says nothing of them.
   const bylaws = before === after ? {} : { bylaws: after }
   const now = withItem(held, item, { changes, ...bylaws })
-  return motion ? withMotion(now, motion.id, before === after ? {} : { bylaws: after, ...asked(asks(after)) }) : now
+  return motion ? withMotion(now, motion.id, bylaws) : now
 }
 
 /** The chair lets it be voted on, though everybody has not had its words: why is written down with it. */
@@ -833,18 +847,18 @@ export const lacksOf = (motion: HeldMotion, { files, items }: Pick<Held, 'files'
 }
 
 /** The chair puts it to a vote. */
-export const putToVote = (held: Held, id: string, method: Method): Held => {
+export const putToVote = (held: Held, id: string, method: Method, needs: Needs | null = null): Held => {
   inSession(held)
   const motion = onTopAt(held, id)
   const lacks = lacksOf(motion, held)
   if (lacks) throw new NotDone(lacks)
   if (notSentOf(held, motion)) throw new NotDone('not-sent')
-  return withMeeting(withMotion(held, id, { state: 'voting', method }), { over: null, calling: null })
+  return withMeeting(withMotion(held, id, { state: 'voting', method, needs }), { over: null, calling: null })
 }
 /** It is talked about again. */
 export const stopVote = (held: Held, id: string): Held => {
   if (onTopAt(held, id).state !== 'voting') throw new NotDone('not-pending')
-  return { ...withMeeting(withMotion(held, id, { state: 'pending', method: null }), { calling: null }), votes: held.votes.filter(({ motion }) => motion !== id) }
+  return { ...withMeeting(withMotion(held, id, { state: 'pending', method: null, needs: null }), { calling: null }), votes: held.votes.filter(({ motion }) => motion !== id) }
 }
 
 /** What somebody answers as their name is called for a vote; null takes it back. */
@@ -860,6 +874,10 @@ export interface Decision {
   adopted: boolean
   /** Only where it was counted, and nobody was called by name. */
   count?: { for: number; against: number; /** Of a ballot: those with nothing on them. */ abstained?: number }
+  /** Of one that enough voted for: what the documents ask besides that isn't so, so that it doesn't count. */
+  unmet?: string[]
+  /** How many took part in it, where somebody has written down who is there. */
+  takingPart?: number | null
   /** What the chair said, where it was the chair's to decide. */
   ruling?: string | null
   /** What the documents ask of the motion that is before the meeting again by it. */
@@ -903,13 +921,14 @@ export const LATER = 'later'
 const dayIn = (until: string | null): string | null => (until && /^\d{4}-\d\d-\d\d$/.test(until) ? until : null)
 
 /** What an adopted motion does, or a lost one where that does something. */
-const does = (held: Held, motion: HeldMotion, adopted: boolean, asks: Asks | undefined, doing: Doing): Held => {
+const does = (held: Held, motion: HeldMotion, outcome: 'adopted' | 'lost' | 'not-yet', asks: Asks | undefined, doing: Doing): Held => {
   const { now, locale } = doing
+  const adopted = outcome === 'adopted'
   // It is before the meeting by that, and nobody's to report on any more.
   if (motion.kind === 'discharge-committee' && motion.item !== null && adopted) return putItem(withItem(held, motion.item, { fromCommittee: null }), motion.item, {}, doing, asks)
   const on = motion.on === null ? undefined : held.motions.find(({ id }) => id === motion.on)
   if (motion.kind === 'object-to-considering') return adopted ? held : dispose(held, 'dropped', { now })
-  if (isMain(motion.kind)) return became(held, motion, adopted ? 'adopted' : 'lost')
+  if (isMain(motion.kind)) return became(held, motion, outcome)
   if (!adopted) return held
   switch (motion.kind) {
     case 'amend': {
@@ -952,7 +971,7 @@ const does = (held: Held, motion: HeldMotion, adopted: boolean, asks: Asks | und
 /** It is before the meeting again, as if nobody had voted on it. */
 const takenUpAgain = (held: Held, motion: HeldMotion, now: Date): Held => {
   if (motion.state !== 'decided') return held
-  const again = withMotion(held, motion.id, { state: 'pending', outcome: null, wordsAdopted: null, decidedAt: null, method: null, for: null, against: null, abstained: null, isClosed: false, nth: nextNth(held), madeAt: now })
+  const again = withMotion(held, motion.id, { state: 'pending', outcome: null, unmet: null, wordsAdopted: null, decidedAt: null, method: null, needs: null, for: null, against: null, abstained: null, takingPart: null, isClosed: false, nth: nextNth(held), madeAt: now })
   const voted = { ...again, votes: again.votes.filter((one) => one.motion !== motion.id) }
   // More time for a committee is about something that is on the agenda, and nothing that is moved.
   const back = motion.kind === 'refer' && motion.recommends ? withItem(voted, motion.item, { outcome: null, backOn: null }) : voted
@@ -960,16 +979,21 @@ const takenUpAgain = (held: Held, motion: HeldMotion, now: Date): Held => {
 }
 
 /** What the chair says came of it is written down, and is done. */
-export const decide = (held: Held, id: string, { adopted, count, ruling = null, asks }: Decision, doing: Doing): Held => {
+export const decide = (held: Held, id: string, { adopted: hasVotes, count, unmet = [], takingPart = null, ruling = null, asks }: Decision, doing: Doing): Held => {
   inSession(held)
   const motion = onTopAt(held, id)
   if (notSentOf(held, motion)) throw new NotDone('not-sent')
   // By the vote that is on: what the chair decides, or anybody can have, has none.
   const method = motion.state === 'voting' ? motion.method : null
   const counted = countedAt(held, motion, method, count)
+  // Enough votes are not all that the documents ask of some.
+  const outcome = !hasVotes ? 'lost' : unmet.length > 0 && isMain(motion.kind) ? 'not-yet' : 'adopted'
+  const adopted = outcome === 'adopted'
   const decided = withMotion(held, id, {
     state: 'decided',
-    outcome: adopted ? 'adopted' : 'lost',
+    outcome,
+    unmet: outcome === 'not-yet' ? unmet : null,
+    // What everybody voted for is what the next meeting has, in the words it had then.
     wordsAdopted: adopted && isMain(motion.kind) ? asText(motion, doing.locale) || null : null,
     decidedAt: doing.now,
     method,
@@ -977,8 +1001,9 @@ export const decide = (held: Held, id: string, { adopted, count, ruling = null, 
     for: counted?.for ?? null,
     against: counted?.against ?? null,
     abstained: counted?.abstained ?? null,
+    takingPart: method === null ? null : takingPart,
   })
-  const done = does(decided, { ...motion, state: 'decided' }, adopted, asks, doing)
+  const done = does(decided, { ...motion, state: 'decided' }, outcome, asks, doing)
   if (done.meeting.state === 'adjourned' || done.meeting.over?.what === 'recess') return done
   return withMeeting(done, { over: { what: 'result', motion: id, until: new Date(doing.now.getTime() + SHOWN_MS).toISOString() }, calling: null })
 }

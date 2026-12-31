@@ -14,14 +14,15 @@ import { putOnAgenda } from '../on-agenda.ts'
 import { positionsOf, regularDayOf } from '../planning-rules.ts'
 import { workSays } from '../referrals/working.ts'
 import { isSame } from '../same.ts'
-import { candidates, files, items, meetings } from '../schema.ts'
+import { items, meetings } from '../schema.ts'
 import { SECTION } from '../section-names.ts'
 import type { Site } from '../site.ts'
-import { isLongUntil, nextRegular, wallAt } from '../times.ts'
+import { isLongUntil, isOfTurn, nextRegular, wallAt } from '../times.ts'
 import { askBringers } from './asking.ts'
 import { yearOf, type YearLine } from './business.ts'
 import type { Done, FromYear } from './kinds.ts'
 import { calledIn, planOf, type AMeeting, type Around, type OnIt, type Plan, type Wanted } from './planning.ts'
+import { isOpenToYear, touchedOf } from './touched.ts'
 
 /**
  * The year on the agendas of a body: whatever its documents have for each
@@ -33,9 +34,6 @@ import { calledIn, planOf, type AMeeting, type Around, type OnIt, type Plan, typ
 
 const LOCALE = DEFAULT_LANGUAGE
 const words = { locale: LOCALE } as const
-
-/** Whether what the documents have still changes what is on it. */
-export const isOpenToYear = ({ state, kind, noticeGoesAt }: Pick<Meeting, 'state' | 'kind' | 'noticeGoesAt'>): boolean => state === 'planned' && kind !== 'special' && noticeGoesAt === null
 
 /** Something was decided about it, or it was heard. */
 const isDealtWith = (outcome: Outcome | null): boolean => outcome === 'adopted' || outcome === 'lost' || outcome === 'done' || outcome === 'referred' || outcome === 'dropped'
@@ -70,18 +68,14 @@ const itsMeetings = async (database: Executor, tenant: string, body: string): Pr
   return (await database.select().from(meetings).where(and(eq(meetings.tenant, tenant), ne(meetings.kind, 'special'))).orderBy(asc(meetings.startsAt))).filter((one) => isSameBody(one.body, body) && one.startsAt > since)
 }
 
-/** What each of these says that the year brought, or that could be the same; and everything on those that are open. */
+/** What each of these says that the year brought, or that could be the same; and everything on those that are open, and on the ones before them. */
 const itsItems = async (database: Executor, tenant: string, all: readonly Meeting[]): Promise<OnIt[]> => {
   if (all.length === 0) return []
-  const open = all.filter(isOpenToYear).map(({ code }) => code)
-  const rows = await database.select().from(items).where(and(eq(items.tenant, tenant), inArray(items.meeting, all.map(({ code }) => code)), or(isNotNull(items.year), isNotNull(items.work), ...(open.length > 0 ? [inArray(items.meeting, open)] : []))))
-  const ids = rows.filter(({ year, meeting }) => year?.said && open.includes(meeting)).map(({ id }) => id)
-  const besides = ids.length === 0 ? [] : [...(await database.selectDistinct({ id: files.item }).from(files).where(and(eq(files.tenant, tenant), inArray(files.item, ids)))), ...(await database.selectDistinct({ id: candidates.election }).from(candidates).where(and(eq(candidates.tenant, tenant), inArray(candidates.election, ids))))]
-  const isTouched = (one: Item) => {
-    const { state, fromItem, title, motion, filled, about, report, changes, mover, moverName, draft, year } = one
-    return !year?.said || state !== 'on' || fromItem !== null || title !== year.said.title || motion !== year.said.motion || [filled, about, report, changes, mover, moverName, draft].some((has) => has !== null) || besides.some(({ id }) => id === one.id)
-  }
-  return rows.map((one) => ({ id: one.id, meeting: one.meeting, kind: one.kind, state: one.state, title: one.title, reporter: one.reporter, outcome: one.outcome, year: one.year, work: one.asks ? null : one.work, effect: one.effect, isTouched: isTouched(one) }))
+  const held = all.filter(({ state }) => state !== 'cancelled')
+  const whole = held.filter((one, nth) => isOpenToYear(one) || (held[nth + 1] && isOpenToYear(held[nth + 1]))).map(({ code }) => code)
+  const rows = await database.select().from(items).where(and(eq(items.tenant, tenant), inArray(items.meeting, all.map(({ code }) => code)), or(isNotNull(items.year), isNotNull(items.work), ...(whole.length > 0 ? [inArray(items.meeting, whole)] : []))))
+  const touched = await touchedOf(database, tenant, rows)
+  return rows.map(({ id, meeting, fromItem, goneByItself, kind, state, title, reporter, outcome, year, work, asks, effect }) => ({ id, meeting, fromItem, goneByItself, kind, state, title, reporter, outcome, year, work: asks ? null : work, effect, isTouched: touched.has(id) }))
 }
 
 /** What another body dealt with for the members between two moments, the first first. */
@@ -107,10 +101,12 @@ const approversOf = async (body: string, bodies: readonly Body[]): Promise<{ ref
 
 /** The regular day after another one. */
 const regularAfter = ({ regular, timeZone }: Known, day: string): string | undefined => (regular ? nextRegular(regular, { now: new Date(`${day}T12:00:00Z`), timeZone, last: day })?.day : undefined)
-/** The regular meetings that nobody has planned yet, as far ahead as a day, each by a code of its own. */
-const notPlanned = (known: Known, last: string, until: string): AMeeting[] => {
+/** The regular meetings to come that nobody has planned yet, as far ahead as a day, each by a code of its own: also before one that is planned already, as the yearly one can be long ahead. */
+const notPlanned = (known: Known, planned: readonly AMeeting[], until: string): AMeeting[] => {
+  const { regular, timeZone } = known
   const those: AMeeting[] = []
-  for (let day = regularAfter(known, last); day && day <= until; day = regularAfter(known, day)) those.push({ code: `on ${day}`, day, isOpen: true })
+  for (let day = regular && nextRegular(regular, { now: new Date(), timeZone })?.day; day && day <= until; day = regularAfter(known, day))
+    if (!planned.some((one) => isOfTurn(one.day, day!, regular!))) those.push({ code: `on ${day}`, day, isOpen: true })
   return those
 }
 
@@ -121,9 +117,9 @@ const planFor = async (database: Executor, site: Site, body: BodyRef, known: Kno
   const whole = await itsMeetings(database, tenant, body)
   const all = whole.filter(({ state }) => state !== 'cancelled')
   const planned = all.map((one): AMeeting => ({ code: one.code, day: dayOf(one, timeZone), isOpen: isOpenToYear(one) }))
-  const [today, latest] = [wallAt(new Date(), timeZone).day, planned.at(-1)?.day]
-  const ahead = until ? notPlanned(known, latest && latest > today ? latest : today, until) : []
-  const those = [...planned, ...ahead]
+  const ahead = until ? notPlanned(known, planned, until) : []
+  const those = [...planned, ...ahead].sort((one, other) => one.day.localeCompare(other.day))
+  const itself = new Map(all.map((one) => [one.code, one]))
   const last = those.at(-1)
   const next = last && regularAfter(known, last.day)
   // Who is up by then is known as it is planned.
@@ -133,7 +129,7 @@ const planFor = async (database: Executor, site: Site, body: BodyRef, known: Kno
   const by = await approversOf(body, bodies)
   for (const [nth, one] of those.entries()) {
     if (!one.isOpen) continue
-    const [before, it] = [all[nth - 1], all[nth]]
+    const [before, it] = [itself.get(those[nth - 1]?.code), itself.get(one.code)]
     if (before && it && body === MEMBERSHIP) between.push([one.code, { since: those[nth - 1].day, did: await doneFor(database, tenant, before.startsAt, it.startsAt, timeZone) }])
     const after = those[nth + 1]?.day ?? next
     if (by && after && isLongUntil(those[nth].day, after)) handed.push([one.code, by])
@@ -151,7 +147,7 @@ const isOther = (one: OnIt & { motion?: string | null }, to: Wanted): boolean =>
 
 /** What of a plan is not so already. */
 const toDo = ({ plans, there }: { plans: readonly Plan[]; there: ReadonlyMap<string, OnIt> }): Plan[] =>
-  plans.map((plan) => ({ ...plan, change: plan.change.filter(({ id, to }) => isOther(there.get(id)!, to)) })).filter(({ bring, change, drop, tie, work }) => bring.length + change.length + drop.length + tie.length > 0 || work)
+  plans.map((plan) => ({ ...plan, change: plan.change.filter(({ id, to }) => isOther(there.get(id)!, to)) })).filter(({ bring, change, drop, tie, work, besides }) => bring.length + change.length + drop.length + tie.length > 0 || work || besides)
 
 /** The accounts of whoever brings something: who holds the position, or heads the committee. */
 const whomOf = async (site: Site, refs: ReadonlySet<string>): Promise<Map<string, string[]>> => {
@@ -169,7 +165,7 @@ const whomOf = async (site: Site, refs: ReadonlySet<string>): Promise<Map<string
 
 const itsSection = ({ kind, year }: Wanted): RegExp => (kind === 'report' && (year.as === 'report' || year.as === 'between') ? SECTION.reports : SECTION.new)
 
-const carryOut = async (tx: Transaction, meeting: Meeting, { bring, change, drop, tie, work }: Plan, whom: ReadonlyMap<string, string[]>, timeZone: string): Promise<void> => {
+const carryOut = async (tx: Transaction, meeting: Meeting, { bring, change, drop, tie, work, besides = [] }: Plan, whom: ReadonlyMap<string, string[]>, timeZone: string): Promise<void> => {
   const { tenant, code, scheduledBy: by } = meeting
   const its = (id: string) => and(eq(items.tenant, tenant), eq(items.id, id))
   const brought: string[] = []
@@ -189,16 +185,16 @@ const carryOut = async (tx: Transaction, meeting: Meeting, { bring, change, drop
   const isLast = ({ year }: Wanted) => year.as === 'minutes'
   for (const one of bring) if (!isLast(one)) await put(one)
   const added = bring.map(calledIn)
-  if (work) {
-    const { on } = work
-    if (work.work.length === 0) await (on!.year?.said || on!.year?.off ? (on!.year?.off ? tx.update(items).set({ state: 'aside', work: [] }).where(its(on!.id)) : tx.delete(items).where(its(on!.id))) : undefined)
+  const works = [...besides, ...(work ? [work] : [])]
+  const known = new Set(works.flatMap(({ on }) => on?.work?.flatMap(({ tasks }) => tasks.map(({ id }) => id)) ?? []))
+  for (const { on, work } of works) {
+    if (work.length === 0) await (on!.year?.said || on!.year?.off ? (on!.year?.off ? tx.update(items).set({ state: 'aside', work: [] }).where(its(on!.id)) : tx.delete(items).where(its(on!.id))) : undefined)
     else {
-      const says = await workSays(work.work, LOCALE)
+      const says = await workSays(work, LOCALE)
       const year: FromYear = { routine: '', line: 'work', months: [], ...on?.year, as: 'task', said: { title: says.title, motion: says.motion } }
       if (on) await tx.update(items).set({ ...says, year }).where(its(on.id))
       else await putOnAgenda(tx, meeting, { kind: 'motion', about: null, mover: null, moverName: null, reporter: null, report: null, draft: null, minutesOf: null, fromCommittee: null, minutes: null, effect: null, fromItem: null, fromOutcome: null, ...says, year }, { section: SECTION.new, by })
-      const known = new Set(on?.work?.flatMap(({ tasks }) => tasks.map(({ id }) => id)))
-      added.push(...work.work.flatMap(({ tasks }) => tasks.filter(({ id }) => !known.has(id)).map(({ title }) => title)))
+      added.push(...work.flatMap(({ tasks }) => tasks.filter(({ id }) => !known.has(id)).map(({ title }) => title)))
     }
   }
   for (const one of bring) if (isLast(one)) await put(one)

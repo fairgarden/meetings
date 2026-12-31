@@ -1,17 +1,21 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { endedWith } from '@fairgarden/meetings/lib/carry-over'
 import type { Task } from '@fairgarden/meetings/lib/kinds'
 import { makeIt, type Press } from '@fairgarden/meetings/lib/live/deeds'
+import { endingOf } from '@fairgarden/meetings/lib/live/ending'
 import { topOf } from '@fairgarden/meetings/lib/live/held'
 import { screenAt } from '@fairgarden/meetings/lib/live/showing'
 import { draftOf } from '@fairgarden/meetings/lib/minutes/keeping'
 import { writtenMinutes } from '@fairgarden/meetings/lib/minutes/written'
-import { wholeMeeting, type Item } from '@fairgarden/meetings/lib/meetings'
-import { MONTHS, monthOn, wallAt } from '@fairgarden/meetings/lib/times'
+import { isLeft } from '@fairgarden/meetings/lib/decisions/left'
+import { decisionsIn } from '@fairgarden/meetings/lib/decisions/reading'
+import { meetingAt, previousOf, wholeMeeting, type Item } from '@fairgarden/meetings/lib/meetings'
+import { addDays, MONTHS, monthOn, wallAt } from '@fairgarden/meetings/lib/times'
 import type { Site } from '@fairgarden/meetings/lib/site'
-import { useMeetings, ZONE } from './helpers/meeting'
+import { election, useMeetings, ZONE } from './helpers/meeting'
 import { TENANT } from './helpers/neighbors'
 import { ana, ben } from './helpers/people'
-import { doingAt, toCome } from './helpers/referring'
+import { doingAt, inDays, toCome } from './helpers/referring'
 import { documents } from './helpers/season'
 import { MEETS, MEMBERS_YEAR } from './helpers/year'
 
@@ -20,7 +24,7 @@ import { MEETS, MEMBERS_YEAR } from './helpers/year'
 vi.mock('@fairgarden/meetings/lib/policy', async (load) => ({ ...(await load<object>()), askRules: async (...asked: Parameters<typeof import('./helpers/season').answer>) => (await import('./helpers/season')).answer(...asked) }))
 vi.mock('@fairgarden/meetings/lib/storage', () => ({ storage: async () => ({ upload: async () => undefined, download: async () => new Blob(), delete: async () => undefined }) }))
 
-const its = useMeetings()
+const its = useMeetings({ isThisMonth: true })
 const { siteOf, planned, inSession, now, acting } = its
 const { over, held, decided, put } = doingAt(its)
 let site: Site
@@ -67,16 +71,18 @@ describe('one of several things that go to committees', () => {
   }
   it('is a motion of its own as soon as somebody asks, and the others go without objection', async () => {
     const { one, id } = await atWork()
-    expect((await screen(one.code)).up).toMatchObject({ isAtOnce: true, work: [{ committee: 'Compost Committee' }, { committee: 'Tool Committee' }] })
+    expect((await screen(one.code)).up).toMatchObject({ isAtOnce: true, apart: null, work: [{ committee: 'Compost Committee' }, { committee: 'Tool Committee' }] })
     await one.press('by-itself', { item: id, task: taskAt(await by(one.code, 'Work for the committees'), 'Raking the leaves').id })
     const all = await itsItems(one.code)
     const alone = all.find(({ title }) => title === 'Raking the leaves')!
     expect(alone).toMatchObject({ kind: 'motion', work: [{ committee: 'Compost Committee', tasks: [{ title: 'Raking the leaves' }] }], year: { line: 'leaves', as: 'motion' } })
     expect(all.indexOf(alone)).toBeGreaterThan(all.findIndex((other) => other.id === id))
     expect(taskAt(all.find((other) => other.id === id)!, 'Raking the leaves')).toBeUndefined()
-    expect((await screen(one.code)).up).toMatchObject({ isAtOnce: true })
+    // Everybody reads what becomes of it, for as long as the others are asked for.
+    expect((await screen(one.code)).up).toMatchObject({ isAtOnce: true, apart: 'Voted on by itself, right after this: Raking the leaves.' })
 
     await one.press('no-objection', { item: id })
+    expect((await screen(one.code)).up).toMatchObject({ apart: null })
     await put(one, alone.id)
     await decided(one, false)
     await over(one)
@@ -105,6 +111,7 @@ describe('one of several things that go to committees', () => {
     const at = all.findIndex((other) => other.id === id)
     expect(all.slice(at + 1, at + 3).map(({ title }) => title).sort()).toEqual([...those].sort())
     expect(all[at].work).toMatchObject([{ committee: 'Tool Committee' }])
+    expect((await screen(one.code)).up!.apart).toMatch(/^Each voted on by itself, right after this: [RC]\w+ the .+ and [RC]\w+ the .+\.$/)
     const { motions } = await one.press('by-itself', { item: id, task: 'all' })
     expect(topOf(motions)).toMatchObject({ item: id, isItems: true })
   })
@@ -133,12 +140,19 @@ describe('before a long time without a meeting', () => {
   })
   it('others approve its minutes: at their next meeting, and with that they are approved', async () => {
     const one = await planned()
-    const theirs = await toCome(site, 'executive', ana, 14)
     const { id } = await by(one.code, 'The minutes of this meeting')
     await inSession(one)
     await put(one, id)
     await decided(one)
     await over(one)
+    // This app does it, so nothing of it is left to anybody else: not before they have a meeting, nor after.
+    const stands = async () => {
+      const [decision, ...more] = await decisionsIn(site, [(await meetingAt(TENANT, one.code))!], 'en')
+      return [decision.stands, decision.handed && [decision.handed.to, decision.handed.on], isLeft(decision), decision.archived?.because, more.length]
+    }
+    expect(await stands()).toEqual(['handed', ['the executive committee', null], false, undefined, 0])
+    const theirs = await toCome(site, 'executive', ana, 14)
+    expect(await stands()).toEqual(['handed', ['the executive committee', inDays(14)], false, undefined, 0])
     expect((await itsItems(theirs)).map(({ kind, minutesOf }) => [kind, minutesOf])).toEqual([['minutes', one.code]])
     const after = await toCome(site, 'membership', ben, 40)
     const kinds = async () => (await itsItems(after)).map(({ kind }) => kind)
@@ -149,8 +163,41 @@ describe('before a long time without a meeting', () => {
     await meeting.press('step', { step: `item:${item}` })
     await meeting.press('approve-minutes', { item })
     expect(await approvedBy()).toEqual([theirs])
+    expect(await stands()).toEqual(['done', null, false, 'done', 0])
     await over(meeting)
     expect(await kinds()).not.toContain('minutes')
+  })
+  // The next one in five months, as the documents have it or planned already; and one in between.
+  it.each([
+    ['as the documents have it', null, true],
+    ['that is planned already', 160, true],
+    ['that is sooner', 40, false],
+  ] as const)('whoever ends it is told before what becomes of each thing that is left, by the next one %s', async (_, days, isFar) => {
+    const one = await planned({ title: 'The gate', motion: 'the gate be painted.' }, election({ id: 'director', title: 'Director' }), { kind: 'report', reporter: 'Treasurer' })
+    // And something that a committee is at, for the members.
+    await its.database.pool.query("insert into meetings_items (tenant, meeting, id, position, kind, title, reporter, from_committee, asked_by, tasks) values ($1, $2, gen_random_uuid(), 900, 'report', null, 'Tool Committee', 'Tool Committee', 'ben', $3)", [TENANT, one.code, JSON.stringify([{ id: 'a', title: 'Sharpening the shears', due: null }])])
+    const planAhead = () => toCome(site, 'membership', ben, days ?? 160)
+    const soon = days === null ? undefined : await planAhead()
+    await inSession(one)
+    const { farNext, left } = await endingOf(site, await now(one.code))
+    expect(farNext !== undefined).toBe(isFar)
+    const called = ({ title, effect, reporter }: Item) => title ?? (effect?.what === 'office' ? effect.position.title : reporter)
+    const by = (which: string) => left.filter(({ to }) => to === which).map(({ item }) => called(item)).sort()
+    const comes = ['Tool Committee', 'Treasurer']
+    const ends = ['Director', 'The gate', 'The group photo', 'Work for the committees']
+    expect([by('next'), by('ends'), by('minutes')]).toEqual(isFar ? [comes, ends, ['The minutes of this meeting']] : [[...comes, ...ends].sort(), [], []])
+
+    await over(one)
+    const next = soon ?? (await planAhead())
+    // The next one has a motion of that kind too, about its own minutes.
+    const there = (await itsItems(next)).filter(({ year }) => year?.as !== 'minutes')
+    const { meeting } = (await wholeMeeting(TENANT, next))!
+    const ended = endedWith(await previousOf(TENANT, meeting), wallAt(meeting.startsAt, ZONE).day)
+    for (const { item, to } of left) {
+      expect(there.some((other) => called(other) === called(item)), `${called(item)} is on the next agenda`).toBe(to === 'next')
+      expect(ended.some(({ id }) => id === item.id), `${called(item)} is offered there`).toBe(to === 'ends')
+    }
+    expect(there.filter(({ kind }) => kind === 'minutes').map(({ minutesOf }) => minutesOf)).toEqual([one.code])
   })
   it('what there is to talk about is in the minutes as that', async () => {
     const one = await planned()

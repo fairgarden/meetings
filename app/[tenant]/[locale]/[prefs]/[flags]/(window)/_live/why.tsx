@@ -7,6 +7,7 @@ import { Locale } from '../_locales'
 export const WHY: Record<WhyNotNow, ReactNode> = {
   'words-stand': <Locale.WhyWordsStand />,
   'no-quorum': <Locale.WhyNoQuorum />,
+  'never-enough': <Locale.WhyNeverEnough />,
   'something-pending': <Locale.WhySomethingPending />,
   'nothing-pending': <Locale.WhyNothingPending />,
   outranked: <Locale.WhyOutranked />,
@@ -27,6 +28,7 @@ export const WHY: Record<WhyNotNow, ReactNode> = {
 export const WHY_TEXT: Record<WhyNotNow, { text: () => Promise<string> }> = {
   'words-stand': Locale.WhyWordsStand,
   'no-quorum': Locale.WhyNoQuorum,
+  'never-enough': Locale.WhyNeverEnough,
   'something-pending': Locale.WhySomethingPending,
   'nothing-pending': Locale.WhyNothingPending,
   outranked: Locale.WhyOutranked,

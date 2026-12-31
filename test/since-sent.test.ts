@@ -49,14 +49,14 @@ describe('what was put right after everybody was sent the draft', () => {
     const its = await sent()
     await right(its, LOST)
     const next = await approving(its.code)
-    expect(await next.corrections()).toMatchObject([{ about: its.motion, words: 'It was lost, and not adopted. There were 1 for and 4 against, and not 4 for and 1 against.', by: [{ account: 'ben', name: 'Ben O.' }], why: 'The two were mixed up.', since: `motion:${its.motion}` }])
+    expect(await next.corrections()).toMatchObject([{ about: its.motion, words: 'There were 1 for and 4 against, and not 4 for and 1 against.', by: [{ account: 'ben', name: 'Ben O.' }], why: 'The two were mixed up.', since: `motion:${its.motion}` }])
     await expect(next.press('approve-minutes', { item: next.item })).rejects.toThrow('corrections-open')
     // Nobody makes it say something else, or lets it disappear.
     const [{ id }] = await next.corrections()
     await expect(next.press('recorrect', { item: next.item, which: id, correction: 'Nothing.' })).rejects.toThrow('wrong')
     await expect(next.press('uncorrect', { item: next.item, which: id })).rejects.toThrow('wrong')
     await next.approve()
-    expect(await both(its)).toEqual({ minutes: ['lost', 1, 4], record: ['lost', 1, 4], corrections: [['It was lost, and not adopted. There were 1 for and 4 against, and not 4 for and 1 against.', 'agreed']] })
+    expect(await both(its)).toEqual({ minutes: ['lost', 1, 4], record: ['lost', 1, 4], corrections: [['There were 1 for and 4 against, and not 4 for and 1 against. It was lost, and not adopted.', 'agreed']] })
   })
 
   it('is again as it was sent where the meeting turns it down, until that is taken back', async () => {
@@ -121,8 +121,8 @@ describe('what was put right after everybody was sent the draft', () => {
   it('is said on the agenda before the meeting', async () => {
     const its = await sent()
     await right(its, LOST)
-    const said = await suggestedOn(TENANT, [{ id: 'one', kind: 'minutes', state: 'on', outcome: null, minutesOf: its.code }], 'en')
-    expect(said.get(its.code)).toEqual(['Put right after the draft was sent, as Ben O. said: It was lost, and not adopted. There were 1 for and 4 against, and not 4 for and 1 against. The next meeting says whether that is so. Why: The two were mixed up.'])
+    const said = await suggestedOn(siteOf(), [{ id: 'one', kind: 'minutes', state: 'on', outcome: null, minutesOf: its.code }], 'en')
+    expect(said.get(its.code)).toEqual(['Put right after the draft was sent, as Ben O. said: There were 1 for and 4 against, and not 4 for and 1 against. It was lost, and not adopted. The next meeting says whether that is so. Why: The two were mixed up.'])
   })
 
   it('is said at the meeting, once that is open', async () => {

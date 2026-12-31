@@ -8,6 +8,7 @@ import { useText } from '@fairgarden/localization/locale'
 import { Locale as LocalePages } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/_locales'
 import { isOnlyAVote, type Screen } from '@fairgarden/meetings/lib/live/screen-shape'
 import { Window } from '@fairgarden/meetings/lib/ui/Window'
+import { useAnewOnceBack, WhileTheirs, WhyGone } from '../../../_live/Gone'
 import { News } from '../../../_live/News'
 import { Shown } from '../../../_live/Shown'
 import { useShown, useWhileItLasts } from '../../../_live/useShown'
@@ -23,9 +24,11 @@ const SPREAD_MS = 1_200
  * is what there is for them to do, always over it. Whoever has yet to vote on the
  * device that goes round `awaits` a vote: any that comes in can be theirs.
  */
-export function LiveFrame({ first, path, over, awaits = false, isShown = true, children }: { first: Screen; path: string; over?: ReactNode; awaits?: boolean; /** With what is on the screen. */ isShown?: boolean; children?: ReactNode }) {
+export function LiveFrame({ first, path, page, over, awaits = false, isShown = true, children }: { first: Screen; path: string; /** This one, to come back to. */ page: string; over?: ReactNode; awaits?: boolean; /** With what is on the screen. */ isShown?: boolean; children?: ReactNode }) {
   const router = useRouter()
   const showing = useShown(first, path, { speaks: true })
+  const { gone } = showing
+  useAnewOnceBack(gone)
   const screen = useWhileItLasts(showing)
   const { revision } = showing.screen
   const drawn = useRef(first.revision)
@@ -49,15 +52,18 @@ export function LiveFrame({ first, path, over, awaits = false, isShown = true, c
     <ToastProvider label={useText(LocalePages.Notifications)} closeLabel={<LocalePages.Close />} statusLabels={{ info: <LocalePages.StatusInformation />, success: <LocalePages.StatusSuccess />, warning: <LocalePages.StatusWarning />, danger: <LocalePages.StatusError /> }}>
       <Window width="text">
         <div className={styles.live}>
-          {over}
-          {showing.isReached ? null : <Alert status="warning" statusLabel={<LocalePages.StatusWarning />} title={<Locale.NotReached />} />}
-          {isShown ? (
-            <section className={styles.now}>
-              <News screen={screen} />
-              <Shown screen={screen} listed />
-            </section>
-          ) : null}
-          {children}
+          {gone ? <WhyGone gone={gone} page={page} isTypedOn={!isShown} /> : null}
+          <WhileTheirs gone={gone}>
+            {over}
+            {showing.isReached ? null : <Alert status="warning" statusLabel={<LocalePages.StatusWarning />} title={<Locale.NotReached />} />}
+            {isShown ? (
+              <section className={styles.now}>
+                <News screen={screen} />
+                <Shown screen={screen} listed />
+              </section>
+            ) : null}
+            {children}
+          </WhileTheirs>
         </div>
       </Window>
     </ToastProvider>

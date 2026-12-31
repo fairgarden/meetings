@@ -17,15 +17,16 @@ import { MovingContext } from './moving'
 import { ContentsSkeleton, hasContents, hasSkeleton, PageSkeleton } from './PageSkeleton'
 import styles from './bar.module.css'
 
-/** The meetings to come, and under them what is there of the ones that are over, what they go by, and for some where they are held, and what a motion can be made from. */
-const useNavigation = ({ places, templates }: { places: boolean; templates: boolean }): SidebarNavItem[] => {
+/** The meetings to come, and under them what is there of the ones that are over, what they go by, and for some what the year has, where they are held, and what a motion can be made from. */
+const useNavigation = ({ year, places, templates }: { year: boolean; places: boolean; templates: boolean }): SidebarNavItem[] => {
+  const ahead = { title: useText(Locale.YearAhead), href: '/year' }
   const where = { title: useText(Locale.Places), href: '/places' }
   const from = { title: useText(Locale.Templates), href: '/templates' }
   return [
     {
       title: useText(Locale.Meetings),
       href: '/',
-      items: [{ title: useText(Locale.PastMeetings), href: '/past' }, { title: useText(Locale.Decisions), href: '/decisions' }, ...(places ? [where] : []), ...(templates ? [from] : []), { title: useText(Locale.OurRules), href: '/policy' }],
+      items: [...(year ? [ahead] : []), { title: useText(Locale.PastMeetings), href: '/past' }, { title: useText(Locale.Decisions), href: '/decisions' }, ...(places ? [where] : []), ...(templates ? [from] : []), { title: useText(Locale.OurRules), href: '/policy' }],
     },
   ]
 }
@@ -49,6 +50,7 @@ export function Frame({
   brand,
   account,
   member,
+  year,
   places,
   templates,
   contents,
@@ -59,6 +61,8 @@ export function Frame({
   account: AccountLinks | null
   /** Whether whoever is signed in is a member, whom the pages are for. */
   member: boolean
+  /** Whether the year ahead is for them. */
+  year: boolean
   /** Whether the list of places is for them. */
   places: boolean
   /** The same of the templates. */
@@ -70,7 +74,7 @@ export function Frame({
   // From the route, not the address: a rewrite makes those two, and only the
   // browser knows the second.
   const page = `/${(useSelectedLayoutSegments() ?? []).join('/')}`
-  const navigation = useNavigation({ places, templates })
+  const navigation = useNavigation({ year, places, templates })
   const router = useRouter()
   const toHref = useHref()
   const [moving, startMoving] = useTransition()

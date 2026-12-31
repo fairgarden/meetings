@@ -5,6 +5,7 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import pg from 'pg'
 import { afterAll, beforeAll } from 'vitest'
 import { declaredMigrations, migrate } from '@fairgarden/distribution/migrations'
+import { aheadBy } from './clock.ts'
 
 export const ROOT = path.resolve(import.meta.dirname, '..', '..')
 
@@ -38,10 +39,20 @@ export const useDatabase = ({ migrated = true } = {}) => {
     await client.query(said).finally(() => client.end())
   }
 
+  /** A server goes by a clock of its own, and an embedded one by this process's: what asks it for the time is given the test's. */
+  const setClock = async (url: string) => {
+    if (aheadBy() === 0) return
+    const client = new pg.Client({ connectionString: url })
+    await client.connect()
+    const told = ['now', 'clock_timestamp'].map((which) => `create function public.${which}() returns timestamptz language sql as $$ select pg_catalog.${which}() + interval '${aheadBy()} milliseconds' $$;`)
+    await client.query(`${told.join('\n')} alter database ${name} set search_path = public, pg_catalog`).finally(() => client.end())
+  }
+
   beforeAll(async () => {
     if (SERVER) {
       await onServer(`create database ${name}`)
       database.url = Object.assign(new URL(SERVER), { pathname: `/${name}` }).href
+      await setClock(database.url)
     } else {
       pglite = await PGlite.create()
       server = new PGLiteSocketServer({ db: pglite, port: 0, host: '127.0.0.1', maxConnections: 8 })
@@ -72,18 +83,27 @@ export const useDatabase = ({ migrated = true } = {}) => {
   return database
 }
 
-/** How long one takes at the most to have read all that it goes by, and to wait for the meeting's row. */
-const READ_MS = 400
-/** Have all of these begin while somebody else has the meeting's row: each has read it by then, and they go on in this order. */
+/** How many in this database wait for what somebody else has. */
+const WAITING = `select count(distinct locks.pid)::int as many from pg_locks locks join pg_stat_activity theirs using (pid) where not locks.granted and theirs.datname = current_database()`
+/** Have all of these begin while somebody else has the meeting's row: each has read all that it goes by and waits for that row before the next begins, and they go on in this order. */
 export const atOnce = async <Came>({ pool }: TestDatabase, code: string, those: readonly (() => Promise<Came>)[]): Promise<Came[]> => {
   const client = await pool.connect()
   const all: Promise<Came>[] = []
+  let over = 0
+  const isOver = () => void (over += 1)
+  const areWaiting = async () => {
+    // Who is connected is only looked up once in a transaction, unless that is let go of.
+    await client.query('select pg_stat_clear_snapshot()')
+    return (await client.query(WAITING)).rows[0].many + over >= all.length
+  }
   try {
     await client.query('begin')
     await client.query('select 1 from meetings_meetings where code = $1 for update', [code])
     for (const one of those) {
-      all.push(one())
-      await new Promise((resolve) => setTimeout(resolve, READ_MS))
+      const its = one()
+      its.then(isOver, isOver)
+      all.push(its)
+      while (!(await areWaiting())) await new Promise((resolve) => setTimeout(resolve, 10))
     }
     await client.query('commit')
   } finally {

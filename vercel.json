@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "schedules": {
-    "meetings-due": { "schedule": "*/5 * * * *", "path": "/api/webhooks/due" }
+    "meetings-due": { "schedule": "*/30 * * * *", "path": "/api/webhooks/due" }
   },
   "installCommand": "if [ -f ../../turbo.json ]; then cd ../..; fi && pnpm install --frozen-lockfile",
   "buildCommand": "if [ -f ../../turbo.json ]; then cd ../.. && pnpm dist env check --build --cwd apps/meetings && pnpm exec turbo run build --filter=./apps/meetings && pnpm --filter=./apps/meetings run migrate; else pnpm check-env && pnpm build && pnpm migrate; fi"

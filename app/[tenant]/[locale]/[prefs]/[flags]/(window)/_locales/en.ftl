@@ -41,9 +41,26 @@ has-motion = with a motion
 
 # The page that is shown in the room.
 the-screen = The screen
+open-screen = Open the Screen
 full-screen = Full Screen
 # What is here may be old: the server does not answer.
 not-reached = There is no connection just now, so what is here may be old.
+# In place of any page of a meeting that is being held, where the server could not make it: under what says so.
+trouble-held = If that doesn’t help, go on with the meeting without this page. Whoever keeps it writes down by hand each motion, who made it, and how the vote came out, and puts that in here later.
+# Beside the button that loads the page again: the way out of this window.
+trouble-to-meeting = To the Meeting’s Page
+# Somebody signed out while a page of the meeting was open: nothing else is on it then.
+signed-out = You’re signed out.
+signed-out-note = This page stopped following the meeting. Sign in again to come back to it.
+# The same of a page that something can be typed on.
+signed-out-typed = Nothing is saved from this page now. Sign in again in a new tab, then come back here. What you wrote is still here.
+# They were taken off the list of the meeting, or it is not there any more.
+not-theirs = This meeting isn’t open to you any more.
+not-theirs-note = If you think that’s wrong, ask the secretary.
+# The same two on the screen in the room, where nobody in particular is signed in: as large as anything else there.
+screen-stopped = This screen has stopped
+screen-signed-out = It was opened by somebody who is signed out now. Sign in on this device to go on.
+screen-not-theirs = The meeting isn’t open any more to whoever opened it. Open the screen again from the meeting’s own page.
 
 ## What everybody is asked, once the meeting is called to order
 
@@ -75,6 +92,13 @@ quorum-not-there = There are too few of us to decide anything.
 quorum-officers = { $count ->
     [one] At least 1 of them has to be an officer.
    *[other] At least { $count } of them have to be officers.
+  }
+# Of the members’ meetings.
+# Variables:
+#   $count (Number) - How many of them have to be on the executive committee.
+quorum-executive = { $count ->
+    [one] At least 1 of them has to be on the executive committee.
+   *[other] At least { $count } of them have to be on the executive committee.
   }
 
 ## What is moved, in plain words and then in the book’s
@@ -158,6 +182,71 @@ takes-considered = We take it up, unless at least twice as many are against that
 takes-unless-set-aside = We go back to the agenda, unless at least twice as many would rather not.
 takes-demand = One person asking is enough.
 takes-chair = The chair decides.
+# How many votes that is, with everybody who is there voting.
+# Variables:
+#   $votes (Number) - The fewest for it.
+#   $of (Number) - How many of those who have a vote are there.
+needs-votes = If all { $of } of us vote, that is { $votes } or more for it.
+# The same where it doesn't go by how many vote, after what the documents ask for.
+# Variables:
+#   $votes (Number) - The fewest for it.
+needs-always = That is { $votes } or more for it, however many of us vote.
+# What it takes and how many votes that is, where it goes by how many members there are in all.
+# Variables:
+#   $share (String) - What share of them.
+#   $all (Number) - How many there are.
+#   $votes (Number) - The fewest for it.
+needs-of-members = { $share ->
+    [more-than-half] More than half of all { $all } members have to vote for it: { $votes } or more.
+    [half] At least half of all { $all } members have to vote for it: { $votes } or more.
+    [two-thirds] At least two-thirds of all { $all } members have to vote for it: { $votes } or more.
+    [three-quarters] At least three-quarters of all { $all } members have to vote for it: { $votes } or more.
+   *[everybody] All { $all } members have to vote for it.
+  }
+# The same by whoever has a vote there, whether they are here or not.
+# Variables:
+#   $share (String) - What share of them.
+#   $all (Number) - How many there are.
+#   $votes (Number) - The fewest for it.
+needs-of-voters = { $share ->
+    [more-than-half] More than half of all { $all } who have a vote, here or not, have to vote for it: { $votes } or more.
+    [half] At least half of all { $all } who have a vote, here or not, have to vote for it: { $votes } or more.
+    [two-thirds] At least two-thirds of all { $all } who have a vote, here or not, have to vote for it: { $votes } or more.
+    [three-quarters] At least three-quarters of all { $all } who have a vote, here or not, have to vote for it: { $votes } or more.
+   *[everybody] All { $all } who have a vote have to vote for it.
+  }
+# The same by the seats of a board, of which some can be empty.
+# Variables:
+#   $share (String) - What share of them.
+#   $all (Number) - How many there are.
+#   $votes (Number) - The fewest for it.
+needs-of-seats = { $share ->
+    [more-than-half] It takes the votes of more than half of all { $all } seats on the board, also counting the empty ones: { $votes } or more.
+    [half] It takes the votes of at least half of all { $all } seats on the board, also counting the empty ones: { $votes } or more.
+    [two-thirds] It takes the votes of at least two-thirds of all { $all } seats on the board, also counting the empty ones: { $votes } or more.
+    [three-quarters] It takes the votes of at least three-quarters of all { $all } seats on the board, also counting the empty ones: { $votes } or more.
+   *[everybody] It takes a vote for it from each of all { $all } seats on the board.
+  }
+# The same by whoever is here, whether they vote or not.
+# Variables:
+#   $share (String) - What share of them.
+#   $all (Number) - How many there are.
+#   $votes (Number) - The fewest for it.
+needs-of-here = { $share ->
+    [more-than-half] More than half of the { $all } of us who are here have to vote for it: { $votes } or more.
+    [half] At least half of the { $all } of us who are here have to vote for it: { $votes } or more.
+    [two-thirds] At least two-thirds of the { $all } of us who are here have to vote for it: { $votes } or more.
+    [three-quarters] At least three-quarters of the { $all } of us who are here have to vote for it: { $votes } or more.
+   *[everybody] All { $all } of us who are here have to vote for it.
+  }
+# The same by itself, beside the words that change.
+# Variables:
+#   $votes (Number)
+#   $of (Number)
+needs-alone = It takes { $votes } or more for it, if all { $of } of us vote.
+# Variables:
+#   $of (Number)
+needs-more-of-us = With only { $of } of us here, it can’t be adopted, however we vote.
 # Of a question.
 takes-question = Ask the chair. Whoever is speaking may take it now or at the end.
 # Variables:
@@ -305,6 +394,10 @@ means-not-amended = The words stay as they are.
 means-goes-on = We go on with it.
 means-postponed = It is on the agenda of the next meeting.
 means-votes-next = We vote on it now.
+# Under a motion that enough voted for before that could count, and over what the documents ask besides.
+means-not-yet = Nothing changes by it so far. It is on the agenda of the next meeting.
+# Before anybody votes, over the same.
+not-yet = A vote on it doesn’t count yet
 
 ## A break
 
@@ -383,9 +476,21 @@ which-tabled = What is taken up again?
 nothing-set-aside = Nothing was set aside
 other-words = What there is to say about it
 
+## Writing a motion, for whoever keeps the meeting and for anybody else
+
+about-meeting = About how the meeting goes
+can-be-now = It can be moved now.
+needs-motion = Write what should be done.
+needs-new-words = Write how it would read.
+not-minutes = Write a number of minutes, up to 240.
+needs-which = Pick one.
+too-early = The meeting has not begun.
+
 ## Why something can’t be moved now
 
 why-no-quorum = Too few people are here.
+# Our documents ask for more people than there are, or for something that isn’t so with all of them.
+why-never-enough = Nothing can be decided at this meeting, even with all of us here.
 why-something-pending = Another motion is being decided.
 why-nothing-pending = Nothing is before the meeting that it could be about.
 why-outranked = What is before the meeting goes first.
@@ -407,6 +512,3 @@ why-is-work = This is a list of work, and each thing on it goes to its committee
 
 no-such-meeting = There is no such meeting
 no-such-meeting-note = Look at the code again: it is on the notice, and on the screen in the room.
-
-## What the minutes should say, as it is put in at the meeting that approves them
-

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { MeetingToldOf } from '../amendments.ts'
+import { Matters, type MeetingToldOf } from '../amendments.ts'
 import { ask } from '../asking.ts'
 import type { Method } from '../order/votes.ts'
 import type { Site } from '../site.ts'
@@ -30,6 +30,7 @@ const Listed = z.object({
     choices: z.array(z.object({ id: z.string().min(1), label: Words })).nullish(),
     bylaws: z.boolean().default(false),
     wordForWord: z.boolean().default(false),
+    heldTo: Matters,
     least: z.number().nullish().catch(null),
     most: z.number().nullish().catch(null),
     whole: z.boolean().nullish().catch(null),
@@ -45,8 +46,8 @@ export const settingsOf = async (site: Site): Promise<Setting[]> =>
     const read = Listed.safeParse(one)
     if (!read.success) return []
     const { metadata, status } = read.data
-    const { title, label, type, value, unit, choices, bylaws, wordForWord, least, most, whole, url } = status
-    const takes = { ...(wordForWord ? { wordForWord } : {}), ...(typeof least === 'number' ? { least } : {}), ...(typeof most === 'number' ? { most } : {}), ...(whole ? { whole } : {}) }
+    const { title, label, type, value, unit, choices, bylaws, wordForWord, heldTo, least, most, whole, url } = status
+    const takes = { ...(wordForWord ? { wordForWord } : {}), ...(heldTo ? { heldTo } : {}), ...(typeof least === 'number' ? { least } : {}), ...(typeof most === 'number' ? { most } : {}), ...(whole ? { whole } : {}) }
     return [{ name: metadata.name, title, label, type, value, bylaws, ...takes, ...(unit ? { unit } : {}), ...(choices ? { choices } : {}), ...(url ? { url } : {}) }]
   })
 

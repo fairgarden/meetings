@@ -1,0 +1,21 @@
+/* Each name with what they answered next to it: one under the other on a phone, and in as many columns as there is room for. */
+.roll {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--size-px-2) var(--size-px-7);
+  align-items: center;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-px-3);
+}
+
+.group p {
+  margin: 0;
+}
+
+.note {
+  color: var(--role-muted);
+}

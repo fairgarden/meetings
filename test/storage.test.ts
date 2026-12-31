@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { connect, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -47,6 +47,30 @@ describe('storage', () => {
   it('is an S3 of its own in development, with nothing to set up', async () => {
     await roundTrip()
     expect((await freshStorage()).describeStorage()).toContain('embedded')
+  })
+
+  /** It is to be on this port from now on, and nothing is served from here yet. */
+  const onPort = (port: number) => {
+    delete (globalThis as Record<symbol, unknown>)[Symbol.for('@fairgarden/meetings/s3')]
+    vi.stubEnv('FG_MEETINGS_EMBEDDED_S3_PORT', String(port))
+  }
+
+  it('waits for its port where a connection to somewhere else has it for a moment', async () => {
+    const socket = connect(Number(new URL(await serving(createServer())).port), '127.0.0.1')
+    await new Promise((resolve) => socket.once('connect', resolve))
+    onPort(socket.localPort!)
+    setTimeout(() => socket.resetAndDestroy(), 400)
+    await roundTrip()
+  })
+
+  it('is served from here once the process that did so before is gone', async () => {
+    const { storage } = await freshStorage()
+    const other = s3Server(path.join(process.env.FG_MEETINGS_DATA_DIR!, 's3'))
+    onPort(Number(new URL(await serving(other)).port))
+    await (await storage()).upload('meetings/acme.org/files/theirs.svg', Buffer.from('<svg/>'), { contentType: 'image/svg+xml' })
+    other.closeAllConnections()
+    await new Promise((resolve) => other.close(resolve))
+    expect(await (await (await storage()).download('meetings/acme.org/files/theirs.svg')).text()).toBe('<svg/>')
   })
 
   it('is any S3 it is pointed at, signed for', async () => {

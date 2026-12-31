@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { STANDARDS, type Question } from '@fairgarden/meetings/lib/standards'
 import { useDatabase } from './helpers/database'
 import { organization } from './helpers/organization'
 
@@ -70,8 +71,8 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('where no document says anything', () => {
   it('that is the answer, to every question there is', async () => {
-    const { ask, STANDARDS } = await load()
-    for (const question of Object.keys(STANDARDS) as (keyof typeof STANDARDS)[]) expect(await ask(question, {}), question).toEqual({ answered: false })
+    const { ask } = await load()
+    for (const question of Object.keys(STANDARDS) as Question[]) expect(await ask(question, {}), question).toEqual({ answered: false })
     expect(await decisions()).toEqual([])
   })
 

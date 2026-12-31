@@ -41,15 +41,16 @@ describe('an agenda that is begun', () => {
     expect(await titles(code)).toEqual(['The annual budget', 'Work for the Compost Committee'])
     const [budget, work] = await byYear(code)
     expect(budget).toMatchObject({ kind: 'motion', motion: 'the annual budget be adopted as presented.', mover: null, year: { from: { ref: 'position:treasurer', name: 'Treasurer' }, months: [monthOf(3)], policy: { title: 'The garden’s year' } } })
-    expect(work.work).toMatchObject([{ committee: 'Compost Committee', tasks: [{ title: 'Cleaning the shed', due: { month: monthOf(4) } }] }])
-    expect(await did(code, 'year-brought')).toEqual([{ by: '', detail: { titles: ['The annual budget', 'Cleaning the shed'] } }])
+    // Nobody was asked before to do what is for March.
+    expect(work.work).toMatchObject([{ committee: 'Compost Committee', tasks: [{ title: 'Ordering the plants', due: { month: monthOf(3) } }, { title: 'Cleaning the shed', due: { month: monthOf(4) } }] }])
+    expect(await did(code, 'year-brought')).toEqual([{ by: '', detail: { titles: ['The annual budget', 'Ordering the plants', 'Cleaning the shed'] } }])
   })
   it('puts a report where the reports are, and something that is asked for later before the work', async () => {
     const code = await schedule(mondayOf(5))
     const { id } = await addItem(siteOf(), code, ben, { ...BLANK, title: 'The gate', motion: 'the gate be painted' })
     const whole = (await wholeMeeting(TENANT, code))!
     const line = [...whole.sections.map(({ name, position }) => ({ name, position })), ...whole.items.map(({ title, id, position }) => ({ name: title ?? id, position }))].sort((one, other) => one.position - other.position).map(({ name }) => name)
-    expect(line).toEqual(['Minutes', 'Reports', 'The treasurer’s report', 'Unfinished business', 'New business', 'The gate'])
+    expect(line).toEqual(['Minutes', 'Reports', 'The treasurer’s report', 'Unfinished business', 'New business', 'The gate', 'Work for the Compost Committee'])
     expect(whole.items.some((one) => one.id === id)).toBe(true)
   })
   it('is as it always was where the documents can’t be read, say nothing, or it is a special one', async () => {
@@ -73,7 +74,7 @@ describe('an agenda that is opened again', () => {
   })
   it('goes with the documents until everybody is told of it, and no longer', async () => {
     const code = await schedule(mondayOf(3))
-    documents.year = () => ({ terms: { business: MEMBERS_YEAR.map((one) => (one.id === 'budget' ? { ...one, title: 'Next year’s budget' } : one)).filter(({ id }) => id !== 'shed') } })
+    documents.year = () => ({ terms: { business: MEMBERS_YEAR.map((one) => (one.id === 'budget' ? { ...one, title: 'Next year’s budget' } : one)).filter(({ id }) => id !== 'shed' && id !== 'plant-order') } })
     expect(await bringYear(siteOf(), 'membership')).toBe(true)
     expect(await titles(code)).toEqual(['Next year’s budget'])
     await sendNotice(siteOf(), code, ben)

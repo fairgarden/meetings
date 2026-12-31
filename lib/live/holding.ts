@@ -8,7 +8,8 @@ import { DEFAULT_LANGUAGE } from '../languages.ts'
 import type { Meeting } from '../meetings.ts'
 import { approveWith, isApproved, type TheirRecord } from '../minutes/approving.ts'
 import { keyOf } from '../minutes/correcting.ts'
-import { settledRights, withRights } from '../minutes/in-record.ts'
+import { putIn, settledRights, type WorkedOut } from '../minutes/in-record.ts'
+import type { SinceSent } from '../minutes/kinds.ts'
 import { notBeingApproved, noteSince, turnedDown, type OfRecord } from '../minutes/since-sent.ts'
 import { NotDone } from '../not-done.ts'
 import { withTimes } from '../referrals/said.ts'
@@ -17,8 +18,8 @@ import { isSame } from '../same.ts'
 import { attendees, ballotCounts, ballots, ballotTurns, candidates, changes, elections, files, hands, items, meetings, motions, sealedBallots, sections, undoes, votes } from '../schema.ts'
 import type { Site } from '../site.ts'
 import type { Doing } from './doing.ts'
-import { isOfficer, type Ballot, type BallotCount, type BallotTurn, type Held } from './held.ts'
-import type { Before, RecordBefore, RollAnswer, RowsBefore } from './kinds.ts'
+import { type Ballot, type BallotCount, type BallotTurn, type Held } from './held.ts'
+import type { Before, Correction, RecordBefore, RollAnswer, RowsBefore } from './kinds.ts'
 import { isRepeated, type Pressed } from './pressed.ts'
 import { asItMust, type DeedName } from './needs.ts'
 import { changedIn, merged } from './rows.ts'
@@ -130,10 +131,10 @@ export const beforeOf = (was: Held, is: Held): Before => {
   }
 }
 
-/** The votes that are others by now, of the choices that were there, as they were. */
-const votesBefore = (was: Pick<Held, 'counts'>, is: Pick<Held, 'counts'>): Record<string, number> => {
-  const now = new Map(is.counts.map((one) => [keyOf(one), one.votes]))
-  return Object.fromEntries(was.counts.flatMap((one) => (now.has(keyOf(one)) && now.get(keyOf(one)) !== one.votes ? [[keyOf(one), one.votes]] : [])))
+/** The votes that are others by now, as they were. */
+const votesBefore = (was: Pick<Held, 'counts'>, is: Pick<Held, 'counts'>): Record<string, number | null> => {
+  const before = new Map(was.counts.map((one) => [keyOf(one), one.votes]))
+  return Object.fromEntries(is.counts.flatMap((one) => (before.get(keyOf(one)) === one.votes ? [] : [[keyOf(one), before.get(keyOf(one)) ?? null]])))
 }
 export const recordBefore = (was: Held, is: Held): RecordBefore => ({ ...beforeOf(was, is), attendees: rowsBefore(between(was.attendees, is.attendees)), counts: votesBefore(was, is) })
 
@@ -177,7 +178,7 @@ export const takenBack = (held: Held, before: RecordBefore): Held => {
     items: lost.length === 0 || !at ? back : back.map((row) => (row.id === at.id ? { ...row, notes: [row.notes, ...lost].filter(Boolean).join('\n\n') } : row)),
     motions: motionsBack,
     ...(before.attendees ? { attendees: restored(attendees, held.attendees, before.attendees) } : {}),
-    ...(before.counts ? { counts: held.counts.map((one) => ({ ...one, votes: before.counts![keyOf(one)] ?? one.votes })) } : {}),
+    ...(before.counts ? { counts: held.counts.flatMap((one) => (before.counts![keyOf(one)] === null ? [] : [{ ...one, votes: before.counts![keyOf(one)] ?? one.votes }])) } : {}),
     elections: restored(elections, held.elections, before.elections),
     candidates: restored(candidates, held.candidates, before.candidates),
     ballots: restored(ballots, held.ballots, before.ballots),
@@ -187,6 +188,15 @@ export const takenBack = (held: Held, before: RecordBefore): Held => {
     ],
   }
 }
+
+type SaidOf = readonly Correction[]
+/** The record of a meeting without what the one that approves its minutes turned down, of what was put right in it since everybody was sent them. */
+export const withoutTurnedDown = (record: Held, corrections: SaidOf, sinceSent: SinceSent | null | undefined): Held => turnedDown(corrections, sinceSent).reduce(takenBack, record)
+/** The record as everybody was sent it: without anything that was put right in it since. */
+export const asSent = (record: Held, sinceSent: SinceSent | null | undefined): Held =>
+  Object.values(sinceSent ?? {})
+    .sort((one, other) => (one.at < other.at ? 1 : -1))
+    .reduce((now, { before }) => takenBack(now, before), record)
 
 /** Write the rows that are other, with the meeting's next `revision`. */
 const write = async (tx: Transaction, was: Held, is: Held): Promise<boolean> => {
@@ -235,12 +245,17 @@ const write = async (tx: Transaction, was: Held, is: Held): Promise<boolean> => 
     }
   }
 
+  const isIts = ({ ballot, choice }: Pick<BallotCount, 'ballot' | 'choice'>) => and(eq(ballotCounts.tenant, tenant), eq(ballotCounts.ballot, ballot), eq(ballotCounts.choice, choice))
   for (const one of was.counts) {
     const now = is.counts.find((other) => keyOf(other) === keyOf(one))
-    if (!now || now.votes === one.votes) continue
+    if (now?.votes === one.votes) continue
     isOther = true
-    await tx.update(ballotCounts).set({ votes: now.votes }).where(and(eq(ballotCounts.tenant, tenant), eq(ballotCounts.ballot, one.ballot), eq(ballotCounts.choice, one.choice)))
+    if (now) await tx.update(ballotCounts).set({ votes: now.votes }).where(isIts(one))
+    else await tx.delete(ballotCounts).where(isIts(one))
   }
+  const counted = is.counts.filter((one) => !was.counts.some((other) => keyOf(other) === keyOf(one)))
+  if (counted.length > 0) await tx.insert(ballotCounts).values(counted.map((one) => ({ tenant, ...one })))
+  isOther ||= counted.length > 0
 
   const nameOf = ({ account, kind }: { account: string; kind: string }) => `${kind}:${account}`
   const [up, raised] = [new Set(was.hands.map(nameOf)), new Set(is.hands.map(nameOf))]
@@ -266,12 +281,13 @@ export interface PutRight {
   is: Held
 }
 /** The record of another meeting, for as long as this one holds its row. What is put right in it is added to `all`. */
-const theirRecord = (tx: Transaction, doing: Doing, all: PutRight[] = []): TheirRecord => ({
+const theirRecord = (tx: Transaction, { worked, ...doing }: Doing & Pick<Asked, 'worked'>, all: PutRight[] = []): TheirRecord => ({
   putRight: async (meeting, corrections, sinceSent) => {
-    const back = turnedDown(corrections, sinceSent)
-    if (settledRights(corrections).length + back.length === 0) return undefined
+    if (settledRights(corrections).length + turnedDown(corrections, sinceSent).length === 0 && !worked) return undefined
+    // What comes of it is worked out before, as the documents are asked for that.
+    if (!worked) throw new NotDone('corrections-changed')
     const was = await heldIn(tx, meeting)
-    const is = withWhen(was, withRights(back.reduce(takenBack, was), corrections, doing), doing.now)
+    const is = withWhen(was, putIn(withoutTurnedDown(was, corrections, sinceSent), worked, doing), doing.now)
     if (!(await write(tx, was, is))) return undefined
     all.push({ was, is })
     return recordBefore(was, is)
@@ -295,6 +311,8 @@ interface Asked {
   pressed?: Pressed
   /** What is known by now of the rest: whether something is on the table since the last meeting. */
   onTable?: boolean
+  /** What the record of another meeting is put right with, as its minutes are approved, and what comes of that. */
+  worked?: WorkedOut
 }
 
 const lockedFor = async (tx: Transaction, { tenant }: Site, code: string, who: Who, action: Action, now: Date): Promise<Held> => {
@@ -338,14 +356,14 @@ export const hold = async (
   code: string,
   who: Who,
   action: 'keep' | 'join' | 'nominate' | 'take-office' | 'reopen' | 'write-minutes',
-  { deed, about, undo, did, pressed, now = new Date(), ...asked }: Asked & { undo?: string; did?: Did },
+  { deed, about, undo, did, pressed, worked, now = new Date(), ...asked }: Asked & { undo?: string; did?: Did },
   how: (held: Held, doing: Doing) => Held,
   besides?: Besides
 ): Promise<Held> =>
   oncePressed(site, code, pressed, async (tx) => {
     const was = await lockedFor(tx, site, code, who, action, now)
     asItMust(was, deed, about)
-    const doing: Doing = { by: who.sub, now, isOfficer, ...asked }
+    const doing: Doing = { by: who.sub, now, ...asked }
     const is = withWhen(was, how(was, doing), now)
     const { tenant, revision } = was.meeting
     if (!(await write(tx, was, is))) {
@@ -357,7 +375,7 @@ export const hold = async (
       return { ...is, meeting: { ...is.meeting, revision: revision + 1 } }
     }
     const theirs: PutRight[] = []
-    const records = await approveWith(tx, was, is, now, theirRecord(tx, doing, theirs))
+    const records = await approveWith(tx, was, is, now, theirRecord(tx, { ...doing, ...(worked ? { worked } : {}) }, theirs))
     await besides?.(tx, is, theirs)
     if (undo) await tx.insert(undoes).values({ tenant, meeting: code, revision: revision + 1, by: who.sub, what: undo, before: { ...beforeOf(was, is), ...(Object.keys(records).length > 0 ? { records } : {}) } })
     if (did) await tx.insert(changes).values({ tenant, meeting: code, revision: revision + 1, by: who.sub, what: did.what, detail: did.detail as Record<string, unknown> })
@@ -380,7 +398,7 @@ export const undo = async (site: Site, code: string, who: Who, revision: number,
     asItMust(was, 'undo')
     const is = takenBack(was, last.before)
     await write(tx, was, is)
-    await approveWith(tx, was, is, now, theirRecord(tx, { by: who.sub, now, isOfficer, locale: DEFAULT_LANGUAGE }), last.before.records)
+    await approveWith(tx, was, is, now, theirRecord(tx, { by: who.sub, now, locale: DEFAULT_LANGUAGE }), last.before.records)
     await tx.delete(undoes).where(and(eq(undoes.tenant, tenant), eq(undoes.meeting, code), eq(undoes.revision, revision)))
     return { ...is, meeting: { ...is.meeting, revision: was.meeting.revision + 1 } }
   })

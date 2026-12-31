@@ -29,6 +29,9 @@ export const cameFrom = async (database: Executor, tenant: string, ids: readonly
   for (const { start, id } of rows) lines.set(start, [...(lines.get(start) ?? []), id])
   return lines
 }
+/** All that these go on from, on whichever agenda that was: also on one of a meeting that was called off in between. */
+export const everFrom = async (database: Executor, tenant: string, those: readonly { fromItem: string | null }[]): Promise<string[]> =>
+  [...new Set([...(await cameFrom(database, tenant, those.flatMap(({ fromItem }) => fromItem ?? []))).values()].flat())]
 export const originOf = (lines: ReadonlyMap<string, readonly string[]>, id: string): string => lines.get(id)?.at(-1) ?? id
 
 /** What makes two of them the same thing: several committees can each have a report to give by one item, and minutes are of one meeting. */

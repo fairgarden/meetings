@@ -6,6 +6,7 @@ import { whatMoved } from '@fairgarden/meetings/lib/agenda-order'
 import { STAYS, WHOSE, type Answer, type OnPage } from '@fairgarden/meetings/lib/kept-form'
 import { orUnsent } from './or-unsent'
 import { Why, type Action } from './SendForm'
+import styles from './order.module.css'
 
 /** A row by what it is called, which its buttons say. */
 export interface Line {
@@ -54,6 +55,7 @@ export function Order({
     <>
       <SortableList
         {...words}
+        className={styles.order}
         items={shown}
         getKey={({ id }) => id}
         getLabel={({ name }) => name}

@@ -2,12 +2,12 @@ import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import { Button } from '@fairgarden/design/actions/button'
 import { Alert } from '@fairgarden/design/feedback/alert'
-import { FormRow } from '@fairgarden/design/forms/form'
 import type from '@fairgarden/design/utils/type.module.css'
 import { Locale as LocaleApp } from '@fairgarden/meetings/app/_locales'
 import { decidesAmendments } from '@fairgarden/meetings/lib/amendments'
 import type { BodyRef } from '@fairgarden/meetings/lib/bodies'
 import { askedFor } from '@fairgarden/meetings/lib/booking'
+import { fromElsewhere, notHad } from '@fairgarden/meetings/lib/elsewhere'
 import { inSentence, itemInWords, namesAt, yetToApprove } from '@fairgarden/meetings/lib/in-words'
 import { besidesOf, lateFor, notOn } from '@fairgarden/meetings/lib/joined-since'
 import type { LanguageTag } from '@fairgarden/meetings/lib/languages'
@@ -17,7 +17,7 @@ import { meetingHere, titleOf, type MeetingHere } from '@fairgarden/meetings/lib
 import { changedSince, isPurposeTooLate, toldOf, type Item } from '@fairgarden/meetings/lib/meetings'
 import { lettersHere, type LettersHere } from '@fairgarden/meetings/lib/notice-here'
 import { otherThan, saidOf } from '@fairgarden/meetings/lib/notice-said'
-import { MOST_AHEAD_DAYS, offeredFor } from '@fairgarden/meetings/lib/notice-times'
+import { MOST_AHEAD_DAYS, offeredFor, STOOD } from '@fairgarden/meetings/lib/notice-times'
 import { canGo, holdingUp, isDelivered, isToGoAgain, missingIn, reachOf, withBlanks, withoutCommittee, withoutWords, type Missing } from '@fairgarden/meetings/lib/notices'
 import { isAboutNow } from '@fairgarden/meetings/lib/placing'
 import { noticeDueAt, noticeDueIs, noticeDueOn } from '@fairgarden/meetings/lib/planned-ahead'
@@ -25,7 +25,7 @@ import { noticeAsksForWords } from '@fairgarden/meetings/lib/planning-rules'
 import { keeps } from '@fairgarden/meetings/lib/rights'
 import { inOtherWordsNow } from '@fairgarden/meetings/lib/sent'
 import { asDate, nameOfZone, wallAt, type Wall } from '@fairgarden/meetings/lib/times'
-import { RadioField, TextField } from '@fairgarden/meetings/lib/ui/fields'
+import { DayAndTime, RadioField, TextField } from '@fairgarden/meetings/lib/ui/fields'
 import { Fact, Facts } from '@fairgarden/meetings/lib/ui/Facts'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
 import { Letter } from '@fairgarden/meetings/lib/ui/Letter'
@@ -35,17 +35,17 @@ import { WithGlyph } from '@fairgarden/meetings/lib/ui/WithGlyph'
 import type { PageProps } from '@fairgarden/meetings/lib/viewer'
 import { unsentOf } from '@fairgarden/meetings/lib/unsent'
 import { isGoingBack, isWaiting, noticeOf, takenBackOf } from '@fairgarden/meetings/lib/waiting-notice'
+import { countsOn } from '@fairgarden/meetings/lib/when-it-counts'
 import { Locale } from '../../../_locales'
 import { Locale as LocaleMeeting } from '../_locales'
 import { Bookers } from '../_ui/Bookers'
+import { Counts } from '../_ui/Counts'
+import { NeverEnough } from '../_ui/NeverEnough'
 import { Letters, TakeItBack } from '../_ui/NoticeStands'
 import { UnsentAlert } from '../_ui/Unsent'
 import { LocaleNotice } from './_locales'
 import { correct, moveIt, send, sendNow, sendToThem, tryIt } from './actions'
 import styles from './notice.module.css'
-
-// The agenda is printed for it, while whoever schedules it waits, or once the answer is on its way: see `actions.ts`.
-export const maxDuration = 90
 
 type Props = PageProps<{ code: string }>
 export const generateMetadata = (props: Props) => titleOf(props, ({ whole }) => (whole.meeting.noticedAt || isWaiting(whole.meeting) ? LocaleNotice.TitleSent : LocaleNotice.Title).text())
@@ -90,6 +90,24 @@ const WhatIsNotInIt = ({ here }: { here: MeetingHere }) =>
       <NotInIt {...here} />
     </WithGlyph>
   ) : null
+
+const ELSEWHERE = { no: <LocaleNotice.ElsewhereNo />, call: <LocaleNotice.ElsewhereCall /> } as const
+/** What the documents don't have of how it goes, and of how somebody can take part. It can go all the same. */
+async function NotHadBy({ site, whole: { meeting } }: Pick<MeetingHere, 'site' | 'whole'>) {
+  const said = await fromElsewhere(site, meeting.body)
+  const besides = notHad(said, meeting)
+  const about = meeting.joinUrl === null ? null : !said ? <LocaleNotice.ElsewhereUnread /> : besides ? ELSEWHERE[besides] : null
+  return (
+    <>
+      {about ? <WithGlyph status="warning">{about}</WithGlyph> : null}
+      {said?.isByPost ? (
+        <WithGlyph status="warning">
+          <LocaleNotice.ByPost />
+        </WithGlyph>
+      ) : null}
+    </>
+  )
+}
 
 /** What there is to put right first, and where. */
 function ToPutRight({ here, missing }: { here: MeetingHere; missing: readonly Missing[] }) {
@@ -169,6 +187,27 @@ function Due({ whole: { meeting, timeZone } }: Pick<MeetingHere, 'whole'>) {
   return <p>{byHour ? <LocaleNotice.DueHours {...byHour} /> : noticeInDocuments ? <LocaleNotice.DueDocuments days={days} by={by} /> : is === 'ahead' ? <LocaleNotice.DueUsual days={days} by={by} /> : <LocaleNotice.DuePastUsual days={days} />}</p>
 }
 
+/** What takes longer than that for a vote on it to count, each by its title. */
+async function LongerFor({ here: { site, whole, around } }: { here: MeetingHere }) {
+  const counts = await countsOn(site, whole)
+  if (counts.size === 0) return null
+  const those = whole.items.filter(({ id }) => counts.has(id))
+  const isAhead = those.every(({ id }) => counts.get(id)!.is === 'by')
+  return (
+    <Alert status={isAhead ? 'info' : 'warning'} statusLabel={isAhead ? <Locale.StatusInformation /> : <Locale.StatusWarning />} title={<LocaleNotice.LongerFor count={those.length} />} role="note">
+      <Facts>
+        {await Promise.all(
+          those.map(async (item) => (
+            <Fact key={item.id} label={(await itemInWords(item, around)).title}>
+              <Counts {...counts.get(item.id)!} />
+            </Fact>
+          ))
+        )}
+      </Facts>
+    </Alert>
+  )
+}
+
 /** Who it goes to: how many, and by name only whoever has to be given it by hand. */
 function Reach({ whole, around, isDelivered: byEmail }: Pick<MeetingHere, 'whole' | 'around'> & { isDelivered: boolean }) {
   const { to, without, names } = reachOf(whole)
@@ -222,10 +261,10 @@ const NOW = {
 function AtFields({ here: { whole, around }, at }: { here: MeetingHere; at: Wall }) {
   const { timeZone } = whole
   return (
-    <FormRow>
+    <DayAndTime>
       <TextField name="day" label={<LocaleNotice.Day />} type="date" defaultValue={at.day} />
       <TextField name="time" label={<LocaleNotice.Time />} note={<LocaleNotice.TimeNote zone={nameOfZone(timeZone, around.locale)} />} type="time" defaultValue={at.time} />
-    </FormRow>
+    </DayAndTime>
   )
 }
 /** A sentence for each thing that can be wrong with that. */
@@ -238,6 +277,9 @@ const aboutTimes = async ({ meeting, timeZone }: MeetingHere['whole']) => ({
   'too-late-hour': await LocaleNotice.TooLateHour.text(),
   'too-far': await LocaleNotice.TooFar.text({ days: MOST_AHEAD_DAYS }),
 })
+
+/** Where it stood as this was drawn, so that nobody sends one late whose page says that it isn't. */
+const Stood = ({ whole: { meeting, timeZone } }: Pick<MeetingHere, 'whole'>) => <input type="hidden" name={STOOD} value={noticeDueIs(meeting, timeZone)} />
 
 /** The question before it goes at once. */
 const sure = (here: MeetingHere) => ({
@@ -262,7 +304,7 @@ async function When({ here }: { here: MeetingHere }) {
       <SendForm
         action={send.bind(null, place, code)}
         on={on}
-        says={{ ...(await aboutTimes(whole)), 'is-missing': await LocaleNotice.NotYet.text(), 'not-reached': await LocaleNotice.NotScheduled.text(), 'turned-away': await LocaleNotice.TurnedAway.text() }}
+        says={{ ...(await aboutTimes(whole)), 'is-missing': await LocaleNotice.NotYet.text(), 'late-since': await LocaleNotice.LateSince.text(), 'not-reached': await LocaleNotice.NotScheduled.text(), 'turned-away': await LocaleNotice.TurnedAway.text() }}
         submit={
           <>
             <span className={styles.ifDay}>
@@ -288,15 +330,17 @@ async function When({ here }: { here: MeetingHere }) {
         over={
           <>
             <WhatIsNotInIt here={here} />
+            <NotHadBy {...here} />
             <Note>{isOpenAfter ? <LocaleNotice.ClosesOn on={asDate(wallAt(new Date(agendaClosesAt.getTime() - 1), timeZone).day)} /> : <LocaleNotice.Closes />}</Note>
           </>
         }
         ask={{ only: { name: 'when', value: 'now' }, submit: <LocaleNotice.Send />, ...sure(here) }}
       >
+        <Stood whole={whole} />
         <RadioField
           name="when"
           label={<LocaleNotice.When />}
-          note={offered.now ? NOW[offered.now][noticeInDocuments ? 'documents' : 'usual'] : offered.isAsBefore ? <LocaleNotice.WhenHad /> : undefined}
+          note={offered.now ? <span className={styles.ifNow}>{NOW[offered.now][noticeInDocuments ? 'documents' : 'usual']}</span> : offered.isAsBefore ? <LocaleNotice.WhenHad /> : undefined}
           items={[
             { value: 'day', label: <LocaleNotice.WhenDay /> },
             { value: 'now', label: <LocaleNotice.WhenNow /> },
@@ -342,6 +386,8 @@ async function ToSend({ here }: { here: MeetingHere }) {
       <Stack>
         <TakenBack whole={whole} />
         <Due whole={whole} />
+        <NeverEnough here={here} />
+        <LongerFor here={here} />
         <ToPutRight here={here} missing={missing} />
         <Reach whole={whole} around={here.around} isDelivered={byEmail} />
       </Stack>
@@ -349,7 +395,9 @@ async function ToSend({ here }: { here: MeetingHere }) {
       {!canGo(missing) ? null : byEmail ? (
         <When here={here} />
       ) : (
-        <SendForm action={send.bind(null, place, code)} on={on} says={{ 'is-missing': await LocaleNotice.NotYet.text() }} submit={<LocaleNotice.Given />} besides={<Print code={code} />} over={<><WhatIsNotInIt here={here} /><Note><LocaleNotice.Closes /></Note></>} />
+        <SendForm action={send.bind(null, place, code)} on={on} says={{ 'is-missing': await LocaleNotice.NotYet.text(), 'late-since': await LocaleNotice.LateSince.text() }} submit={<LocaleNotice.Given />} besides={<Print code={code} />} over={<><WhatIsNotInIt here={here} /><Note><LocaleNotice.Closes /></Note></>}>
+          <Stood whole={whole} />
+        </SendForm>
       )}
     </>
   )
@@ -384,6 +432,8 @@ async function Scheduled({ here }: { here: MeetingHere }) {
         <Alert status="info" statusLabel={<Locale.StatusInformation />} title={<LocaleMeeting.GoesOut at={{ value: noticeGoesAt!, timeZone }} />} role="note" action={<ToLetters url={url} />}>
           <Letters letters={letters} /> {left === 0 ? null : <LocaleNotice.WaitsMailBy />}
         </Alert>
+        <NeverEnough here={here} />
+        <LongerFor here={here} />
         <Reach whole={whole} around={here.around} isDelivered />
         <Stack row>
           <Print code={code} />
@@ -458,7 +508,7 @@ async function Went({ here }: { here: MeetingHere }) {
 async function NotSent({ here: { site, place, whole, on } }: { here: MeetingHere }) {
   const { meeting, timeZone } = whole
   const again = isDelivered(site) && meeting.startsAt > new Date() ? <SendForm action={tryIt.bind(null, place, meeting.code)} on={on} submit={<LocaleNotice.TryAgain />} sending={<LocaleNotice.TryingAgain />} button={{ size: 'sm' }} saved={await LocaleNotice.TryAgainToast.text()} inline /> : undefined
-  return unsentOf(whole).map((unsent) => <UnsentAlert key={unsent.what} unsent={unsent} meeting={meeting} timeZone={timeZone} action={again} />)
+  return unsentOf(whole).map((unsent) => <UnsentAlert key={unsent.what} unsent={unsent} meeting={meeting} timeZone={timeZone} action={again} triesAgain={again !== undefined} />)
 }
 
 /** Whoever joined once the notice was scheduled, or went. Theirs goes by itself for as long as it waits; after that it is sent from here. */

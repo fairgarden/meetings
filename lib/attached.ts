@@ -31,7 +31,7 @@ export interface Attached {
 }
 
 /** The parts of an item's page that something here opens. */
-export const PART = { report: 'report', change: 'change', files: 'files' } as const
+export const PART = { report: 'report', change: 'change', files: 'files', words: 'words' } as const
 
 /** Any more are counted, and are on the item's page: but for on paper, where nobody can press that. */
 const MOST_NAMED = 3

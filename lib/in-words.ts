@@ -2,6 +2,7 @@ import { eventTime, type CalendarEntry } from '@fairgarden/design/data/event-cal
 import { Locale } from '@fairgarden/meetings/app/_locales'
 import { decidesAmendments } from './amendments.ts'
 import { openBlanks, piecesOf, valueInWords, type Filled } from './blanks.ts'
+import type { FilledBy } from './ballots/filled.ts'
 import { BOARD, EXECUTIVE, MEMBERSHIP } from './bodies.ts'
 import { tiesOf } from './decisions/ties.ts'
 import { takesEffectOn, tiesInWords } from './decisions/words.ts'
@@ -163,6 +164,8 @@ export interface Around extends Reading {
   bodyName?: string | null
   /** Who stands in each election, by its item: before the meeting, where a page or a notice says so. */
   stands?: ReadonlyMap<string, readonly string[]>
+  /** Who was elected before it after all, by its item: see `ballots/filled.ts`. */
+  filled?: ReadonlyMap<string, FilledBy>
   /** The day each draft of the documents on it takes effect: see `daysOf`. */
   days?: ReadonlyMap<string, string>
   /** What was suggested about the minutes on it, by whose they are: see `minutes/suggesting.ts`. */
@@ -249,9 +252,12 @@ const policiesOf = ({ work, year }: Pick<Shown, 'work' | 'year'>): PolicyOf[] =>
 const NOT_MADE: ReadonlySet<Shown['outcome']> = new Set([null, 'unreached', 'passed', 'let-go'])
 const hasBeenMade = ({ outcome = null, asks }: Pick<Shown, 'outcome' | 'asks'>): boolean => asks?.what === 'report' || !NOT_MADE.has(outcome)
 
+/** That nobody has to be elected any more. */
+export const filledInWords = ({ names, at }: FilledBy, { locale, timeZone }: Reading): Promise<string> => Locale.SeatFilled.text({ names: new Intl.ListFormat(locale).format(names), count: names.length, date: { value: at, timeZone } }, { locale })
+
 /** An item as it is called, and as it reads: before its meeting somebody moves it, and from when it is made there they moved it. In the minutes all of that is over: a blank that is open there stayed so. */
 export const itemInWords = async (item: Shown, around: Around, { isMade = hasBeenMade(item), isPast = false }: { isMade?: boolean; isPast?: boolean } = {}): Promise<ItemInWords> => {
-  const { locale, timeZone, dates, names, body, stands, days, suggested } = around
+  const { locale, timeZone, dates, names, body, stands, filled: elected, days, suggested } = around
   const words = { locale }
   const { kind, title, motion, filled, mover, moverName, reporter, minutesOf, fromOutcome, fromCommittee, effect } = item
   const held = minutesOf ? dates.get(minutesOf) : undefined
@@ -300,12 +306,13 @@ export const itemInWords = async (item: Shown, around: Around, { isMade = hasBee
     if (!fromOutcome) return null
     if (item.tasks) return Locale.FromLastMeetingWork.text({ committee: inTheirWords(fromCommittee ?? '', locale) }, words)
     if (fromOutcome === 'referred') return fromCommittee ? sentInWords(inTheirWords(fromCommittee, locale), item, locale) : (kind === 'report' ? Locale.FromLastMeetingReferred : Locale.FromLastMeetingSent).text({}, words)
-    return ({ postponed: Locale.FromLastMeetingPostponed, tabled: Locale.FromLastMeetingTabled, passed: Locale.FromLastMeetingPassed } as Partial<Record<Outcome, typeof Locale.FromLastMeeting>>)[fromOutcome]?.text({}, words) ?? Locale.FromLastMeeting.text({}, words)
+    return ({ postponed: Locale.FromLastMeetingPostponed, 'not-yet': Locale.FromLastMeetingNotYet, tabled: Locale.FromLastMeetingTabled, passed: Locale.FromLastMeetingPassed } as Partial<Record<Outcome, typeof Locale.FromLastMeeting>>)[fromOutcome]?.text({}, words) ?? Locale.FromLastMeeting.text({}, words)
   }
   /** Of an election nobody has decided yet, whoever stands in it. */
   const standing = async () => {
-    const those = kind === 'election' && item.id && !item.outcome ? stands?.get(item.id) : undefined
-    return { atMeeting: null, notes: those ? [await Locale.WhoStands.text({ names: new Intl.ListFormat(locale).format(those), count: those.length }, words)] : [] }
+    const isOpen = kind === 'election' && item.id && !item.outcome
+    const [those, before] = isOpen ? [stands?.get(item.id!), elected?.get(item.id!)] : []
+    return { atMeeting: null, notes: [...(before ? [await filledInWords(before, { locale, timeZone })] : []), ...(those ? [await Locale.WhoStands.text({ names: new Intl.ListFormat(locale).format(those), count: those.length }, words)] : [])] }
   }
   const changing = async (): Promise<string[]> => {
     if (isPast || item.outcome) return []

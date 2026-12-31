@@ -53,6 +53,15 @@ purpose-late-title = It is too late for the new purpose.
 #   $by (Date) - The last day for that, by the documents.
 purpose-late = Everybody would have had to know of it by { DATETIME($by, weekday: "long", month: "long", day: "numeric") }, by your documents, so the meeting is held for what they were told. Put that back, or pick a later day.
 
+## What the documents don't have of it
+
+# Where the meeting has a link to a call.
+elsewhere-no = The notice says how to join from somewhere else, and your documents don’t have anybody take part that way.
+elsewhere-call = The notice says how to join from somewhere else. Your documents have a whole meeting on a call, and don’t say that somebody can join one at a place that way.
+elsewhere-unread = The notice says how to join from somewhere else. Your documents can’t be read just now, so nobody can tell whether they have that.
+# Where it goes by email.
+by-post = Your documents have a notice go by post or by hand, and not by email. Print it, and give it to everybody that way too.
+
 ## When it goes
 
 when = When does it go out?
@@ -82,6 +91,8 @@ after-it = The meeting has begun by then.
 # Variables:
 #   $days (Number) - How long it can wait at most.
 too-far = That is too far away. The notice can wait for { $days } days at most.
+# Over the button, once: the page was opened before it was late.
+late-since = It has become late since you opened this page: the time that your documents ask for is over. Press the button again to go on.
 schedule = Schedule the Notice
 scheduling = Scheduling…
 scheduled-toast = The notice is scheduled.
@@ -125,7 +136,7 @@ back-mailed-stop = { $count ->
    *[other] { $count } letters of it were mailed by then. Don’t mail any more until this is settled.
   }
 back-nobody = Nobody has it.
-going-back = The service that delivers it could not be told yet. That is tried again until it can be, and the notice can be scheduled again after that.
+going-back = The service that delivers it could not be told yet, so it could still go out at its time. That is tried again by itself, and the notice can be scheduled again after that.
 
 ## What is missing
 
@@ -169,6 +180,13 @@ say-whose = Say Whose It Is
 # Variables:
 #   $title (String)
 quoted = “{ $title }”
+# Over what a vote takes longer for than a meeting: changes to the bylaws, each by its title.
+# Variables:
+#   $count (Number) - How many there are.
+longer-for = { $count ->
+    [one] A change to the bylaws takes longer.
+   *[other] Changes to the bylaws take longer.
+  }
 had-better = Look at this first.
 missing-agenda = Nothing is on the agenda yet.
 missing-chair = Nobody is down as the chair.

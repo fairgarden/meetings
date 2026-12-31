@@ -44,12 +44,6 @@ export interface Messages {
   OnTheScreen: Message<Record<never, never>>
   /**
    * ```ftl
-   * open-screen = Open the Screen
-   * ```
-   */
-  OpenScreen: Message<Record<never, never>>
-  /**
-   * ```ftl
    * open-screen-note = It opens in a window of its own, for a television or a projector. Everybody else can open it from their page too.
    * ```
    */
@@ -259,6 +253,20 @@ export interface Messages {
    * ```
    */
   Looking: Message<Record<never, never>>
+  /**
+   * The same, while the button to go there can't be pressed.
+   *
+   * ```ftl
+   * looking-waits = The meeting is not at this step. It can go here once the motion that is open is decided.
+   * ```
+   */
+  LookingWaits: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * looking-waits-ballot = The meeting is not at this step. It can go here once the chair has said what came of the ballot.
+   * ```
+   */
+  LookingWaitsBallot: Message<Record<never, never>>
   /**
    * ```ftl
    * go-here = Go Here
@@ -575,6 +583,14 @@ export interface Messages {
    */
   NoQuorumNote: Message<Record<never, never>>
   /**
+   * The same where not even everybody would be enough.
+   *
+   * ```ftl
+   * no-quorum-ever = You can hear reports, take a break, or end the meeting. Nothing else that is decided counts.
+   * ```
+   */
+  NoQuorumEver: Message<Record<never, never>>
+  /**
    * Variables:
    *   $present (Number) - How many of those who have a vote are there.
    *   $needed (Number) - How many it takes.
@@ -607,10 +623,223 @@ export interface Messages {
   QuorumByBook: Message<Record<never, never>>
   /**
    * ```ftl
+   * quorum-unknown = Our documents ask for something that this page can’t work out, so this is more than half of those who have a vote.
+   * ```
+   */
+  QuorumUnknown: Message<Record<never, never>>
+  /**
+   * ```ftl
    * quorum-unread = Our documents could not be read just now, so this is more than half of those who have a vote.
    * ```
    */
   QuorumUnread: Message<Record<never, never>>
+  /**
+   * They are on the organization’s own list, and nobody here knows them.
+   * Variables:
+   *   $count (Number) - How many.
+   *
+   * ```ftl
+   * quorum-without = { $count ->
+   *     [one] One member has no account here yet, and is counted among those who have a vote.
+   *    *[other] { $count } members have no account here yet, and are counted among those who have a vote.
+   *   }
+   * ```
+   */
+  QuorumWithout: Message<{
+    /**
+     * How many.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * After that, where too few are here, and the documents have a vote hang on something, such as good standing.
+   * Variables:
+   *   $count (Number) - How many have no account.
+   *   $fewest (Number) - How many have to be here where none of those has a vote.
+   *
+   * ```ftl
+   * quorum-fewer = { $count ->
+   *     [one] Our documents may give that member no vote, as where dues are owed. Then
+   *    *[other] Our documents may give some of them no vote, as where dues are owed. If none of them has one,
+   *   } { $fewest ->
+   *     [one] one person is
+   *    *[other] { $fewest } people are
+   *   } enough. This page can’t tell, so it goes by the higher number.
+   * ```
+   */
+  QuorumFewer: Message<{
+    /**
+     * How many have no account.
+     */
+    count: number | NumberValue
+    /**
+     * How many have to be here where none of those has a vote.
+     */
+    fewest: number | NumberValue
+  }>
+  /**
+   * Where there is a call, or somebody is on one, and the documents don't have that. They are counted all the same.
+   *
+   * ```ftl
+   * elsewhere-no = Our documents don’t have anybody take part from somewhere else. Whoever is on the call is counted here, and votes, unless their vote is taken away. The minutes say that our documents don’t have it.
+   * ```
+   */
+  ElsewhereNo: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * elsewhere-call = Our documents don’t say that somebody can join a meeting at a place from somewhere else. Whoever does is counted here, and votes, unless their vote is taken away. The minutes say so.
+   * ```
+   */
+  ElsewhereCall: Message<Record<never, never>>
+  /**
+   * The documents ask something of who is there that nobody has written down, or that this app can't know.
+   *
+   * ```ftl
+   * votes-unknown = Our documents ask for something that this page can’t work out. The vote goes by Robert’s Rules.
+   * ```
+   */
+  VotesUnknown: Message<Record<never, never>>
+  /**
+   * Nobody went through the roll.
+   *
+   * ```ftl
+   * votes-unsure = Nobody has written down who is here, so this takes it that there are enough of us.
+   * ```
+   */
+  VotesUnsure: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * votes-unread = Our documents could not be read just now, so the vote goes by Robert’s Rules.
+   * ```
+   */
+  VotesUnread: Message<Record<never, never>>
+  /**
+   * Over what the documents ask besides the votes, of which nobody has said whether it is so.
+   *
+   * ```ftl
+   * make-sure = Our documents ask for this too, so make sure of it before the vote.
+   * ```
+   */
+  MakeSure: Message<Record<never, never>>
+  /**
+   * After what nobody has said is so, before a vote on it.
+   *
+   * ```ftl
+   * chair-says-so = The chair says whether it is so. If it isn’t, don’t vote on it yet.
+   * ```
+   */
+  ChairSaysSo: Message<Record<never, never>>
+  /**
+   * Over what follows, where the members service doesn't say how many are suspended.
+   *
+   * ```ftl
+   * by-all-members = Our documents count all our members for this, with those who can’t vote.
+   * ```
+   */
+  ByAllMembers: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $count (Number) - How many members the page counts.
+   *
+   * ```ftl
+   * suspended-not-in = Somebody who is suspended is still a member, and isn’t among the { $count } this page counts. Write down how many are suspended, or 0.
+   * ```
+   */
+  SuspendedNotIn: Message<{
+    /**
+     * How many members the page counts.
+     */
+    count: number | NumberValue
+  }>
+  /**
+   * ```ftl
+   * suspended-count = How many members are suspended?
+   * ```
+   */
+  SuspendedCount: Message<Record<never, never>>
+  /**
+   * To tick, where that is more than all the others.
+   *
+   * ```ftl
+   * suspended-sure = That many are suspended
+   * ```
+   */
+  SuspendedSure: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * save-suspended = Save
+   * ```
+   */
+  SaveSuspended: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $count (Number) - How many members there are, with those.
+   *   $suspended (Number) - How many of them are suspended.
+   *
+   * ```ftl
+   * all-members-are = { $suspended ->
+   *     [0] Our documents count all { $count } members for this, with those who can’t vote. Nobody is suspended.
+   *     [one] Our documents count all { $count } members for this, with those who can’t vote. One of them is suspended.
+   *    *[other] Our documents count all { $count } members for this, with those who can’t vote. { $suspended } of them are suspended.
+   *   }
+   * ```
+   */
+  AllMembersAre: Message<{
+    /**
+     * How many members there are, with those.
+     */
+    count: number | NumberValue
+    /**
+     * How many of them are suspended.
+     */
+    suspended: number | NumberValue
+  }>
+  /**
+   * A button, for the box with that number.
+   *
+   * ```ftl
+   * fix-suspended = Fix How Many Are Suspended
+   * ```
+   */
+  FixSuspended: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $which (String) - Whom the documents ask for some of.
+   *
+   * ```ftl
+   * untold-positions = { $which ->
+   *     [executive] Nobody on this list is on the executive committee,
+   *    *[officers] Nobody on this list is an officer,
+   *   } as far as this page knows. Whoever keeps our positions can put that right before the next meeting.
+   * ```
+   */
+  UntoldPositions: Message<{
+    /**
+     * Whom the documents ask for some of.
+     */
+    which: 'executive' | 'officers' | (string & {})
+  }>
+  /**
+   * ```ftl
+   * untold-members = This page doesn’t know how many members there are in all, with and without a vote. Whoever keeps the list of members can put that right before the next meeting.
+   * ```
+   */
+  UntoldMembers: Message<Record<never, never>>
+  /**
+   * A rule that somebody wrote by hand asks for it.
+   * Variables:
+   *   $what (String) - What that is, such as “kind of motion”, or some of those.
+   *
+   * ```ftl
+   * untold-others = One of our rules asks for something that this page can’t tell it: { $what }. Whoever keeps our documents can change that rule.
+   * ```
+   */
+  UntoldOthers: Message<{
+    /**
+     * What that is, such as “kind of motion”, or some of those.
+     */
+    what: string
+  }>
   /**
    * ```ftl
    * corrections = Corrections
@@ -623,6 +852,21 @@ export interface Messages {
    * ```
    */
   MinutesNote: Message<Record<never, never>>
+  /**
+   * With the motion that somebody else approves the minutes of this meeting, as the members don’t meet for a long time.
+   * Variables:
+   *   $next (Date) - When they meet next.
+   *
+   * ```ftl
+   * minutes-why-others = The next meeting is in { DATETIME($next, month: "long") }, so somebody else approves them.
+   * ```
+   */
+  MinutesWhyOthers: Message<{
+    /**
+     * When they meet next.
+     */
+    next: Date | DateValue
+  }>
   /**
    * ```ftl
    * correct = Something Is Not Right
@@ -730,6 +974,12 @@ export interface Messages {
    */
   CorrectionTooFew: Message<Record<never, never>>
   /**
+   * ```ftl
+   * correction-not-yet = That is enough votes, and our documents ask for more than votes here. So it can’t be put right this way: move it at a meeting.
+   * ```
+   */
+  CorrectionNotYet: Message<Record<never, never>>
+  /**
    * Variables:
    *   $yes (Number) - How many voted for it.
    *   $no (Number) - How many voted against it.
@@ -827,6 +1077,14 @@ export interface Messages {
    */
   CorrectionsOpen: Message<Record<never, never>>
   /**
+   * Somebody in another window did that.
+   *
+   * ```ftl
+   * corrections-changed = A correction was settled or changed at the same moment. Look at them again, and then approve the minutes.
+   * ```
+   */
+  CorrectionsChanged: Message<Record<never, never>>
+  /**
    * ```ftl
    * approve-minutes = Approved as They Are
    * ```
@@ -836,7 +1094,7 @@ export interface Messages {
    * Where something was put right after everybody was sent the draft.
    *
    * ```ftl
-   * minutes-since = Something in them was put right after the draft was sent, and nobody was sent that. Each such thing is below, as a correction to settle.
+   * minutes-since = Something in them was put right after the draft was sent. Each is below, as a correction to settle.
    * ```
    */
   MinutesSince: Message<Record<never, never>>
@@ -897,6 +1155,14 @@ export interface Messages {
    * ```
    */
   ApproveCorrected: Message<Record<never, never>>
+  /**
+   * The box to tick under what comes of all the corrections, where the meeting has not heard that yet: "Pave the path: It was lost, and not adopted."
+   *
+   * ```ftl
+   * approve-comes-sure = I have read that aloud. It is what comes of all the corrections together.
+   * ```
+   */
+  ApproveComesSure: Message<Record<never, never>>
   /**
    * ```ftl
    * minutes-approved = They are approved.
@@ -1271,10 +1537,81 @@ export interface Messages {
   PutToVote: Message<Record<never, never>>
   /**
    * ```ftl
-   * must-count = A change to our documents has to be counted.
+   * must-count = This has to be counted. By voice, or a show of hands, nobody could tell whether it is enough.
    * ```
    */
   MustCount: Message<Record<never, never>>
+  /**
+   * How many votes it takes with those who are there, before it is put to a vote.
+   * Variables:
+   *   $votes (Number) - The fewest for it, with everybody voting.
+   *   $of (Number) - How many of those who have a vote are there.
+   *
+   * ```ftl
+   * votes-now = With the { $of } who are here, that is { $votes } or more for it if everybody votes.
+   * ```
+   */
+  VotesNow: Message<{
+    /**
+     * How many of those who have a vote are there.
+     */
+    of: number | NumberValue
+    /**
+     * The fewest for it, with everybody voting.
+     */
+    votes: number | NumberValue
+  }>
+  /**
+   * The same where it doesn't go by how many vote.
+   * Variables:
+   *   $votes (Number) - The fewest for it.
+   *
+   * ```ftl
+   * votes-always = That is { $votes } or more for it, however many vote.
+   * ```
+   */
+  VotesAlways: Message<{
+    /**
+     * The fewest for it.
+     */
+    votes: number | NumberValue
+  }>
+  /**
+   * Variables:
+   *   $of (Number)
+   *
+   * ```ftl
+   * votes-never = With only { $of } here, it can’t be adopted, however they vote.
+   * ```
+   */
+  VotesNever: Message<{
+    of: number | NumberValue
+  }>
+  /**
+   * Over what the documents ask besides the votes and isn't so, before it is put to a vote.
+   *
+   * ```ftl
+   * not-yet = A vote on it doesn’t count yet
+   * ```
+   */
+  NotYet: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-yet-note = They can vote on it all the same, and it comes up again at the next meeting.
+   * ```
+   */
+  NotYetNote: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $day (Date)
+   *
+   * ```ftl
+   * not-yet-from = A vote counts from { DATETIME($day, month: "long", day: "numeric") } on.
+   * ```
+   */
+  NotYetFrom: Message<{
+    day: Date | DateValue
+  }>
   /**
    * ```ftl
    * under-it = Under it
@@ -1549,6 +1886,14 @@ export interface Messages {
    */
   Adopted: Message<Record<never, never>>
   /**
+   * In the place of that, where a vote on it doesn't count yet: neither adopted, nor lost.
+   *
+   * ```ftl
+   * has-the-votes = It Has the Votes
+   * ```
+   */
+  HasTheVotes: Message<Record<never, never>>
+  /**
    * ```ftl
    * not-adopted = Not Adopted
    * ```
@@ -1643,6 +1988,20 @@ export interface Messages {
     for: string | number | NumberValue | Date | DateValue
   }>
   /**
+   * Enough voted for it, and the documents ask something besides that isn't so.
+   * Variables:
+   *   $for (Number)
+   *   $against (Number)
+   *
+   * ```ftl
+   * comes-not-yet = { $for } for and { $against } against: it has the votes, but it doesn’t count yet.
+   * ```
+   */
+  ComesNotYet: Message<{
+    against: number | NumberValue
+    for: number | NumberValue
+  }>
+  /**
    * ```ftl
    * comes-documents = By our documents.
    * ```
@@ -1734,6 +2093,14 @@ export interface Messages {
    * ```
    */
   ToldProcedure: Message<Record<never, never>>
+  /**
+   * Under it, where the change was adopted.
+   *
+   * ```ftl
+   * told-officer = The change is not in force yet. An officer puts it into force in Procedure.
+   * ```
+   */
+  ToldOfficer: Message<Record<never, never>>
   /**
    * ```ftl
    * told-not-ready = Procedure has this vote. It still needs:
@@ -1835,6 +2202,30 @@ export interface Messages {
    * ```
    */
   NobodyStandsYet: Message<Record<never, never>>
+  /**
+   * Under a sentence that says who was elected to it already.
+   *
+   * ```ftl
+   * seat-filled-hint = There is nobody to elect here any more. Go on to the next item. As the meeting ends, press Let It Go for this one.
+   * ```
+   */
+  SeatFilledHint: Message<Record<never, never>>
+  /**
+   * Over the button that asks for nominations: folded away, as nobody has to be elected.
+   *
+   * ```ftl
+   * elect-all-the-same = Hold the election all the same
+   * ```
+   */
+  ElectAllTheSame: Message<Record<never, never>>
+  /**
+   * Of that election among what nothing was decided about, as the meeting ends.
+   *
+   * ```ftl
+   * seat-filled-now = Filled by now
+   * ```
+   */
+  SeatFilledNow: Message<Record<never, never>>
   /**
    * ```ftl
    * ask-names = Ask for Nominations
@@ -1969,6 +2360,14 @@ export interface Messages {
    * ```
    */
   MayServeAsk: Message<Record<never, never>>
+  /**
+   * Before what the documents ask, in their words.
+   *
+   * ```ftl
+   * may-serve-asks = Our documents ask something that nobody has said of them yet.
+   * ```
+   */
+  MayServeAsks: Message<Record<never, never>>
   /**
    * ```ftl
    * they-may = They May
@@ -2831,12 +3230,6 @@ export interface Messages {
   ReadIt: Message<Record<never, never>>
   /**
    * ```ftl
-   * can-be-now = It can be moved now.
-   * ```
-   */
-  CanBeNow: Message<Record<never, never>>
-  /**
-   * ```ftl
    * motion = A motion was made
    * ```
    */
@@ -2847,12 +3240,6 @@ export interface Messages {
    * ```
    */
   MotionLede: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * others = About how the meeting goes
-   * ```
-   */
-  Others: Message<Record<never, never>>
   /**
    * ```ftl
    * from-whom = Who moved it?
@@ -2924,11 +3311,62 @@ export interface Messages {
    */
   UndecidedNote: Message<Record<never, never>>
   /**
+   * The same where the next meeting is more than three months away: some of it ends with this one, and only that can still be helped.
+   * Variables:
+   *   $date (Date) - The day of the next one.
+   *
+   * ```ftl
+   * undecided-far = The next meeting is not before { DATETIME($date, month: "long", day: "numeric") }. What ends with this one can still be decided now, be sent to a committee, or come up at a meeting that is held sooner.
+   * ```
+   */
+  UndecidedFar: Message<{
+    /**
+     * The day of the next one.
+     */
+    date: Date | DateValue
+  }>
+  /**
    * ```ftl
    * on-next = On the next agenda
    * ```
    */
   OnNext: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * ends-here = Ends with this meeting
+   * ```
+   */
+  EndsHere: Message<Record<never, never>>
+  /**
+   * The same of what several committees were to do.
+   *
+   * ```ftl
+   * ends-here-work = Ends with this meeting: no committee is asked to do it
+   * ```
+   */
+  EndsHereWork: Message<Record<never, never>>
+  /**
+   * Of the motion that somebody else approves the minutes of this meeting: what happens without it.
+   *
+   * ```ftl
+   * next-approves = Without this, the next meeting approves the minutes
+   * ```
+   */
+  NextApproves: Message<Record<never, never>>
+  /**
+   * Variables:
+   *   $date (Date) - The day of the next one.
+   *
+   * ```ftl
+   * next-approves-on = Without this, nobody approves the minutes before { DATETIME($date, month: "long", day: "numeric") }
+   * ```
+   */
+  NextApprovesOn: Message<{
+    /**
+     * The day of the next one.
+     */
+    date: Date | DateValue
+  }>
   /**
    * ```ftl
    * let-go = Let It Go
@@ -2985,18 +3423,6 @@ export interface Messages {
   NeedsWords: Message<Record<never, never>>
   /**
    * ```ftl
-   * needs-motion = Write what should be done.
-   * ```
-   */
-  NeedsMotion: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * needs-new-words = Write how it would read.
-   * ```
-   */
-  NeedsNewWords: Message<Record<never, never>>
-  /**
-   * ```ftl
    * same-words = This is how it reads already. Change what they said.
    * ```
    */
@@ -3009,19 +3435,7 @@ export interface Messages {
   NeedsCommittee: Message<Record<never, never>>
   /**
    * ```ftl
-   * not-minutes = Write a number of minutes, up to 240.
-   * ```
-   */
-  NotMinutes: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * needs-which = Pick one.
-   * ```
-   */
-  NeedsWhich: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * needs-objected = Pick what they object to, or all of it.
+   * needs-objected = Pick what they object to, or vote on all of it.
    * ```
    */
   NeedsObjected: Message<Record<never, never>>
@@ -3043,6 +3457,28 @@ export interface Messages {
    * ```
    */
   DiffersAdopted: Message<Record<never, never>>
+  /**
+   * Enough voted for it, and it doesn't count for want of something else.
+   *
+   * ```ftl
+   * differs-not-yet = By that count it has the votes. Look at the count again, or press “It Has the Votes”.
+   * ```
+   */
+  DiffersNotYet: Message<Record<never, never>>
+  /**
+   * ```ftl
+   * not-enough-here = By our documents that is not enough with so few here, however they voted. Press “Not Adopted”.
+   * ```
+   */
+  NotEnoughHere: Message<Record<never, never>>
+  /**
+   * Nobody objects, and that is still too few for it.
+   *
+   * ```ftl
+   * few-for-all = By our documents that isn’t enough with so few here, though nobody objects. Leave it for the next meeting.
+   * ```
+   */
+  FewForAll: Message<Record<never, never>>
   /**
    * ```ftl
    * differs-lost = By that count it is not adopted. Look at the count again, or press “Not Adopted”.
@@ -3079,12 +3515,6 @@ export interface Messages {
    * ```
    */
   NothingDone: Message<Record<never, never>>
-  /**
-   * ```ftl
-   * too-early = The meeting has not begun.
-   * ```
-   */
-  TooEarly: Message<Record<never, never>>
   /**
    * ```ftl
    * no-vote = They have no vote here.
@@ -3365,8 +3795,10 @@ export interface Messages {
    */
   ObjectsTo: Message<Record<never, never>>
   /**
+   * On the button that has all of it be discussed, and voted on, now.
+   *
    * ```ftl
-   * objects-to-all = All of it
+   * objects-to-all = Vote on All of It Now
    * ```
    */
   ObjectsToAll: Message<Record<never, never>>
@@ -3377,8 +3809,10 @@ export interface Messages {
    */
   ObjectsToNote: Message<Record<never, never>>
   /**
+   * On the button that takes what is picked out of the others.
+   *
    * ```ftl
-   * objects-to-button = Vote on It
+   * objects-to-button = Take It Out and Vote on It Next
    * ```
    */
   ObjectsToButton: Message<Record<never, never>>

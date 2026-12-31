@@ -5,6 +5,7 @@ import { Frame } from '@fairgarden/meetings/lib/ui/Frame'
 import { seesPlaces } from '@fairgarden/meetings/lib/places-here'
 import { seesTemplates } from '@fairgarden/meetings/lib/templates-here'
 import { viewerOf } from '@fairgarden/meetings/lib/viewer'
+import { seesYearHere } from '@fairgarden/meetings/lib/year-here'
 
 /** The bar over every page here, and for a member the sidebar beside it. */
 export default async function Framed({ children, contents, params }: { children: ReactNode; /** See `@contents`. */ contents: ReactNode; params: Promise<{ tenant: string; locale: string }> }) {
@@ -17,6 +18,7 @@ export default async function Framed({ children, contents, params }: { children:
     <Frame
       brand={await brandOf(site, place)}
       member={session !== undefined}
+      year={session !== undefined && (await seesYearHere(tenant))}
       places={session !== undefined && (await seesPlaces(tenant))}
       templates={session !== undefined && (await seesTemplates(tenant))}
       account={

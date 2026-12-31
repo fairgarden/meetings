@@ -1,3 +1,4 @@
+import { Locale as LocaleWindow } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/(window)/_locales'
 import type { Acting, Became } from '../acting.ts'
 import { askedAt, NotTaken } from '../acting.ts'
 import { doSteps, toBeDone } from '../after-meeting.ts'
@@ -7,22 +8,26 @@ import { askWhoIsNew } from '../ballots/asked.ts'
 import { mustBeTheirs, mustNotBeOthers } from '../ballots/whose.ts'
 import { BALLOT_DEEDS } from '../ballots/deeds.ts'
 import { tellByItself } from '../ballots/telling.ts'
-import { decidesAmendments } from '../amendments.ts'
 import type { Did } from '../changes.ts'
+import { fromElsewhere, notHad } from '../elsewhere.ts'
 import { isOfBylaws, tiesOf } from '../decisions/ties.ts'
 import { filledIn, type FillingContext } from '../filling.ts'
 import { lineIn, oneOf, wordsIn } from '../form-fields.ts'
 import { languageOf } from '../href.ts'
 import { changeableAt, moverIn, MOST } from '../item-forms.ts'
 import type { Effect } from '../kinds.ts'
-import { copyFiles, meetingAt, wholeMeeting, type Item } from '../meetings.ts'
+import { copyFiles, meetingAt, timeZoneOf, wholeMeeting, type Item } from '../meetings.ts'
 import { peopleToName } from '../naming.ts'
 import { COMMITTEE_DEEDS } from '../referrals/deeds.ts'
 import { ended } from '../motion-words.ts'
 import { motionIn } from '../motion-sentences.ts'
+import type { WorkedOut } from '../minutes/in-record.ts'
 import { keepApproved } from '../minutes/keeping.ts'
 import { correctionIn } from '../minutes/saying.ts'
 import { bringSuggestions } from '../minutes/suggesting.ts'
+import { mayIn, sureIn } from '../minutes/right-forms.ts'
+import { manySuspended } from '../minutes/to-be-sure.ts'
+import { agreedSoFar, allTogether, besideThem } from '../minutes/worked-out.ts'
 import { NotDone } from '../not-done.ts'
 import { notAcrossGap } from './gap.ts'
 import { isCounted, isMethod, METHODS, passes, type Count } from '../order/votes.ts'
@@ -31,17 +36,18 @@ import { templateOf } from '../templates.ts'
 import { wallAt } from '../times.ts'
 import { boxOf, openBlanks, valueInWords } from '../blanks.ts'
 import { itemOf } from './steps.ts'
-import { asksOfItem } from './asks-of.ts'
+import { asksOfItem, asksOfMotion } from './asks-of.ts'
 import * as doing from './doing.ts'
-import { countedAt, presentAt, rollSeen, stillSo } from './comes.ts'
+import { countedAt, heardAt, presentAt, rollSeen, stillSo, takesNow, takingPartIn, thoseBefore, votedOnOf } from './comes.ts'
 import type { Asks, Doing, Moved } from './doing.ts'
-import { answersTo, countOf, isMain, isOfficer, isToChangeThem, mustCount, notSentOf, nowOf, quorumOf, takesOf, topOf, votersOf, whyNotNow, wouldChange, type Held, type HeldMotion } from './held.ts'
+import { allOf, answersTo, countOf, isMain, isTold, isToChangeThem, notSentOf, nowOf, quorumOf, takesOf, topOf, votersOf, whyNotNow, withoutAccounts, wouldChange, type Held, type HeldMotion } from './held.ts'
 import { heldAt, hold, takeNotes, undo, type Besides } from './holding.ts'
-import { CORRECTED, HEARD, type Correction, type RollAnswer, type Step } from './kinds.ts'
+import { CORRECTED, HEARD, isTaken, type Correction, type RollAnswer, type Step } from './kinds.ts'
 import { calledAfter, titleFromWords } from './moving.ts'
 import type { DeedName } from './needs.ts'
 import { asText, inTurn, reworded } from './rewording.ts'
-import { allowsSmall, asksOf, quorumFor } from './rules.ts'
+import { allowsSmall, comesOf, hangsVotes, quorumFor, type Comes } from './rules.ts'
+import { sayAnew } from './said-anew.ts'
 import { tableAt } from './table.ts'
 import { upToDate } from './up-to-date.ts'
 
@@ -70,8 +76,8 @@ const text = (form: FormData, name: string): string => {
 const isYes = (form: FormData, name: string) => form.get(name) === 'yes'
 
 /** Do it, as whoever pressed the button: `about` is the motion or the item it is done to. */
-const done = ({ site, code, who, place, pressed }: Press, { deed, about, undo: what, did, onTable, besides }: { deed: DeedName; about?: string; undo?: TakenBack; did?: Did; onTable?: boolean; besides?: Besides }, how: (held: Held, by: Doing) => Held) =>
-  hold(site, code, who, 'keep', { locale: languageOf(place), deed, about, pressed, ...(what ? { undo: what } : {}), ...(did ? { did } : {}), ...(onTable === undefined ? {} : { onTable }) }, how, besides)
+const done = ({ site, code, who, place, pressed }: Press, { deed, about, undo: what, did, onTable, worked, besides }: { deed: DeedName; about?: string; undo?: TakenBack; did?: Did; onTable?: boolean; worked?: WorkedOut; besides?: Besides }, how: (held: Held, by: Doing) => Held) =>
+  hold(site, code, who, 'keep', { locale: languageOf(place), deed, about, pressed, ...(what ? { undo: what } : {}), ...(did ? { did } : {}), ...(onTable === undefined ? {} : { onTable }), ...(worked ? { worked } : {}) }, how, besides)
 
 /** What it left is for others, and is done as far as it can be: see `after-meeting.ts`. */
 const isOver = ({ site, code, who }: Press): Promise<void> => doSteps(site, code, who.sub)
@@ -93,10 +99,24 @@ export const fillingAt = async ({ site, place, who }: Acting, code: string): Pro
   return { people: await peopleToName(site, whole.attendees), committees: (await changeableAt(site)).committees, locale: languageOf(place), day: wallAt(whole.meeting.startedAt ?? whole.meeting.startsAt, whole.timeZone).day, by: who.sub }
 }
 
-/** What they ask of one that somebody says would change them, or would not after all. */
-const asksEither = async ({ site }: Pick<Press, 'site'>, held: Held): Promise<doing.AsksEither> => {
-  const [yes, no] = await Promise.all([true, false].map((is) => asksOf(site, presentAt(held), 'main', { isOfDocuments: is && decidesAmendments(held.meeting.body) })))
-  return (is) => (is ? yes : no)
+/** Do something by which a motion is about something else, with what the documents ask of it then: they are asked of how it would be, before that. */
+const asAsked = async (press: Press, how: (held: Held) => Held, which: (held: Held) => HeldMotion | undefined): Promise<(held: Held) => Held> => {
+  const then = await (async () => {
+    try {
+      return how(await heldNow(press))
+    } catch (error) {
+      // What is in its way is said by whoever does it.
+      if (error instanceof NotDone) return undefined
+      throw error
+    }
+  })()
+  const motion = then && which(then)
+  const asks = motion && (await asksOfMotion(press.site, then, motion))
+  return (held) => {
+    const is = how(held)
+    const its = which(is)
+    return its && asks ? doing.takesNow(is, its.id, asks) : is
+  }
 }
 
 const motionAt = (held: Held, id: string): HeldMotion => {
@@ -116,7 +136,7 @@ export const makeIt = async (press: Press, moved: Moved, written?: string): Prom
   const { site } = press
   const held = await heldNow(press)
   await notAcrossGap(site, held.meeting, moved)
-  const [asks, table] = await Promise.all([asksOf(site, presentAt(held), moved.kind, { isOfDocuments: decidesAmendments(held.meeting.body) && (moved.bylaws || isOfBylaws(tiesOf(moved))) }), tableAt(site, held)])
+  const [asks, table] = await Promise.all([asksOfMotion(site, held, { kind: moved.kind, recommends: moved.recommends ?? null, bylaws: moved.bylaws ?? isOfBylaws(tiesOf(moved)), filled: moved.filled ?? null, template: moved.filled?.from ?? null, told: moved.told ?? false, words: moved.words ?? null }), tableAt(site, held)])
   const copied: { from?: string; to?: string } = {}
   return done(
     press,
@@ -156,16 +176,23 @@ const settled = async (press: Press, id: string, which: string, isIn: boolean) =
   if (title && title !== motion.title) await done(press, { deed: 'say' }, (held) => doing.say(held, id, { title }))
 }
 
+/** How many it takes where the members who made no account have no vote, as the documents may have it: nobody here can say whether they do. */
+const withoutThem = async (site: Press['site'], those: Awaited<ReturnType<typeof thoseBefore>>['those'], count: number): Promise<number | undefined> => {
+  const voters = those.voters - count
+  return count > 0 && voters > 0 && (await hangsVotes(site)) ? (await quorumFor(site, { ...those, voters })).needed : undefined
+}
+
 export type Deed = (press: Press) => Promise<Became>
 const DEEDS: Record<string, Deed> = {
   /** From when people come in. How many have to be there is asked once, and stands. */
   open: async (press) => {
     const { site } = press
     const held = await heldNow(press)
-    const voters = held.attendees.filter(({ votes }) => votes)
-    const those = { body: held.meeting.body, voters: voters.length, officers: voters.filter(isOfficer).length }
-    const [{ needed, ...seen }, small] = await Promise.all([quorumFor(site, those), allowsSmall(site)])
-    await done(press, { deed: 'open', undo: 'opened', did: { what: 'opened', detail: {} } }, (now) => doing.open(now, { needed, seen: { voters: those.voters, ...seen, ...(small ? {} : { notSmall: true as const }) } }))
+    const { body } = held.meeting
+    const { those, seen: known } = await thoseBefore(site, held)
+    const [{ needed, ...seen }, small, elsewhere, fewest] = await Promise.all([quorumFor(site, those), allowsSmall(site), fromElsewhere(site, body), withoutThem(site, those, withoutAccounts(held))])
+    const besides = notHad(elsewhere, held.meeting)
+    await done(press, { deed: 'open', undo: 'opened', did: { what: 'opened', detail: {} } }, (now) => doing.open(now, { needed, seen: { voters: those.voters, ...seen, ...known, ...(small ? {} : { notSmall: true as const }), ...(besides ? { elsewhere: besides } : {}), ...(fewest && fewest < needed ? { fewest } : {}) } }))
     // From now on somebody says it here.
     await bringSuggestions(site, press.code, press.who, languageOf(press.place))
   },
@@ -197,6 +224,14 @@ const DEEDS: Record<string, Deed> = {
   },
   call: async (press) => void (await done(press, { deed: 'call' }, (held) => doing.call(held, text(press.form, 'person')))),
   'has-vote': async (press) => void (await done(press, { deed: 'has-vote' }, (held) => doing.setVote(held, text(press.form, 'person'), isYes(press.form, 'votes')))),
+  suspended: async (press) => {
+    const count = votesIn(press.form, 'suspended')
+    if (count === undefined) throw new NotTaken({ suspended: 'needs-count' })
+    // A slip of the finger makes a vote lost that was won, and it is hard to see why.
+    const says = await manySuspended(await heldNow(press), count, languageOf(press.place))
+    if (says && press.form.get('suspended-sure') !== says) throw new NotTaken({ 'suspended-sure': says })
+    await done(press, { deed: 'suspended' }, (held) => doing.setSuspended(held, count))
+  },
   person: async (press) => {
     const name = lineIn(press.form, 'name', MOST.name)
     if (!name) throw new NotTaken({ name: 'needs-name' })
@@ -262,12 +297,27 @@ const DEEDS: Record<string, Deed> = {
   /** What was put right with that is so in the record from then on. */
   'approve-minutes': async (press) => {
     const item = text(press.form, 'item')
-    const besides: Besides = async (tx, _, theirs) => {
-      for (const { was, is } of theirs) await askWhoIsNew(tx, was, is, { isSoon: true })
-    }
     // What was put right as the meeting opened is before it as well.
     await bringSuggestions(press.site, press.code, press.who, languageOf(press.place))
-    const now = await done(press, { deed: 'approve-minutes', about: item, undo: 'minutes', besides }, (held) => doing.approveMinutes(held, item))
+    const held = await heldNow(press)
+    const { minutesOf, corrections = [] } = held.items.find(({ id }) => id === item) ?? {}
+    // Until each is settled there is nothing to work out: that is said below.
+    const all = minutesOf && doing.openCorrections({ corrections }).length === 0 ? await allTogether(press.site, minutesOf, corrections, { by: press.who.sub, now: new Date(), locale: languageOf(press.place), may: mayIn(press.form) }) : undefined
+    // What comes of it all is read here once: what whoever said one of them read already, as it was with the others, is not asked again.
+    const read = new Set(corrections.filter(({ end }) => isTaken(end)).flatMap((one) => one.read ?? []))
+    sureIn(press.form)((all?.comes ?? []).flatMap(({ named }) => (read.has(named) ? [] : [named])).join(' '))
+    // Somebody in another window can have settled one otherwise while the documents were asked.
+    const isSo = stillSo((now) => now.items.find(({ id }) => id === item)?.corrections, held, 'corrections-changed')
+    const besides: Besides = async (tx, _, theirs) => {
+      for (const { was, is } of theirs) {
+        if (all) stillSo(({ meeting }) => meeting.revision, all.record, 'corrections-changed')(was)
+        await askWhoIsNew(tx, was, is, { isSoon: true })
+      }
+    }
+    const now = await done(press, { deed: 'approve-minutes', about: item, undo: 'minutes', ...(all ? { worked: all.worked } : {}), besides }, (still) => {
+      isSo(still)
+      return doing.approveMinutes(still, item, besideThem(all?.comes ?? [], corrections))
+    })
     const of = now.items.find(({ id }) => id === item)?.minutesOf
     if (of) await keepApproved(press.site, of)
   },
@@ -296,7 +346,7 @@ const DEEDS: Record<string, Deed> = {
     const table = await tableAt(site, await heldNow(press))
     await done(press, { deed: 'out-of-order' }, (held) => {
       const motion = motionAt(held, text(press.form, 'motion'))
-      const quorum = quorumOf(held, isOfficer)
+      const quorum = quorumOf(held)
       // As it is by now, and not as it was when they looked.
       return doing.decline(held, motion.id, whyNotNow(held, motion.kind, nowOf(held, { ...(quorum ? { quorum } : {}), onTable: table.length > 0 })) ?? null)
     })
@@ -304,8 +354,9 @@ const DEEDS: Record<string, Deed> = {
 
   /** It would change the bylaws, or it does not after all: whoever writes it down says so, where nothing else does. */
   bylaws: async (press) => {
-    const asks = await asksEither(press, await heldNow(press))
-    await done(press, { deed: 'bylaws', undo: 'bylaws' }, (held) => doing.touchesBylaws(held, text(press.form, 'motion'), isYes(press.form, 'is'), asks))
+    const id = text(press.form, 'motion')
+    const how = await asAsked(press, (held) => doing.touchesBylaws(held, id, isYes(press.form, 'is')), ({ motions }) => motions.find((one) => one.id === id))
+    await done(press, { deed: 'bylaws', undo: 'bylaws' }, how)
   },
   'let-through': async (press) => {
     const why = wordsIn(press.form, 'ruling', MOST.note)
@@ -379,10 +430,11 @@ const DEEDS: Record<string, Deed> = {
     const motion = motionAt(held, id)
     await mustNotBeOthers(press.site, held.meeting.body, wouldChange(held, motion))
     // Somebody can have changed the draft since it was moved, or since it was sent.
-    await upToDate(press, held, id)
+    const ready = await upToDate(press, held, id)
+    const takes = await takesNow(press.site, ready, motionAt(ready, id))
     await done(press, { deed: 'put-to-vote', about: id, undo: 'vote' }, (now) => {
-      const is = doing.putToVote(now, id, method)
-      if (mustCount(is, motionAt(is, id)) && !isCounted(method)) throw new NotTaken('must-count')
+      const is = doing.putToVote(now, id, method, takes?.needs ?? null)
+      if (!isCounted(method) && (isTold(is, motionAt(is, id)) || (takes?.mustCount && method !== 'consent'))) throw new NotTaken('must-count')
       return is
     })
   },
@@ -417,17 +469,22 @@ const DEEDS: Record<string, Deed> = {
     const count = countIn(held)
     if (count && motion.method === 'roll-call' && form.has('seen') && form.get('seen') !== rollSeen(held, id)) throw new NotDone('counts-changed')
     const comes = count && (await countedAt(press, held, motion, count))
-    if (comes && comes.adopted !== adopted) throw new NotTaken(comes.adopted ? 'differs-adopted' : 'differs-lost')
+    if (comes && comes.adopted !== adopted) throw new NotTaken(!comes.adopted ? 'differs-lost' : comes.unmet ? 'differs-not-yet' : 'differs-adopted')
+    // Nobody counted, and somebody can have come or gone since it was put to a vote.
+    const heard = !count && adopted && motion.state === 'voting' ? await heardAt(site, held, motion, { isConsent: motion.method === 'consent' }) : undefined
+    if (heard === null) throw new NotTaken('must-count')
+    if (heard && !heard.adopted) throw new NotTaken('not-enough-here')
+    const { unmet } = comes ?? heard ?? {}
     const isSo = stillSo((now) => {
       const { method, takes, told } = motionAt(now, id)
-      return [method, takes, told, countIn(now), count && presentAt(now)]
+      return [method, takes, told, countIn(now), (count || heard) && presentAt(now, id)]
     }, held)
     const back = (motion.kind === 'take-from-table' || motion.kind === 'discharge-committee') && adopted ? held.items.find((one) => one.id === motion.item) : undefined
     const [table, asks] = [motion.kind === 'take-from-table' ? await tableAt(site, held) : [], back && (await asksOfItem(site, held, back))]
     const adjourns = motion.kind === 'adjourn' && adopted
     await done(press, { deed: 'decide', about: id, undo: 'decision', onTable: table.length > 0, ...(adjourns ? { did: { what: 'adjourned', detail: {} }, besides: (tx, { meeting }) => toBeDone(tx, meeting, press.who.sub) } : {}) }, (now, by) => {
       isSo(now)
-      return doing.decide(now, id, { adopted, ruling: wordsIn(form, 'ruling', MOST.note), ...(typed ? { count: typed } : {}), ...(asks ? { asks } : {}) }, by)
+      return doing.decide(now, id, { adopted, ruling: wordsIn(form, 'ruling', MOST.note), takingPart: takingPartIn(now, id), ...(unmet ? { unmet } : {}), ...(typed ? { count: typed } : {}), ...(asks ? { asks } : {}) }, by)
     })
     if (adjourns) await isOver(press)
   },
@@ -438,7 +495,7 @@ const DEEDS: Record<string, Deed> = {
     const back = await undo(site, code, who, votesIn(form, 'revision') ?? -1, { pressed })
     const motion = topOf(back.motions)
     if (motion?.id !== id || motion.state !== 'voting' || isCounted(motion.method!)) return
-    await done(press, { deed: 'again', about: id, undo: 'vote' }, (held) => doing.putToVote(held, id, 'standing'))
+    await done(press, { deed: 'again', about: id, undo: 'vote' }, (held) => doing.putToVote(held, id, 'standing', motion.needs))
   },
   /** What was sent from home and nobody opened is not counted then: whoever presses has read that. */
   adjourn: async (press) => {
@@ -466,12 +523,17 @@ const DEEDS: Record<string, Deed> = {
   },
 }
 
+/** What can't have any motion take other than it did: what is looked at, and whose turn it is. */
+const NOTHING_TO_SAY: ReadonlySet<string> = new Set(['photo', 'page', 'call', 'lower', 'hand-over', 'answer', 'notes'])
+
 /** Do what the button says. */
 export const doIt = async (press: Press): Promise<Became> => {
   const does = String(press.form.get('do'))
   const deed = [DEEDS, BALLOT_DEEDS, COMMITTEE_DEEDS].find((those) => Object.hasOwn(those, does))?.[does]
   if (!deed) throw new NotDone('wrong')
-  return deed(press)
+  const became = await deed(press)
+  if (!NOTHING_TO_SAY.has(does)) await sayAnew(press)
+  return became
 }
 
 /**
@@ -483,7 +545,9 @@ export const doIt = async (press: Press): Promise<Became> => {
 export const correctRecord = async (press: Press, item: string, of: string, which: string | null): Promise<void> => {
   const its = (await heldNow(press)).items.find(({ id, kind }) => id === item && kind === 'minutes')
   if (!its) throw new NotDone('gone')
-  const correction = await correctionIn(press, press.form, its.minutesOf ? await heldAt(press.site.tenant, its.minutesOf) : undefined, of)
+  const others = its.corrections.filter(({ id }) => id !== which)
+  const so = its.minutesOf ? await agreedSoFar(press.site, its.minutesOf, others, { by: press.who.sub, now: new Date(), locale: languageOf(press.place) }) : undefined
+  const correction = await correctionIn(press, press.form, so?.now, of, so?.sent)
   await done(press, { deed: which ? 'recorrect' : 'correct', about: item, undo: 'minutes' }, (held) => (which ? doing.recorrect(held, item, which, correction) : doing.correct(held, item, correction)))
 }
 
@@ -511,21 +575,26 @@ const howOn = async (press: Press, item: string, which: string): Promise<Pick<Co
   const theirs = its?.minutesOf ? await heldAt(site.tenant, its.minutesOf) : undefined
   const motion = theirs?.motions.find(({ id }) => id === one.about)
   const count = { for: inFavor, against }
-  if (passes(theirs && motion ? takesOf(theirs, motion) : 'majority', count, { told: motion?.told }) === false) throw new NotTaken({ for: 'too-few-for-it' })
+  const comes: Pick<Comes, 'adopted' | 'unmet'> | undefined = theirs && motion ? await comesOf(site, presentAt(held, undefined, inFavor + against), votedOnOf(theirs, motion, (await timeZoneOf(site.tenant)) ?? 'UTC'), count) : { adopted: passes('majority', count) === true }
+  if (comes && !comes.adopted) throw new NotTaken({ for: 'too-few-for-it' })
+  // Enough votes are not all that the documents ask of some.
+  if (comes?.unmet) throw new NotTaken({ for: 'way-not-yet' })
   return { count }
 }
 
+/** The motion that an item is, while it is before the meeting. */
+const pendingOn = (item: string) => ({ motions }: Held) => motions.findLast((one) => one.isItems && one.item === item && one.state === 'pending')
+
 /** Something is said, or taken back, about what a motion changes once it is adopted: before they vote on it. */
 export const tieTo = async (press: Press, item: string, how: Parameters<typeof doing.tieTo>[2]): Promise<void> => {
-  const asks = await asksEither(press, await heldNow(press))
-  await done(press, { deed: 'tie', undo: 'changes' }, (held) => doing.tieTo(held, item, how, asks))
+  await done(press, { deed: 'tie', undo: 'changes' }, await asAsked(press, (held) => doing.tieTo(held, item, how), pendingOn(item)))
 }
 
 /** Who joins a committee or leaves it, or who holds a position, once it is adopted: null for nobody any more. */
 export const sayPeople = async (press: Press, item: string, effect: Effect | null): Promise<void> => {
   const { meeting } = await heldNow(press)
   await mustBeTheirs(press.site, meeting.body, effect)
-  await done(press, { deed: 'tie', undo: 'changes' }, (held) => doing.sayPeople(held, item, effect))
+  await done(press, { deed: 'tie', undo: 'changes' }, await asAsked(press, (held) => doing.sayPeople(held, item, effect), pendingOn(item)))
 }
 
 /** The order in which what was said for a blank is voted on, with what each reads as. */

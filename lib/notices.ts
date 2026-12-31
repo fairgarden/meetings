@@ -25,6 +25,7 @@ import { wallAt } from './times.ts'
 import { unsentOf, type ToldOf } from './unsent.ts'
 import { endAll, endOf, follow, handOver, hasReached, isWaiting, lookAgain, noticeOf, sentByNow, takeBack, takenBackOf, waitFor } from './waiting-notice.ts'
 import { isWordless, talkAboutTheRest } from './year/asking.ts'
+import { bringYearIfAtAll } from './year/bringing.ts'
 
 /**
  * Telling everybody a meeting is of: when and where it is and what it is about;
@@ -270,6 +271,9 @@ export const cancelMeeting = async (site: Site, code: string, who: Who, because:
     return { what: 'cancelled', detail: {} }
   })
   for (const one of takenBack) await endOf(site, one)
+  // What the year had for it is for another one now.
+  const its = await meetingAt(tenant, code)
+  if (its) await bringYearIfAtAll(site, its.body)
 }
 
 /** Whether calling it off is told to anybody: only where somebody has the notice, by email or in a letter. */
@@ -288,10 +292,13 @@ const printed = async ({ tenant }: Site, mailing: string, print: () => Promise<U
   }
 }
 
-/** Print what goes with a mailing, and have it go. One that can't be printed goes without. */
-export const printAndSend = async (site: Site, mailing: string, print: () => Promise<Uint8Array>): Promise<void> => {
+/** Print what goes with a mailing, and have it go. One that can't be printed goes without. Gives back whether something could not be sent. */
+export const printAndSend = async (site: Site, mailing: string, print: () => Promise<Uint8Array>): Promise<boolean> => {
   await isReady(site.tenant, mailing, await printed(site, mailing, print))
-  await sendMailings(site).catch((error: unknown) => logError('[meetings] what everybody is to be told could not be', error))
+  return sendMailings(site).catch((error: unknown) => {
+    logError('[meetings] what everybody is to be told could not be', error)
+    return false
+  })
 }
 
 /** One thing there is to do before a meeting. Each has words of its own on the page of it. */

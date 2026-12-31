@@ -37,11 +37,17 @@ jobs:
       - name: Messages
         run: pnpm locales:check
 
-  unit:
-    name: Unit tests
+  # In parts that run at the same time, dealt out by how long each file takes:
+  # see test/parts.
+  units:
+    name: Unit tests, part ${{ matrix.part }} of 4
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -55,15 +61,57 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Unit tests
-        run: pnpm test
+        run: pnpm test --shard=${{ matrix.part }}/4 --reporter=default --reporter=github-actions --reporter=./test/parts/ran.ts
 
-  # The database that the tests bring is one session, in which nobody waits for
-  # anybody. On a server two who press at once do, as at a meeting.
-  server:
-    name: Unit tests on a Postgres server
+      # Which files ran here, for the job after the parts.
+      - name: Keep what ran
+        uses: actions/upload-artifact@v4
+        with:
+          name: ran-plain-${{ matrix.part }}
+          path: test-results/ran-*.json
+          retention-days: 1
+
+  # One name for all of the parts, to require on main.
+  unit:
+    name: Unit tests
+    needs: units
+    if: always()
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    steps:
+      - name: Every part passed
+        run: test "${{ needs.units.result }}" = success
+
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Take what ran
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ran-plain-*
+          path: ran
+
+      - name: Every test file ran, once
+        run: node test/parts/check.ts ran
+
+  # The database that the tests bring is one session, in which nobody waits for
+  # anybody. On a server two who press at once do, as at a meeting.
+  units-on-a-server:
+    name: Unit tests on a Postgres server, part ${{ matrix.part }} of 3
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     services:
       postgres:
         image: postgres:17-alpine
@@ -92,7 +140,45 @@ jobs:
         env:
           FG_MEETINGS_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
           FG_MEETINGS_TEST_MANY: '40'
-        run: pnpm test
+        run: pnpm test --shard=${{ matrix.part }}/3 --reporter=default --reporter=github-actions --reporter=./test/parts/ran.ts
+
+      # Which files ran here, for the job after the parts.
+      - name: Keep what ran
+        uses: actions/upload-artifact@v4
+        with:
+          name: ran-on-a-server-${{ matrix.part }}
+          path: test-results/ran-*.json
+          retention-days: 1
+
+  # One name for all of the parts, to require on main.
+  server:
+    name: Unit tests on a Postgres server
+    needs: units-on-a-server
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Every part passed
+        run: test "${{ needs.units-on-a-server.result }}" = success
+
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Take what ran
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ran-on-a-server-*
+          path: ran
+
+      - name: Every test file ran, once
+        run: node test/parts/check.ts ran
 
   # The site is built once, and every part of the browser tests serves that build.
   build:

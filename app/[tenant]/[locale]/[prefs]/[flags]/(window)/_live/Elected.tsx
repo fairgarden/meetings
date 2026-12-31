@@ -94,7 +94,7 @@ const Round = ({ round, title }: { round: number; title: string }) => (
 
 /** The election the meeting is at. */
 export function Election({ election, ballot, address, section }: { election: ShownElection; ballot: ShownBallot | null; address: string; section: ReactNode }) {
-  const { title, state, seats, left, round, standing, elected } = election
+  const { title, state, seats, left, round, filled, standing, elected } = election
   if (ballot?.isElection)
     return (
       <>
@@ -110,6 +110,13 @@ export function Election({ election, ballot, address, section }: { election: Sho
     <>
       {section}
       <Say size={standing.length > 8 ? 'm' : largeFor(title.length)}>{title}</Say>
+      {!filled ? null : left === 0 ? (
+        <p className={`${type.typeSubhead} ${styles.with}`}>
+          <StatusGlyph status="success" /> <span>{filled}</span>
+        </p>
+      ) : (
+        <Lead>{filled}</Lead>
+      )}
       {elected.length > 0 ? (
         <p className={`${type.typeSubhead} ${styles.with}`}>
           <StatusGlyph status="success" /> <AreElected names={elected.map(({ name }) => name)} />
@@ -138,13 +145,15 @@ function VotedOnAgain({ names }: { names: readonly string[] }) {
   return <Locale.VotedOnAgain names={useNames(names)} count={names.length} />
 }
 
+/** So many names there is room for under what is said. */
+const MOST_UNDER = 3
 /** What the chair said came of a vote: who is elected, with the count, and what is still open. */
 export function ElectedNow({ result: { title, elected, count, left, again } }: { result: ShownResult }) {
   const isNobody = elected.length === 0
   const asked = elected.filter(({ isAsked }) => isAsked).map(({ name }) => name)
   const letters = elected.reduce((sum, { name }) => sum + name.length, 0)
-  return (
-    <div className={styles.middle}>
+  const said = (
+    <>
       <div className={styles.mark}>
         <StatusGlyph status={isNobody ? 'info' : 'success'} />
       </div>
@@ -160,27 +169,46 @@ export function ElectedNow({ result: { title, elected, count, left, again } }: {
           <WereAsked names={asked} />
         </Lead>
       ) : null}
-      {count ? (
-        <div className={styles.tally}>
-          <MotionTally
-            total={count.cast}
-            threshold={
-              <>
-                {count.byHands ? null : isNobody ? <Locale.TakesVotes needed={count.needed} cast={count.cast} /> : <Locale.TookVotes needed={count.needed} cast={count.cast} />} {count.blank > 0 ? <Locale.WereBlank count={count.blank} /> : null} {count.notCounted > 0 ? <Locale.WereNotCounted count={count.notCounted} /> : null}
-              </>
-            }
-          >
-            {count.lines.map(({ name, votes }, nth) => (
-              <MotionTallyRow key={nth} label={name} count={votes} />
-            ))}
-          </MotionTally>
+    </>
+  )
+  const tally = count ? (
+    <div className={styles.tally}>
+      <MotionTally
+        total={count.cast}
+        threshold={
+          <>
+            {count.byHands ? null : isNobody ? <Locale.TakesVotes needed={count.needed} cast={count.cast} /> : <Locale.TookVotes needed={count.needed} cast={count.cast} />} {count.blank > 0 ? <Locale.WereBlank count={count.blank} /> : null} {count.notCounted > 0 ? <Locale.WereNotCounted count={count.notCounted} /> : null}
+          </>
+        }
+      >
+        {count.lines.map(({ name, votes }, nth) => (
+          <MotionTallyRow key={nth} label={name} count={votes} />
+        ))}
+      </MotionTally>
+    </div>
+  ) : null
+  const next =
+    left > 0 ? (
+      <Lead>
+        <Locale.VoteAgain left={left} /> {again.length > 0 ? <VotedOnAgain names={again} /> : null}
+      </Lead>
+    ) : null
+  // A count with many names is as high as all that is said of it.
+  if (count && count.lines.length > MOST_UNDER)
+    return (
+      <div className={styles.halves}>
+        <div className={styles.middle}>
+          {said}
+          {next}
         </div>
-      ) : null}
-      {left > 0 ? (
-        <Lead>
-          <Locale.VoteAgain left={left} /> {again.length > 0 ? <VotedOnAgain names={again} /> : null}
-        </Lead>
-      ) : null}
+        {tally}
+      </div>
+    )
+  return (
+    <div className={styles.middle}>
+      {said}
+      {tally}
+      {next}
     </div>
   )
 }

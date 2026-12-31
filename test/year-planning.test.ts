@@ -17,7 +17,7 @@ const held = (day: string) => ({ code: day, day, isOpen: false })
 const brought = ([one]: Plan[]) => one.bring.map(({ title }) => title)
 const workOf = ([one]: Plan[]) => (one.work?.work ?? []).flatMap(({ committee, tasks }) => tasks.map(({ title, due }) => `${committee}: ${title}, ${(due as { month: string }).month}`))
 /** An item, as one that was brought is on its agenda. */
-const on = (meeting: string, one: Partial<OnIt> & { year?: FromYear | null }): OnIt => ({ id: `${meeting}/${one.title}`, meeting, kind: 'motion', state: 'on', title: null, reporter: null, outcome: null, year: null, work: null, effect: null, isTouched: false, ...one })
+const on = (meeting: string, one: Partial<OnIt> & { year?: FromYear | null }): OnIt => ({ id: `${meeting}/${one.title}`, meeting, fromItem: null, goneByItself: false, kind: 'motion', state: 'on', title: null, reporter: null, outcome: null, year: null, work: null, effect: null, isTouched: false, ...one })
 const kept = (meeting: string, { kind, title, reporter, effect, year }: Wanted, more: Partial<OnIt> = {}): OnIt => on(meeting, { kind, title, reporter, effect, year, ...more })
 const line = (more: Partial<YearLine>): YearLine => ({ routine: 'one', line: 'one', title: 'One', as: 'motion', years: 1, months: ['march'], isMembers: false, isStanding: false, ...more })
 
@@ -45,7 +45,8 @@ describe('the months a meeting is for', () => {
 
 describe('what a meeting has by the year', () => {
   it('is what its month brings, with who brings it, and where that is written', () => {
-    const [{ bring }] = plan({ meetings: [held('2027-08-09'), open('2027-09-13')], next: '2027-10-11' })
+    const money = on('2027-08-09', { kind: 'report', title: 'The treasurer’s report', outcome: 'done', year: { routine: 'money', line: 'money', as: 'report', months: ['2027-08'] } })
+    const [{ bring }] = plan({ meetings: [held('2027-08-09'), open('2027-09-13')], items: [money], next: '2027-10-11' })
     expect(bring.map(({ kind, title, reporter, year }) => [kind, title, reporter, year.as, year.from?.name])).toEqual([
       ['report', 'Nominations for the officers', null, 'nominations', undefined],
       ['motion', 'The fall projects', null, 'motion', 'Tool Committee'],
@@ -100,6 +101,16 @@ describe('what a meeting has by the year', () => {
   })
 })
 
+describe('something to do every few years', () => {
+  it('goes to a committee in those years alone, also where a meeting before didn’t get to it', () => {
+    const lines = [line({ as: 'task', title: 'Painting the shed', years: 3, months: ['april'], to: 'committee:tool' })]
+    const sent = plan({ lines, meetings: [open('2027-03-08')], next: '2027-04-12' })[0].work!.work
+    const at = (outcome: OnIt['outcome']) => [on('2027-03-08', { work: sent, outcome, year: { routine: '', line: 'work', months: [], as: 'task' } })]
+    const next = (day: string, outcome: OnIt['outcome'] = 'adopted') => workOf(plan({ lines, items: at(outcome), meetings: [held('2027-03-08'), open(day)], next: `${day.slice(0, 5)}04-20` }))
+    expect([next('2028-03-13'), next('2030-03-11'), next('2028-03-13', 'unreached')]).toEqual([[], ['Tool Committee: Painting the shed, 2030-04'], ['Tool Committee: Painting the shed, 2028-04']])
+  })
+})
+
 describe('what somebody put there already', () => {
   const meetings = [open('2027-03-08')]
   it('is the same where it is called the same, whatever kind it is', () => {
@@ -142,8 +153,10 @@ describe('an election', () => {
 })
 
 describe('what committees are to do', () => {
+  /** Without what is to be done in the month that the first meeting is in. */
+  const lines = members.filter((one) => one.line !== 'plant-order')
   it('goes to them at the last meeting before its month, and before a long time without one, all of it', () => {
-    expect(workOf(plan({ meetings: [open('2027-03-08')], next: '2027-04-12' }))).toEqual(['Compost Committee: Cleaning the shed, 2027-04'])
+    expect(workOf(plan({ lines, meetings: [open('2027-03-08')], next: '2027-04-12' }))).toEqual(['Compost Committee: Cleaning the shed, 2027-04'])
     expect(workOf(plan({ meetings: [open('2026-10-12')], next: '2027-03-08' }))).toEqual([
       'Compost Committee: Bringing the potted plants in, 2026-11',
       'Compost Committee: Cleaning the shed roof, 2026-12',
@@ -152,6 +165,16 @@ describe('what committees are to do', () => {
       'Compost Committee: Ordering the plants, 2027-03',
       'Tool Committee: Putting up the decorations, 2026-11',
     ])
+  })
+  it('is for its own month as well, where nobody was asked before, and for one that is over only where the meeting was to be sooner', () => {
+    const both = ['Compost Committee: Ordering the plants, 2027-03', 'Compost Committee: Cleaning the shed, 2027-04']
+    const first = plan({ meetings: [open('2027-03-08')], next: '2027-04-12' })
+    expect(workOf(first)).toEqual(both)
+    const before = [held('2026-10-12')]
+    expect(workOf(plan({ meetings: [...before, open('2027-03-08')], next: '2027-04-12' }))).toEqual(both)
+    const there = on('2027-03-08', { work: first[0].work!.work, year: { routine: '', line: 'work', months: [], as: 'task' } })
+    const moved = { code: '2027-03-08', day: '2027-05-10', isOpen: true }
+    expect(workOf(plan({ meetings: [...before, moved], items: [there], next: '2027-06-14' }))).toEqual([...both, 'Compost Committee: Planting the beds, 2027-05'])
   })
   it('is one thing in several months, and goes again only for those that nobody had', () => {
     const lines = [line({ as: 'task', title: 'Clearing the snow', months: ['december', 'january', 'february'], to: 'committee:tool' })]
@@ -166,22 +189,25 @@ describe('what committees are to do', () => {
   })
   it('isn’t sent twice, and what was taken off of it isn’t put back', () => {
     const meetings = [open('2027-03-08')]
-    const work = plan({ meetings, next: '2027-04-12' })[0].work!.work
+    const work = plan({ lines, meetings, next: '2027-04-12' })[0].work!.work
     const year: FromYear = { routine: '', line: 'work', months: [], as: 'task' }
     const there = on('2027-03-08', { work, year })
-    expect(plan({ meetings, next: '2027-04-12', items: [there] })[0].work).toBeUndefined()
-    expect(plan({ meetings: [held('2027-03-08'), open('2027-03-22')], next: '2027-04-12', items: [there] })[0].work).toBeUndefined()
+    expect(plan({ lines, meetings, next: '2027-04-12', items: [there] })[0].work).toBeUndefined()
+    const later = { lines, meetings: [held('2027-03-08'), open('2027-03-22')], next: '2027-04-12' }
+    expect(plan({ ...later, items: [there] })[0].work).toBeUndefined()
+    // One that didn't get to it asked nobody.
+    expect(workOf(plan({ ...later, items: [{ ...there, outcome: 'unreached' }] }))).toEqual(['Compost Committee: Cleaning the shed, 2027-04'])
     const off = on('2027-03-08', { work: [], state: 'aside', year: { ...year, off: [{ ...work[0].tasks[0].year!, title: 'Cleaning the shed', why: 'It is done' }] } })
-    expect(plan({ meetings, next: '2027-04-12', items: [off] })[0].work).toBeUndefined()
+    expect(plan({ lines, meetings, next: '2027-04-12', items: [off] })[0].work).toBeUndefined()
   })
   it('stays with whom somebody gave it to, and goes with what they wrote', () => {
     const meetings = [open('2027-03-08')]
-    const [{ work }] = plan({ meetings, next: '2027-04-12' })
+    const [{ work }] = plan({ lines, meetings, next: '2027-04-12' })
     const [task] = work!.work[0].tasks
     const theirs = { id: 'x', title: 'Painting the gate', due: null }
     const year: FromYear = { routine: '', line: 'work', months: [], as: 'task' }
     const moved = on('2027-03-08', { year, work: [{ committee: 'Tool Committee', tasks: [task, theirs] }] })
-    expect(plan({ meetings, next: '2027-04-12', items: [moved] })[0].work).toBeUndefined()
+    expect(plan({ lines, meetings, next: '2027-04-12', items: [moved] })[0].work).toBeUndefined()
     // The documents don't have it any more: what is somebody's stays.
     const asItWas = on('2027-03-08', { year, work: [{ committee: 'Compost Committee', tasks: [task, theirs] }] })
     expect(plan({ meetings, next: '2027-04-12', items: [asItWas], lines: [] })[0].work!.work).toEqual([{ committee: 'Compost Committee', tasks: [theirs] }])
@@ -189,7 +215,7 @@ describe('what committees are to do', () => {
   it('isn’t there twice where somebody typed in the same', () => {
     const meetings = [open('2027-03-08')]
     const typed = on('2027-03-08', { work: [{ committee: 'Compost Committee', tasks: [{ id: 'x', title: 'cleaning the shed', due: { month: '2027-04' } }] }] })
-    const { work } = plan({ meetings, next: '2027-04-12', items: [typed] })[0].work!
+    const { work } = plan({ lines, meetings, next: '2027-04-12', items: [typed] })[0].work!
     expect(work[0].tasks.map(({ id, title, year }) => [id, title, year?.line])).toEqual([['x', 'cleaning the shed', 'shed']])
   })
   it('has nobody where the documents name none', () => {

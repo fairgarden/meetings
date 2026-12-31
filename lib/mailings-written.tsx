@@ -263,10 +263,10 @@ export const written = async (site: Site, whole: WholeMeeting, what: NoticeKind,
   const { meeting, timeZone, items, attendees } = whole
   const name = await nameOfMeeting(meeting, { locale: LOCALE })
   const hasAgenda = HAS_AGENDA.has(what)
-  const [dates, days, left, suggested] = await Promise.all([datesOf(site.tenant, items.map(({ minutesOf }) => minutesOf)), hasAgenda ? daysOf(site, items, { asSent: true }) : undefined, hasAgenda ? leftInWords(site, meeting, { locale: LOCALE, timeZone }) : [], hasAgenda ? suggestedOn(site.tenant, items, LOCALE) : undefined])
+  const [dates, days, left, suggested] = await Promise.all([datesOf(site.tenant, items.map(({ minutesOf }) => minutesOf)), hasAgenda ? daysOf(site, items, { asSent: true }) : undefined, hasAgenda ? leftInWords(site, meeting, { locale: LOCALE, timeZone }) : [], hasAgenda ? suggestedOn(site, items, LOCALE) : undefined])
   const around = { dates, names: namesAt(attendees), locale: LOCALE, timeZone, body: meeting.body, bodyName: meeting.bodyName }
   const atHome = what === 'cancellation' ? [] : await Promise.all((await votableAtHome(site, items)).map(async (item) => (await itemInWords(item, around)).title))
-  const said = await WRITTEN[what]({ whole, atHome, name, at: pagesOf(site), locale: LOCALE, timeZone, dates, days, suggested, names: namesAt(attendees), body: meeting.body, bodyName: meeting.bodyName, stands: whole.standing, left, ...(opens ? { opens } : {}) }, before, hasPrinted)
+  const said = await WRITTEN[what]({ whole, atHome, name, at: pagesOf(site), locale: LOCALE, timeZone, dates, days, suggested, names: namesAt(attendees), body: meeting.body, bodyName: meeting.bodyName, stands: whole.standing, filled: whole.filled, left, ...(opens ? { opens } : {}) }, before, hasPrinted)
   return noticeEmail(site, said)
 }
 

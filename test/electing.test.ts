@@ -78,6 +78,10 @@ describe('who is nominated', () => {
     held = judge(held, its(held, 'Eva S.').id, true, null)
     held = judgeAnew(held, new Map([[its(held, 'Dan W.').id, { mayServe: false, whyNot: 'He was elected president.' }], [its(held, 'Eva S.').id, { mayServe: null, whyNot: null }]]))
     expect([names(stillIn(held, 'vote')), its(held, 'Dan W.').whyNot, its(held, 'Eva S.').mayServe]).toEqual([['Ana R.', 'Eva S.'], 'He was elected president.', true])
+    // What they ask of somebody that nobody has said yet is there as they have it now.
+    held = judge(held, its(held, 'Ana R.').id, null, null)
+    held = judgeAnew(held, new Map([[its(held, 'Ana R.').id, { mayServe: null, whyNot: 'Nobody serves twice.' }]]))
+    expect(its(held, 'Ana R.')).toMatchObject({ mayServe: null, whyNot: 'Nobody serves twice.' })
   })
 
   it('has what they were elected to at this meeting beside it, and not what is up for election here', () => {

@@ -5,6 +5,6 @@ export const maxDuration = 300
 
 const due = async (request: Request, { params }: { params: Promise<{ tenant: string }> }) => doWhatIsDue(request, (await params).tenant)
 
-// A schedule, or anything else that calls an address every few minutes: see
+// A schedule, or anything else that calls an address now and then: see
 // lib/afterwards.ts. Vercel's schedules POST, and a plain curl does GET.
 export { due as GET, due as POST }

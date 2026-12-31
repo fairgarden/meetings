@@ -50,7 +50,7 @@ export const around = (text: string, find: string): string | undefined => {
   return `${start > 0 ? '… ' : ''}${text.slice(start, end > start ? end : to).trim()}${end < text.length ? ' …' : ''}`
 }
 
-const DECIDED: readonly (Outcome | null)[] = ['adopted', 'lost']
+const DECIDED: readonly (Outcome | null)[] = ['adopted', 'not-yet', 'lost']
 const isDecision = ({ kind, outcome }: Item): boolean => (kind === 'election' ? outcome === 'done' : kind !== 'minutes' && DECIDED.includes(outcome))
 
 /** Everything that somebody typed to look for, in any order. */

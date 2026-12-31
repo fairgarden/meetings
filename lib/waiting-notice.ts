@@ -95,7 +95,7 @@ const tellWhoSends = async (tx: Transaction, { tenant, code, chair, secretary, n
 
 /** Have it not go, as part of a change to its meeting: it is to be scheduled again, and is due like any other until then. `endOf` is to follow, once the change is made. */
 export const takeBack = async (tx: Transaction, meeting: Meeting, timeZone: string, why: Why): Promise<Meeting> => {
-  await tx.update(mailings).set({ takenBackAt: now, nextAt: now }).where(waitingOf(meeting))
+  await tx.update(mailings).set({ takenBackAt: now, nextAt: now, attempts: 0 }).where(waitingOf(meeting))
   const after = await change(tx, meeting, { noticeGoesAt: null, told: null })
   await planAhead(tx, after, timeZone)
   if (after.state === 'planned') await tellWhoSends(tx, meeting, why)

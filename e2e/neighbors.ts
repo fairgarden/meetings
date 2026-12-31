@@ -82,6 +82,11 @@ export interface Draft {
   /** Everybody has to have had its words, and whether they can still be changed at the meeting. */
   wordForWord?: boolean
   within?: boolean
+  bylaws?: boolean
+  /** What a vote on it is held to; the day everybody had it in front of them; and the first one a vote on it counts. */
+  heldTo?: ('bylaws' | 'decision' | 'again')[]
+  noticedOn?: string
+  voteFrom?: string
   /** Whose approval it takes before it goes on the members' agenda. */
   approvals?: { from: string; name: string; met: boolean }[]
 }
@@ -230,6 +235,8 @@ export const neighborsOf = ({ url, asker, keys, id, client = 'meetings' }: Aroun
     does,
     /** Whose notice delivery mails to them, by their accounts, in place of an email. */
     byLetter: [] as string[],
+    /** How many members are suspended, where members says that: it doesn't yet. */
+    suspended: undefined as number | undefined,
     mailings,
     /** Somebody mailed that many of its letters. */
     mail: (name: string, many: number) => {
@@ -368,7 +375,7 @@ export const neighborsOf = ({ url, asker, keys, id, client = 'meetings' }: Aroun
         people: neighbors.people
           .filter(({ bodies }) => bodies.includes(body))
           .map(({ account, name, roles, chairs = [], writes = [] }) => ({ account, name, positions: roles.filter((role) => /^[A-Z]/.test(role)), chairs: chairs.includes(body), keepsMinutes: writes.includes(body), votes: true })),
-        ...(body === 'membership' ? { withoutAccount: 2 } : {}),
+        ...(body === 'membership' ? { withoutAccount: 2, suspended: neighbors.suspended } : {}),
       },
     },
   ]
@@ -451,7 +458,7 @@ export const neighborsOf = ({ url, asker, keys, id, client = 'meetings' }: Aroun
       const [, id, part] = path.split('/')
       if (id === undefined) {
         const listed = [...neighbors.drafts].filter(([, { state }]) => state === 'open' || state === 'review')
-        return [200, { apiVersion: PROCEDURE, kind: 'AmendmentList', metadata: {}, items: listed.map(([name, { title, state, version, approvals = [] }]) => ({ apiVersion: PROCEDURE, kind: 'Amendment', metadata: { name }, status: { title, state, version, approvals, editUrl: `${neighbors.urlOf('procedure')}/drafts/${name}` } })) }]
+        return [200, { apiVersion: PROCEDURE, kind: 'AmendmentList', metadata: {}, items: listed.map(([name, { title, state, version, approvals = [], bylaws, wordForWord, heldTo, noticedOn, voteFrom }]) => ({ apiVersion: PROCEDURE, kind: 'Amendment', metadata: { name }, status: { title, state, version, approvals, bylaws, wordForWord, heldTo, noticedOn, voteFrom, editUrl: `${neighbors.urlOf('procedure')}/drafts/${name}` } })) }]
       }
       const draft = neighbors.drafts.get(decodeURIComponent(id))
       if (!draft) return [404, 'NotFound']
@@ -474,7 +481,8 @@ export const neighborsOf = ({ url, asker, keys, id, client = 'meetings' }: Aroun
         // Procedure asks the documents. Here more for it than against it is enough.
         const isEnough = is !== undefined && is.inFavor! > is.against!
         const instead = is && is !== mine ? { heldOn: is.heldOn, meeting: is.meeting, minutes: is.minutes } : undefined
-        const ready = isEnough && draft.state !== 'open'
+        const isEarly = is !== undefined && draft.voteFrom !== undefined && is.heldOn! < draft.voteFrom
+        const ready = isEnough && !isEarly && draft.state !== 'open'
         // On its way to the repository, and not ready any more: it is back where people look at it.
         if (draft.state === 'approved' && !ready) draft.state = 'review'
         return [
@@ -483,7 +491,7 @@ export const neighborsOf = ({ url, asker, keys, id, client = 'meetings' }: Aroun
             apiVersion: PROCEDURE,
             kind: 'AmendmentVote',
             spec: { ...spec, revision: mine.revision, ...(mine.taken ? {} : { taken: false, inFavor: 0, against: 0, abstained: 0, entitled: 0 }) },
-            status: { counts: mine.taken && !instead && ready, ready, missing: [...(instead && mine.taken ? [`They voted on it again on ${instead.heldOn}, and that is the vote on it now.`] : []), ...(is && !isEnough ? ['It did not get enough votes.'] : [])], ...(instead ? { instead } : {}) },
+            status: { counts: mine.taken && !instead && ready, ready, missing: [...(instead && mine.taken ? [`They voted on it again on ${instead.heldOn}, and that is the vote on it now.`] : []), ...(is && !isEnough ? ['It did not get enough votes.'] : []), ...(isEarly ? [`A vote on it counts from ${draft.voteFrom} on.`] : [])], ...(instead ? { instead } : {}) },
           },
         ]
       }

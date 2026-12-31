@@ -4,10 +4,10 @@ import type { Does } from '@fairgarden/meetings/lib/decisions/kinds'
 import type { Way } from '@fairgarden/meetings/lib/decisions/reading'
 import { changeableAt, MOST } from '@fairgarden/meetings/lib/item-forms'
 import type { LanguageTag } from '@fairgarden/meetings/lib/languages'
-import { isOfficer, type Election, type Held, type HeldMotion } from '@fairgarden/meetings/lib/live/held'
+import type { Election, Held, HeldMotion } from '@fairgarden/meetings/lib/live/held'
 import { heldAt } from '@fairgarden/meetings/lib/live/holding'
 import type { Correction } from '@fairgarden/meetings/lib/live/kinds'
-import { withRight } from '@fairgarden/meetings/lib/minutes/in-record'
+import { asSaid } from '@fairgarden/meetings/lib/minutes/in-record'
 import { canBeCorrected, ELSE, hasValue, PEOPLE, wayAt, wayOf } from '@fairgarden/meetings/lib/minutes/saying'
 import { toCorrect, type AllToCorrect, type ToCorrect } from '@fairgarden/meetings/lib/minutes/to-correct'
 import { NotDone } from '@fairgarden/meetings/lib/not-done'
@@ -55,7 +55,7 @@ export function RowsToCorrect({ those: { all, people }, to }: { those: Pick<AllT
 const withOne = (held: Held, one: Pick<Correction, 'about' | 'right'> | undefined, locale: string): Held => {
   if (!one?.right || one.right.of === 'way') return held
   try {
-    return withRight(held, one.about, one.right, { by: '', now: new Date(), locale, isOfficer })
+    return asSaid(held, { about: one.about, right: one.right }, { by: '', now: new Date(), locale })
   } catch (error) {
     // The record is another since, and it can't be put into that any more.
     if (error instanceof NotDone) return held
@@ -81,9 +81,9 @@ export interface OneToCorrect {
 
 type Said = Pick<Correction, 'about' | 'words' | 'right' | 'besides'>
 
-/** `code` is the meeting whose minutes they are, and `one` what was said already. Undefined where there is no such thing in them. */
-export const oneToCorrect = async (site: Site, code: string | null, of: string, locale: LanguageTag, one?: Said): Promise<OneToCorrect | undefined> => {
-  const theirs = code === null ? undefined : await heldAt(site.tenant, code)
+/** `code` is the meeting whose minutes they are, `one` what was said already, and `so` their record as a meeting that settles them has it so far. Undefined where there is no such thing in them. */
+export const oneToCorrect = async (site: Site, code: string | null, of: string, locale: LanguageTag, one?: Said, so?: Held): Promise<OneToCorrect | undefined> => {
+  const theirs = so ?? (code === null ? undefined : await heldAt(site.tenant, code))
   if (of === ELSE) return { title: <LocaleAll.CorrectElse />, its: undefined, record: theirs, isInWords: true }
   const record = theirs && withOne(theirs, one, locale)
   if (!record) return undefined
@@ -108,7 +108,7 @@ export async function BoxesToCorrect({ site, what: { record, motion, election, w
       {!record || of === ELSE ? null : way ? (
         <RecordOfWay way={{ does: does ?? way.does, says: way.says }} held={record} changeable={await changeableAt(site)} locale={locale} isShown={isShown} />
       ) : motion ? (
-        <RecordOfMotion held={record} motion={motion} locale={locale} />
+        <RecordOfMotion site={site} held={record} motion={motion} locale={locale} />
       ) : election ? (
         <RecordOfElection held={record} election={election} />
       ) : (

@@ -5,6 +5,7 @@ import type { Who } from '../rights.ts'
 import type { Site } from '../site.ts'
 import { NotDone } from '../not-done.ts'
 import { decisionHere, isAbout, takeItsPlace } from './carrying.ts'
+import { LATER_FIRST } from './kinds.ts'
 import { decisionsIn, type Way } from './reading.ts'
 
 /** What a later meeting decided, by the item it was decided at. */
@@ -44,16 +45,19 @@ export const replaceWith = async (site: Site, who: Who, id: string, wayId: strin
   const [its] = await decisionsIn(site, [held.meeting], locale, { only: id })
   const way = its?.ways.find((one) => one.id === wayId)
   if (!way) throw new NotDone('gone')
+  // Which one went first is known.
+  if (way.problem === LATER_FIRST) return takeItsPlace(site, who, id, wayId, way.says?.later)
   const { those } = await canTakeItsPlace(site, who, held.meeting, way, locale)
   const later = those.find((one) => one.id === picked)?.id
   if (those.length > 0 && !later && picked !== NONE_OF_THEM) throw new NotTaken({ later: 'needs-later' })
   await takeItsPlace(site, who, id, wayId, later ?? (picked === NONE_OF_THEM ? null : undefined))
 }
 
-/** What took the place of it: as whoever keeps the meeting said, or else the first since then that is about the same thing. Undefined where nobody knows, or they may not see it. */
+/** What took the place of it, or went first: as whoever keeps the meeting said, or else the first since then that is about the same thing. Undefined where nobody knows, or they may not see it. */
 export const tookItsPlace = async (site: Site, who: Who, meeting: Meeting, way: Way, locale: LanguageTag): Promise<Later | undefined> => {
   const all = await after(site, who, meeting, locale)
-  const said = way.replaced?.later
-  const it = said === undefined ? all.find(({ ways }) => ways.some((one) => isAbout(one.does, way.does))) : all.find(({ id }) => id === said)
+  const said = way.replaced ? way.replaced.later : way.says?.later
+  // One of the same meeting can have, where that was told first.
+  const it = said === undefined ? all.find(({ ways }) => ways.some((one) => isAbout(one.does, way.does))) : (all.find(({ id }) => id === said) ?? (said ? (await decisionsIn(site, [meeting], locale, { only: said }))[0] : undefined))
   return it && asLater(it)
 }

@@ -10,7 +10,7 @@ import { languageOf } from '../href.ts'
 import { isId } from '../ids.ts'
 import { changeableAt, MOST } from '../item-forms.ts'
 import { peopleToName } from '../naming.ts'
-import { isOfficer, type Held } from '../live/held.ts'
+import type { Held } from '../live/held.ts'
 import type { Correction, InRecord, InWay } from '../live/kinds.ts'
 import { timeZoneOf } from '../meetings.ts'
 import type { LanguageTag } from '../languages.ts'
@@ -21,9 +21,11 @@ import { isSame } from '../same.ts'
 import { ways } from '../schema.ts'
 import type { Site } from '../site.ts'
 import { wallAt } from '../times.ts'
-import { otherOfElection, otherOfMotion, otherOfPeople, withRight } from './in-record.ts'
-import { electionRightIn, motionRightIn, peopleRightIn } from './right-forms.ts'
+import { isCalled } from '../live/electing.ts'
+import { otherOfElection, otherOfMotion, otherOfPeople } from './in-record.ts'
+import { electionRightIn, motionRightIn, peopleRightIn, sureIn } from './right-forms.ts'
 import { rightInWords, wayInWords } from './right-words.ts'
+import { lookAt } from './worked-out.ts'
 
 /**
  * What somebody says is not right in the minutes of a meeting: before the next
@@ -58,14 +60,24 @@ const isOther = (was: Does, is: Does): boolean => {
   return !isSame(valuesOf(was), valuesOf(is))
 }
 
-type Said = Pick<Correction, 'about' | 'words' | 'right' | 'besides'>
+/** With what comes of it, and of what was agreed to so far, as they read it. */
+type Said = Pick<Correction, 'about' | 'words' | 'right' | 'besides' | 'read'>
 type By = Pick<Acting, 'site' | 'place' | 'who'>
 
-/** What of the record somebody says is something else; or nothing that there is a field for. */
-const recordIn = async (form: FormData, theirs: Held, of: string, locale: LanguageTag): Promise<InRecord | null> => {
-  if (of === PEOPLE) return otherOfPeople(theirs, peopleRightIn(form))
-  if (theirs.elections.some(({ id }) => id === of)) return otherOfElection(theirs, of, electionRightIn(form, theirs, of))
-  return otherOfMotion(theirs, of, motionRightIn(form, theirs, of, { locale, starts: await startsIn(locale) }), locale)
+/**
+ * What of the record somebody says is something else, as the boxes for it have
+ * that; or null, where there is nothing other in them. `theirs` is what they
+ * look at, and `sent` the record as everybody was sent it.
+ */
+export const saidIn = async (form: FormData, theirs: Held, of: string, locale: LanguageTag, sent: Held = theirs): Promise<InRecord | null> => {
+  if (of === PEOPLE) {
+    const said = peopleRightIn(form)
+    // Most of the time it is they, and there is a box for them.
+    if (said.besides.some(({ name, isAnother }) => !isAnother && isCalled(theirs.attendees, name))) throw new NotDone('same-name')
+    return otherOfPeople(theirs, said)
+  }
+  if (theirs.elections.some(({ id }) => id === of)) return otherOfElection(theirs, of, electionRightIn(form, theirs, of), sent)
+  return otherOfMotion(theirs, of, motionRightIn(form, theirs, of, { locale, starts: await startsIn(locale) }), locale, sent)
 }
 
 const valueIn = async ({ site, place }: By, form: FormData, theirs: Held, way: Way): Promise<InWay | null> => {
@@ -79,9 +91,9 @@ const valueIn = async ({ site, place }: By, form: FormData, theirs: Held, way: W
   return isOther(does, is) ? { of: 'way', way: way.id, does: is } : null
 }
 
-/** Read it from its form. Throws `NotTaken` for what is wrong with a box, and `NotDone` where it can't be, or says nothing that is other. */
-export const correctionIn = (by: By, form: FormData, theirs: Held | undefined, of: string): Promise<Said> => askedAt('besides-another', saidIn(by, form, theirs, of))
-const saidIn = async (by: By, form: FormData, theirs: Held | undefined, of: string): Promise<Said> => {
+/** Read it from its form. Throws `NotTaken` for what is wrong with a box, and `NotDone` where it can't be, or says nothing that is other. `theirs` is the record they look at, and `sent` as everybody was sent it, where something was agreed to since. */
+export const correctionIn = (by: By, form: FormData, theirs: Held | undefined, of: string, sent?: Held): Promise<Said> => askedAt('besides-another', correctionFrom(by, form, theirs, of, sent))
+const correctionFrom = async (by: By, form: FormData, theirs: Held | undefined, of: string, sent: Held | undefined = theirs): Promise<Said> => {
   const locale = languageOf(by.place)
   const besides = wordsIn(form, 'correction', MOST.note)
   const own = besides ? { besides } : {}
@@ -101,10 +113,12 @@ const saidIn = async (by: By, form: FormData, theirs: Held | undefined, of: stri
   }
   if (!theirs) throw new NotDone('gone')
   const about = of === PEOPLE ? null : of
-  const right = await recordIn(form, theirs, of, locale)
-  if (!right && !besides) throw new NotDone('nothing-other')
+  const said = await saidIn(form, theirs, of, locale, sent)
+  if (!said && !besides) throw new NotDone('nothing-other')
   // What can't be is said now, and not as somebody approves them.
-  if (right) withRight(theirs, about, right, { by: by.who.sub, now: new Date(), locale, isOfficer })
+  const is = said && (await lookAt(by.site, theirs, { about, right: said }, { by: by.who.sub, now: new Date(), locale, sent }))
+  if (is) sureIn(form)(is.sure)
+  const right = is?.right ?? null
   const words = [right && (await rightInWords(theirs, about, right, locale)), besides && ended(besides)].filter(Boolean).join(' ')
-  return { about, words, ...(right ? { right, ...own } : {}) }
+  return { about, words, ...(right ? { right, ...own } : {}), ...(is && is.read.length > 0 ? { read: is.read } : {}) }
 }

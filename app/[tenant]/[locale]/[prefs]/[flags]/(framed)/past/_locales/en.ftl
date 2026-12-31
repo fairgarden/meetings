@@ -22,6 +22,10 @@ elected = Elected: { $what }
 #   $names (String) - "Dan W.", "Eva S. and Finn L."
 #   $position (String) - "Secretary"
 elected-to = { $names } ({ $position })
+# Enough voted for it, and it didn't count for want of something else: it came up again.
+# Variables:
+#   $what (String) - The same.
+not-yet = Voted for, but it didn’t count yet: { $what }
 lost = Not adopted: { $what }
 nothing-decided = Nothing was voted on.
 # One that nobody opened in the app.

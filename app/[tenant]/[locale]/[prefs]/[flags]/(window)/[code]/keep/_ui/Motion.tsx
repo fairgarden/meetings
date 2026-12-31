@@ -15,14 +15,15 @@ import { openBlanks } from '@fairgarden/meetings/lib/blanks'
 import { href } from '@fairgarden/meetings/lib/href'
 import { MOST } from '@fairgarden/meetings/lib/item-forms'
 import { Link } from '@fairgarden/meetings/lib/link'
-import { countedAt, rollSeen } from '@fairgarden/meetings/lib/live/comes'
+import { countedAt, rollSeen, takesNow } from '@fairgarden/meetings/lib/live/comes'
 import { saidFor } from '@fairgarden/meetings/lib/live/deeds'
 import { lacksOf } from '@fairgarden/meetings/lib/live/doing'
-import { answersTo, countOf, isMain, isSmall, mustCount, rollOf, takesOf, topOf, wantsSecond, type HeldMotion } from '@fairgarden/meetings/lib/live/held'
+import { answersTo, countOf, isMain, isSmall, isTold, rollOf, takesOf, topOf, wantsSecond, type HeldMotion } from '@fairgarden/meetings/lib/live/held'
 import { itemToAsk } from '@fairgarden/meetings/lib/live/purpose'
 import { asText } from '@fairgarden/meetings/lib/live/rewording'
 import { saysMore, textOf } from '@fairgarden/meetings/lib/live/screen-pages'
 import type { ShownMotion } from '@fairgarden/meetings/lib/live/screen-shape'
+import type { WhatItTakes } from '@fairgarden/meetings/lib/live/rules'
 import { usualMethod, type Method } from '@fairgarden/meetings/lib/order/votes'
 import { sentenceOf, startsIn } from '@fairgarden/meetings/lib/motion-sentences'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
@@ -33,10 +34,13 @@ import { RowsList } from '@fairgarden/meetings/lib/ui/Rows'
 import type { NotSent } from '@fairgarden/meetings/lib/live/kinds'
 import { isOfBylaws, tiesOf } from '@fairgarden/meetings/lib/decisions/ties'
 import { canStillChange } from '@fairgarden/meetings/lib/sent'
+import { asDate } from '@fairgarden/meetings/lib/times'
 import { NOT_SENT } from '../../../_live/why'
-import { bookName, KIND, METHOD, takesInWords } from '../../../_live/words'
+import { bookName, KIND, METHOD, needsInWords, takesInWords } from '../../../_live/words'
 import { Locale as LocaleLive } from '../../../_locales'
 import { LocaleKeep as Locale } from '../_locales'
+import { Untold } from './Untold'
+import { AllMembers } from './AllMembers'
 import { AmendedWords } from '../../../_live/Shown'
 import { BlankAsked } from './BlankAsked'
 import { ChangeNow } from './Change'
@@ -54,11 +58,11 @@ import { Comes, CountedVote } from './Vote'
 import styles from './keep.module.css'
 
 /** What the two ways a vote can go are called: a ruling stands or not, and something is taken up or not. */
-const waysOf = ({ takes }: Pick<ShownMotion, 'takes'>): [ReactNode, ReactNode] => {
+const waysOf = ({ takes, unmet }: Pick<ShownMotion, 'takes' | 'unmet'>): [ReactNode, ReactNode] => {
   if (takes === 'ruling-stands') return [<Locale.RulingStands key="y" />, <Locale.RulingFalls key="n" />]
   if (takes === 'considered') return [<Locale.TakeItUp key="y" />, <Locale.NotTakeItUp key="n" />]
   if (takes === 'unless-set-aside') return [<Locale.ToAgenda key="y" />, <Locale.NotToAgenda key="n" />]
-  return [<Locale.Adopted key="y" />, <Locale.NotAdopted key="n" />]
+  return [unmet.length > 0 ? <Locale.HasTheVotes key="y" /> : <Locale.Adopted key="y" />, <Locale.NotAdopted key="n" />]
 }
 
 const ALOUD: Record<Method, ReactNode> = {
@@ -154,10 +158,11 @@ async function Pending({ kept, motion, shown }: { kept: Kept; motion: HeldMotion
   const lacks = lacksOf(motion, held)
   const [blank] = motion.filled ? openBlanks(motion.filled) : []
   const its = motion.isItems && isMain(motion.kind) ? held.items.find(({ id }) => id === motion.item) : undefined
+  const takes = lacks || waits ? undefined : await takesNow(kept.here.site, held, motion)
   return (
     <>
       <WithGlyph status={waits ? 'info' : 'success'}>
-        {waits ? <LocaleLive.NeedsSecond /> : motion.seconded ? <><LocaleLive.Seconded />.</> : <Locale.NoSecondNeeded />} {takesInWords(shown)}
+        {waits ? <LocaleLive.NeedsSecond /> : motion.seconded ? <><LocaleLive.Seconded />.</> : <Locale.NoSecondNeeded />} {takesInWords({ ...shown, needs: takes?.needs })}
       </WithGlyph>
       {shown.letThrough ? (
         <Note>
@@ -183,7 +188,7 @@ async function Pending({ kept, motion, shown }: { kept: Kept; motion: HeldMotion
       ) : lacks === 'needs-committee' ? (
         <Alert status="info" statusLabel={<LocalePages.StatusInformation />} title={<Locale.NeedsCommitteeFirst />} role="note" />
       ) : waits ? null : (
-        <PutToVote kept={kept} motion={motion} />
+        <PutToVote kept={kept} motion={motion} takes={takes} />
       )}
       {its ? <Changes kept={kept} item={its} /> : null}
       <Folded name={motion.recommends ? <Locale.ChangeMover /> : lacks === 'needs-words' ? <Locale.WriteWords /> : <Locale.ChangeWords />} isOpen={lacks === 'needs-words'}>
@@ -279,22 +284,53 @@ function ChairDecides({ motion: { id, kind } }: { motion: HeldMotion }) {
   )
 }
 
+/** The first day a vote on it counts, where that is a change to the documents and procedure has said it. */
+const voteFromOf = ({ items }: Kept['held'], { isItems, item }: HeldMotion): string | undefined => (isItems ? items.find(({ id }) => id === item)?.heldTo?.voteFrom : undefined)
+
+/** What it takes with those who are here, before anybody votes: how many votes, by whose rule, and what is asked besides. */
+function ItTakes({ takes: { needs, says, unknown, untold, unread, unsure }, voteFrom, locale }: { takes: WhatItTakes; voteFrom: string | undefined; locale: string }) {
+  const { votes, of, always, by, unmet, unsaid } = needs
+  return (
+    <>
+      <p>
+        {of === null ? null : votes === null ? <Locale.VotesNever of={of} /> : by ? null : always ? <Locale.VotesAlways votes={votes} /> : <Locale.VotesNow votes={votes} of={of} />} {of !== null && votes === null ? says.join(' ') : null} {unread ? <Locale.VotesUnread /> : unknown ? <><Locale.VotesUnknown /> <Untold those={untold} locale={locale} /></> : unsure ? <Locale.VotesUnsure /> : null}
+      </p>
+      {unmet ? (
+        <Alert status="warning" statusLabel={<LocalePages.StatusWarning />} title={<Locale.NotYet />} role="note">
+          {unmet.join(' ')} {voteFrom ? <Locale.NotYetFrom day={asDate(voteFrom)} /> : null} <Locale.NotYetNote />
+        </Alert>
+      ) : null}
+      {unsaid ? (
+        <Alert status="info" statusLabel={<LocalePages.StatusInformation />} title={<Locale.MakeSure />} role="note">
+          {unsaid.join(' ')} <Locale.ChairSaysSo />
+        </Alert>
+      ) : null}
+    </>
+  )
+}
+
 /** How they vote: what is usual for one like it is chosen already. */
-async function PutToVote({ kept: { held }, motion }: { kept: Kept; motion: HeldMotion }) {
+async function PutToVote({ kept: { held, here }, motion, takes }: { kept: Kept; motion: HeldMotion; takes: WhatItTakes | undefined }) {
   // What came from home was a vote on the item itself, and is in no other count.
   const isSent = motion.isItems && motion.item !== null && isMain(motion.kind) && (await sentFromHome(held.meeting.tenant, motion.item)).length > 0
-  const isCounted = mustCount(held, motion)
+  const isCounted = isTold(held, motion) || takes?.mustCount === true
   const usual = usualMethod(takesOf(held, motion), isSmall(held))
-  const methods: Method[] = isCounted ? ['counted', 'roll-call', 'ballot'] : ['voice', 'hands', 'standing', 'consent', 'counted', 'roll-call', 'ballot']
+  // Where nobody objects everybody is for it. Of what doesn't count yet the chair can't say that it is adopted then.
+  const byConsent: Method[] = isTold(held, motion) || takes?.needs.unmet ? [] : ['consent']
+  const methods: Method[] = [...(isCounted ? [] : (['voice', 'hands', 'standing'] as const)), ...byConsent, 'counted', 'roll-call', 'ballot']
   return (
-    <Do does="put-to-vote" about={{ motion: motion.id }}>
-      <RadioField name="method" label={<Locale.HowToVote />} beside defaultValue={isSent ? 'ballot' : isCounted ? 'counted' : usual} note={isSent ? <Locale.FromHomeBallot /> : isCounted ? <Locale.MustCount /> : undefined} items={methods.map((method) => ({ value: method, label: METHOD[method] }))} />
-      <Stack row>
-        <Answers solid size="lg">
-          <Locale.PutToVote />
-        </Answers>
-      </Stack>
-    </Do>
+    <>
+      {takes ? <ItTakes takes={takes} voteFrom={voteFromOf(held, motion)} locale={here.around.locale} /> : null}
+      <AllMembers kept={{ held, here }} motion={motion} />
+      <Do does="put-to-vote" about={{ motion: motion.id }}>
+        <RadioField name="method" label={<Locale.HowToVote />} beside defaultValue={isSent ? 'ballot' : isCounted ? 'counted' : usual} note={isSent ? <Locale.FromHomeBallot /> : isCounted ? <Locale.MustCount /> : undefined} items={methods.map((method) => ({ value: method, label: METHOD[method] }))} />
+        <Stack row>
+          <Answers solid size="lg">
+            <Locale.PutToVote />
+          </Answers>
+        </Stack>
+      </Do>
+    </>
   )
 }
 
@@ -448,9 +484,12 @@ async function Voting({ kept, motion, shown }: { kept: Kept; motion: HeldMotion;
       <p>
         <Locale.ChairSays /> {ALOUD[method]}
       </p>
-      <Note>{takesInWords(shown)}</Note>
+      <Note>
+        {takesInWords(shown)} {needsInWords(shown)}
+      </Note>
+      {method === 'counted' || method === 'roll-call' ? <AllMembers kept={kept} motion={motion} /> : null}
       {method === 'counted' ? (
-        <CountedVote motion={motion.id} path={href(`/api/v1alpha1/meetings/${code}/motions/${motion.id}/counts`, place)} yes={yes} no={no} />
+        <CountedVote motion={motion.id} asOf={held.meeting.suspended} path={href(`/api/v1alpha1/meetings/${code}/motions/${motion.id}/counts`, place)} yes={yes} no={no} />
       ) : method === 'roll-call' ? (
         <ByName kept={kept} motion={motion} yes={yes} no={no} />
       ) : method === 'consent' ? (
@@ -521,7 +560,7 @@ async function ByName({ kept, motion, yes, no }: { kept: Kept; motion: HeldMotio
           <div className={styles.answers}>
             {comes?.adopted === false ? null : (
               <Answers name="adopted" value="yes" solid size="lg">
-                {yes}
+                {comes?.unmet ? <Locale.HasTheVotes /> : yes}
               </Answers>
             )}
             {comes?.adopted === true ? null : (

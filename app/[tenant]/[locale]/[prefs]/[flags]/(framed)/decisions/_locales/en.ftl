@@ -61,6 +61,9 @@ carries-done = It was done as it was adopted.
 # Of work that went to committees.
 carries-work = It is on the agendas of those who do it. How it stands is heard at each meeting until all of it is done.
 carries-work-done = The committees that were asked did all of it.
+# Of the minutes of that meeting, which others approve.
+carries-minutes = This app does. It puts the minutes on the agenda of whoever approves them.
+carries-minutes-done = This app did. The minutes are approved, so nothing is left to do.
 choose = Say How It Is Carried Out
 choose-other = Add Another Way
 
@@ -112,6 +115,7 @@ help-of-its-own = It is over in Procedure as it was decided at first. What chang
 help-unsaid = Write down in the minutes how it was voted on. The other app is told then.
 help-unsaid-approved = The minutes are approved without it. Put it to a vote again at a later meeting.
 write-how = Write It Down
+help-later-first = The later decision was carried out first. If that one holds, press “It Took Its Place.” If this one holds, press “Ask Again”: it is then carried out now, in place of the later one.
 help-otherwise = Ask whoever looks after that app, and ask again after that.
 ask-again = Ask Again
 
@@ -166,6 +170,8 @@ replaced-none = None of these
 replaced-button = It Took Its Place
 replaced-sure = Did a later decision take the place of this one?
 replaced-sure-note = Its draft in Procedure is closed, and nothing more comes of it. This can’t be undone.
+# Of one that no app was ever told of.
+replaced-never = Nothing comes of this one then. This can’t be undone.
 # Variables:
 #   $date (Date) - The day of a later decision.
 replaced-on = { DATETIME($date, dateStyle: "long") }

@@ -127,4 +127,14 @@ describe('what something changes besides', () => {
     expect(said('joined', { who: 'Finn A.' }, 'committee:tool-committee')).toMatchObject({ effect: { committee: tools, who: ['finn'] } })
     expect(theirsOf('executive', there).hows).toEqual(['joined', 'left'])
   })
+
+  it('is who fills an office that is empty, and who gave it up, for the body that the documents have fill it: and not who is removed from it', () => {
+    const filling: Changeable = { ...there, fills: { treasurer: 'executive' } }
+    expect(theirsOf('executive', filling).hows).toEqual(['joined', 'left', 'filled', 'resigned'])
+    const which = (how: EffectHow) => theirsOf('executive', filling, how).positions.map(({ id }) => id)
+    expect([which('filled'), which('resigned'), which('removed')]).toEqual([['treasurer'], ['treasurer'], []])
+    // It is nobody else's by that, and the members can do it all the same.
+    expect(theirsOf('committee:beds', filling, 'filled').positions).toEqual([])
+    expect(theirsOf('membership', filling, 'removed').positions).toHaveLength(2)
+  })
 })

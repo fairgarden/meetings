@@ -12,7 +12,7 @@ import { Locale as LocaleMeeting } from '../_locales'
 type Its = { unsent: Unsent; meeting: Meeting; timeZone: string }
 
 export function AboutUnsent({ unsent: { what, since, is }, meeting, timeZone }: Its) {
-  if (is === 'printing') return <LocaleMeeting.UnsentPrinting />
+  if (is === 'printing') return <LocaleMeeting.UnsentPrinting what={what} />
   // The day everybody is to have it by, where a document names one and it has not passed.
   const by = what === 'notice' && meeting.noticeInDocuments && noticeDueIs(meeting, timeZone) === 'ahead' ? asDate(noticeDueOn(meeting, timeZone)) : undefined
   return (
@@ -22,12 +22,12 @@ export function AboutUnsent({ unsent: { what, since, is }, meeting, timeZone }: 
   )
 }
 
-export function UnsentAlert({ action, ...its }: Its & { action?: ReactNode }) {
+export function UnsentAlert({ action, triesAgain = false, ...its }: Its & { action?: ReactNode; /** The button there does, and not only goes to where one is. */ triesAgain?: boolean }) {
   const { what, is } = its.unsent
   const isFine = is === 'printing'
   return (
     <Alert status={isFine ? 'info' : 'warning'} statusLabel={isFine ? <Locale.StatusInformation /> : <Locale.StatusWarning />} title={isFine ? <LocaleMeeting.UnsentGoing what={what} /> : is === 'over' ? <LocaleMeeting.UnsentNot what={what} /> : <LocaleMeeting.UnsentTitle what={what} />} role="note" action={isFine ? undefined : action}>
-      <AboutUnsent {...its} />
+      <AboutUnsent {...its} /> {triesAgain && is === 'waiting' ? <LocaleMeeting.UnsentAgain /> : null}
     </Alert>
   )
 }

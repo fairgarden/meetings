@@ -1,5 +1,7 @@
 import { onTheTable, takenUp, type Says } from '../carry-over.ts'
+import { db } from '../db.ts'
 import { previousOf, timeZoneOf } from '../meetings.ts'
+import { everFrom } from '../origins.ts'
 import type { Site } from '../site.ts'
 import { wallAt } from '../times.ts'
 import type { Held } from './held.ts'
@@ -16,6 +18,6 @@ export interface Lying {
 export const tableAt = async ({ tenant }: Pick<Site, 'tenant'>, { meeting, items }: Pick<Held, 'meeting' | 'items'>): Promise<Lying[]> =>
   onTheTable(
     await previousOf(tenant, meeting),
-    items.map(({ fromItem }) => fromItem),
+    await everFrom(await db(), tenant, items),
     wallAt(meeting.startedAt ?? meeting.startsAt, (await timeZoneOf(tenant)) ?? 'UTC').day
   ).map((item) => ({ id: item.id, title: item.title, says: takenUp(item) }))

@@ -1,8 +1,9 @@
-import { inTheirWords, itemInWords, namesAt, nameOfMeeting, nameOfWho, type Around } from '../in-words.ts'
+import { filledInWords, inTheirWords, itemInWords, namesAt, nameOfMeeting, nameOfWho, type Around } from '../in-words.ts'
 import { Locale } from '@fairgarden/meetings/app/_locales'
 import { valueInWords, openBlanks } from '../blanks.ts'
 import { inSections } from '../agenda-order.ts'
 import type { LanguageTag } from '../languages.ts'
+import { isFilledAlready } from '../ballots/filled.ts'
 import { BLANK, NOT_COUNTED } from '../ballots/kinds.ts'
 import { becameOf, isAtOnce, purposeOf } from '../kinds.ts'
 import type { Ahead } from '../decisions/ahead.ts'
@@ -15,10 +16,10 @@ import { saidChange } from './aloud.ts'
 import type { File, Item, Meeting } from '../meetings.ts'
 import { howMany } from './balloting.ts'
 import { countOfElection, elected, roundOf, seatsLeft, standing, stillIn, undeclared, wantsSecond as isUnseconded } from './electing.ts'
-import { answersTo, calledOf, countOf, inLine, isMain, isOfficer, isSmall, notSentOf, pileOf, quorumOf, rollOf, takesOf, topOf, votersOf, wantsSecond, type Held, type HeldMotion } from './held.ts'
+import { answersTo, calledOf, countOf, inLine, isMain, isOfExecutive, isSmall, notSentOf, pileOf, quorumOf, rollOf, takesOf, topOf, votersOf, wantsSecond, type Held, type HeldMotion } from './held.ts'
 import { isBecause, type Step } from './kinds.ts'
 import { asText, inTurn } from './rewording.ts'
-import { changeOf } from './screen-pages.ts'
+import { changeOf, oneByOne } from './screen-pages.ts'
 import type { Screen, ShownBallot, ShownDecision, ShownElection, ShownItem, ShownMotion, ShownResult } from './screen-shape.ts'
 import { itemOf, passedOver, sectionAt } from './steps.ts'
 
@@ -44,8 +45,12 @@ export interface AroundScreen {
   decided: readonly ShownDecision[] | null
   /** Who gives the report of each committee that has one: see `referrals/heads.ts`. */
   givers?: ReadonlyMap<string, string | null>
+  /** Who was elected before after all, by the item of an election: see `ballots/filled.ts`. */
+  filled?: Around['filled']
   /** What each thing there was about, for a correction of something that is not among those. */
   titles?: ReadonlyMap<string, string>
+  /** What comes of each correction, by its id: see `minutes/worked-out.ts`. */
+  comes?: ReadonlyMap<string, string>
   /** The change to the documents that is up. Null where it could not be had, and undefined where what is up is none. */
   change?: Ahead | null
   /** Where the page of the meeting is, as somebody would type it. */
@@ -183,6 +188,8 @@ const shownMotion = async (held: Held, motion: HeldMotion, around: Around, { cha
     takes: takesOf(held, motion),
     asks: motion.asks,
     told: motion.told,
+    needs: state === 'voting' ? needsShown(held, motion) : null,
+    unmet: motion.unmet ?? (state === 'voting' ? (motion.needs?.unmet ?? []) : []),
     // For the committee itself that is what it is about to say.
     advised: motion.isItems && item?.recommends && item.fromCommittee && !item.asks ? await recommendationInWords(item.recommends, inTheirWords(item.fromCommittee, locale), locale) : null,
     notSent,
@@ -229,17 +236,29 @@ export const aloudInWords = async (held: Held, motion: HeldMotion, around: Aroun
   return motion.words ? `${says} ${ended(capital(motion.words, locale))}` : says
 }
 
+/** How many votes it takes, where that is still so with those who are here. By ballot somebody can have voted from home: it is only said where that makes no difference. */
+const needsShown = (held: Held, { needs, method }: HeldMotion): ShownMotion['needs'] => {
+  if (!needs?.of) return null
+  const { votes, of, always, by } = needs
+  const isOfAll = by !== undefined && by.whose !== 'here'
+  return isOfAll || (method !== 'ballot' && of === votersOf(held).length) ? { votes, of, ...(always ? { always } : {}), ...(by ? { by } : {}) } : null
+}
+
 /** The election that is up: who stands, by the names everybody knows. Who may not serve, and why, is the secretary's alone. */
-const electionOn = (held: Held, nameOf: (account: string | null) => string | null): ShownElection | null => {
+const electionOn = async (held: Held, nameOf: (account: string | null) => string | null, { filled, locale, timeZone }: Pick<AroundScreen, 'filled' | 'locale' | 'timeZone'>): Promise<ShownElection | null> => {
   const its = held.elections.find(({ id }) => id === itemOf(held.meeting.step))
   if (!its) return null
+  const before = filled?.get(its.id)
+  // Nobody is asked to stand then: what is left to say is who has it.
+  const isFilled = isFilledAlready(its, filled)
   return {
     title: its.title,
     state: its.state,
     seats: its.seats,
-    left: seatsLeft(held, its),
+    left: isFilled ? 0 : seatsLeft(held, its),
     round: roundOf(held, its.id),
-    standing: stillIn(held, its.id).map((one) => ({ name: one.name, by: one.fromCommittee ?? one.byName ?? (one.by !== null && one.by !== one.account ? nameOf(one.by) : null), waits: isUnseconded(one, its) })),
+    filled: before && its.state !== 'decided' ? await filledInWords(before, { locale, timeZone }) : null,
+    standing: (isFilled ? [] : stillIn(held, its.id)).map((one) => ({ name: one.name, by: one.fromCommittee ?? one.byName ?? (one.by !== null && one.by !== one.account ? nameOf(one.by) : null), waits: isUnseconded(one, its) })),
     elected: elected(held, its.id).map(({ name, takes }) => ({ name, isAsked: takes === null })),
   }
 }
@@ -286,7 +305,7 @@ const resultOfElection = (held: Held, { election, ballot: which, until }: { elec
   }
 }
 
-export const screenOf = async (held: Held, { locale, timeZone, dates, files, decided, givers, titles, change, address, next, now }: AroundScreen): Promise<Screen> => {
+export const screenOf = async (held: Held, { locale, timeZone, dates, files, decided, givers, filled, titles, comes, change, address, next, now }: AroundScreen): Promise<Screen> => {
   const { meeting, sections, items, attendees, motions } = held
   const names = namesAt(attendees)
   const around: Around = { locale, timeZone, dates, names, body: meeting.body, bodyName: meeting.bodyName }
@@ -325,6 +344,8 @@ export const screenOf = async (held: Held, { locale, timeZone, dates, files, dec
     const wasMade = motions.some(({ item: its, isItems }) => isItems && its === upId)
     const said = await itemInWords(upItem, around, wasMade ? { isMade: true } : {})
     const isMinutes = upItem.kind === 'minutes'
+    // Until that is decided nobody can say of the others that they are right after it.
+    const apart = isAtOnce(upItem) && upItem.outcome === null ? line.flatMap(({ item: one }, nth) => (one.under === upId && one.work && one.outcome === null ? [agenda[nth].title] : [])) : []
     const sentAs = meeting.noticedAt !== null && upItem.sent !== null && 'version' in upItem.sent ? upItem.sent.version : null
     // What was read before it was up says nothing of what it reads now.
     const reads = change?.version != null && change.version === upItem.version ? change.version : null
@@ -337,6 +358,7 @@ export const screenOf = async (held: Held, { locale, timeZone, dates, files, dec
       // One that somebody took out of the others is voted on as it reads.
       work: upItem.work && !isAtOnce(upItem) ? [] : said.parts.length > 0 ? said.parts.map(({ name, lines }) => ({ committee: name, tasks: lines.map(({ says }) => says) })) : said.tasks.length > 0 ? [{ committee: null, tasks: [...said.tasks] }] : [],
       isAtOnce: isAtOnce(upItem),
+      apart: apart.length > 0 ? await Locale.VotedOnApart.text({ what: oneByOne(apart, locale), count: apart.length }, { locale }) : null,
       photos: files.filter((file) => file.item === upId && file.kind === 'photo').map(({ id, alt, caption, width, height }) => ({ id, alt, caption, width: width ?? 4, height: height ?? 3 })),
       isChange: isChanging,
       change: change ? changeOf(change.texts.map(({ title, before, after }) => ({ title, before: before ?? '', after: after ?? '' }))) : null,
@@ -345,10 +367,10 @@ export const screenOf = async (held: Held, { locale, timeZone, dates, files, dec
       isOtherwise: reads !== null && sentAs !== null && reads !== sentAs,
       decided: isMinutes && decided ? [...decided] : null,
       corrections: await Promise.all(
-        upItem.corrections.map(async ({ id, about, words, wordsFirst = null, end = null, isDone = false }) => {
+        upItem.corrections.map(async ({ id, about, words, wordsFirst = null, end = null, isDone = false, came = comes?.get(id) }) => {
           const title = about === null || decided?.some((one) => one.id === about) ? undefined : titles?.get(about)
           const says = title ? await Locale.MinutesCorrectionAbout.text({ about: title, words }, { locale }) : words
-          return { id, about, words: isDone ? await Locale.CorrectionDoneBefore.text({ words: says }, { locale }) : says, wordsFirst, end }
+          return { id, about, words: isDone ? await Locale.CorrectionDoneBefore.text({ words: says }, { locale }) : says, comes: came || null, wordsFirst, end }
         })
       ),
       photo: meeting.shown?.photo ?? null,
@@ -365,7 +387,7 @@ export const screenOf = async (held: Held, { locale, timeZone, dates, files, dec
     return motion ? { what: 'result', motion: await shownMotion(held, motion, around, its), until } : null
   }
 
-  const quorum = quorumOf(held, isOfficer)
+  const quorum = quorumOf(held)
   const called = meeting.step === 'roll' ? calledOf(held) : undefined
   const [pile, upNow, overNow, name, who] = await Promise.all([
     Promise.all(pileOf(motions).map((motion) => shownMotion(held, motion, around, its))),
@@ -390,14 +412,14 @@ export const screenOf = async (held: Held, { locale, timeZone, dates, files, dec
     chair: nameOf(meeting.chair),
     secretary: nameOf(meeting.secretary),
     section: sectionAt(sections, items, meeting.step)?.name ?? null,
-    quorum: quorum ? { ...quorum, officers: meeting.quorumSeen?.officers ?? null, inDocuments: meeting.quorumSeen?.inDocuments ?? false, unread: meeting.quorumSeen?.unread ?? false } : null,
+    quorum: quorum ? { ...quorum, officers: meeting.quorumSeen?.officers ?? null, isExecutive: isOfExecutive(held), inDocuments: meeting.quorumSeen?.inDocuments ?? false, unread: meeting.quorumSeen?.unread ?? false } : null,
     items: agenda,
     asked,
     isAgendaApproved: meeting.agendaApprovedAt !== null,
     roll: attendees.map((one) => ({ name: one.name ?? nameless, status: one.status === 'expected' ? 'waiting' : one.status, votes: one.votes, isCalled: one.id === called?.id })),
     up: upNow,
     pile,
-    election: electionOn(held, nameOf),
+    election: await electionOn(held, nameOf, { filled, locale, timeZone }),
     ballot: ballotOn(held, pile.at(-1)),
     over: overNow,
     hands: inLine(held).map(({ account, hasMotion }) => ({ name: nameOf(account)!, kind: hasMotion ? 'motion' : 'speak' })),

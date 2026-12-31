@@ -67,6 +67,18 @@ describe('the days it could be', () => {
     expect(offered.last?.code).toBe(other)
   })
 
+  it('begin with the one that somebody picked in the year ahead, where the documents have it and nothing is planned for it', async () => {
+    const documentsDay = async (on: string) => those(await offersFor(site, 'membership', NOW, on))[0]?.slice(0, 2)
+    expect(await documentsDay('2027-04-13')).toEqual(['documents', '2027-04-13T19:00'])
+    // No second Tuesday, and one that is over.
+    for (const day of ['2027-04-14', '2026-04-14']) expect(await documentsDay(day), day).toEqual(['documents', '2027-01-12T19:00'])
+    const code = await scheduleMeeting(site, ben, NEXT)
+    await database.pool.query("update meetings_meetings set starts_at = '2027-04-13T19:00-04', ends_at = '2027-04-13T20:00-04' where code = $1", [code])
+    expect(await documentsDay('2027-04-13')).toEqual(['documents', '2027-05-11T19:00'])
+    // One in between that nobody has planned.
+    expect(await documentsDay('2027-02-09')).toEqual(['documents', '2027-02-09T19:00'])
+  })
+
   it('of a body the documents have no day for are only when they are free', async () => {
     const offered = await offersFor(site, 'committee:compost', NOW)
     expect([offered.regular, offered.dayAlone, offered.offers, offered.lasts]).toEqual([null, null, [], 120])

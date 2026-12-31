@@ -1,6 +1,7 @@
-import { amendmentAt } from '../amendments.ts'
+import { amendmentAt, heldToOf } from '../amendments.ts'
 import { ifAtAll } from '../asking.ts'
 import type { Filled } from '../blanks.ts'
+import type { HeldTo } from '../matters.ts'
 import type { Item } from '../meetings.ts'
 import { remembering } from '../remembering.ts'
 import type { Site } from '../site.ts'
@@ -17,6 +18,8 @@ export interface Ahead {
   version: string | null
   /** The day it takes effect, where that isn't as soon as it is adopted. */
   effectiveOn: string | null
+  /** Of a draft: what a vote on it is held to, as far as procedure says that. */
+  heldTo?: HeldTo | null
 }
 
 const MINUTE_MS = 60_000
@@ -29,7 +32,7 @@ const PATIENCE_MS = 2500
 export const draftAhead = (site: Site, draft: string, version: string | null = null): Promise<Ahead | null> =>
   kept(`${site.tenant} draft ${draft} ${version ?? ''}`, async () => {
     const its = await ifAtAll(amendmentAt(site, draft, { patienceMs: PATIENCE_MS }))
-    return its ? { texts: its.texts, version: its.version, effectiveOn: its.effectiveOn ?? null } : null
+    return its ? { texts: its.texts, version: its.version, effectiveOn: its.effectiveOn ?? null, heldTo: heldToOf(its) } : null
   })
 
 /** The motion something is tied to, as it reads now. */

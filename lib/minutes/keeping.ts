@@ -10,7 +10,7 @@ import { fileKey, keep, keptAt } from '../files.ts'
 import { itemInWords, namesAt, type Around } from '../in-words.ts'
 import { DEFAULT_LANGUAGE } from '../languages.ts'
 import type { Held } from '../live/held.ts'
-import type { Correction } from '../live/kinds.ts'
+import { withWhatCame, type Correction } from '../live/kinds.ts'
 import { heldAt, heldIn, hold } from '../live/holding.ts'
 import { logError } from '../log.ts'
 import { callOff, isReady, mailLater, sendMailings } from '../mailings.ts'
@@ -52,7 +52,7 @@ export interface DraftNow {
 const ofMeeting = (table: typeof editions | typeof minutes, tenant: string, meeting: string) => and(eq(table.tenant, tenant), eq(table.meeting, meeting))
 
 /** What each motion of a meeting was about, and each thing on its agenda, by its title: for what was put right about it at another. */
-const titlesAt = async (tenant: string, code: string): Promise<[string, string][]> => {
+export const titlesAt = async (tenant: string, code: string): Promise<[string, string][]> => {
   const [held, whole] = await Promise.all([heldAt(tenant, code), wholeMeeting(tenant, code)])
   if (!held || !whole) return []
   const around: Around = { locale: DEFAULT_LANGUAGE, timeZone: whole.timeZone, dates: await datesOf(tenant, held.items.map(({ minutesOf: of }) => of)), names: namesAt(held.attendees), body: held.meeting.body }
@@ -329,10 +329,10 @@ const asCorrected = (sent: Minutes, now: Minutes, held: Pick<Held, 'motions'>, c
   const summaries = new Set(since.flatMap((of) => (of.startsWith('summary:') ? [aboutOf(of)] : [])))
   const right = new Map(now.parts.flatMap(({ entries }) => entries.filter(({ id }) => entriesOf.has(id)).map((entry) => [entry.id, entry] as const)))
   const isThere = new Set(sent.parts.flatMap(({ entries }) => entries.map(({ id }) => id)))
-  const { there, online, guests, quorum, names, byCall } = now
+  const { there, online, elsewhere, guests, quorum, names, byCall } = now
   return {
     ...sent,
-    ...(since.includes('people') || those.some((one) => one.right.of === 'people') ? { there, online, guests, quorum, names, byCall } : {}),
+    ...(since.includes('people') || those.some((one) => one.right.of === 'people') ? { there, online, elsewhere, guests, quorum, names, byCall } : {}),
     opening: sent.opening.map((one) => (one.said === 'motion' && about.has(one.id) ? (now.opening.find((other) => other.said === 'motion' && other.id === one.id) ?? one) : one)),
     parts: [...sent.parts, ...now.parts.filter(({ section, entries }) => entries.some(({ id }) => right.has(id) && !isThere.has(id)) && !sent.parts.some((one) => one.section === section)).map(({ section }) => ({ section, entries: [] }))].map(({ section, entries }) => ({
       section,
@@ -372,7 +372,7 @@ export const approvedOf = async (site: Site, code: string, { atAll = true }: { /
   const approved: Approved = {
     by: kept.approvedBy,
     on: wallAt(by.meeting.startedAt ?? by.meeting.startsAt, timeZone ?? 'UTC').day,
-    corrections: item.corrections.flatMap(({ words, about, end }) => (end === 'agreed' || end === 'voted' ? [{ words, about: about === null ? null : (titles.get(about) ?? null), motion: about, end }] : [])),
+    corrections: item.corrections.flatMap(({ about, end, ...one }) => (end === 'agreed' || end === 'voted' ? [{ words: withWhatCame(one), about: about === null ? null : (titles.get(about) ?? null), motion: about, end }] : [])),
   }
   await database.transaction(async (tx) => {
     // It can have been taken back since.

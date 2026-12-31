@@ -9,7 +9,7 @@ import { items, meetings, motions, votesTold } from '../schema.ts'
 import { isSame } from '../same.ts'
 import type { Site } from '../site.ts'
 import { wallAt } from '../times.ts'
-import type { Held, HeldMotion } from './held.ts'
+import { couldVote, type Held, type HeldMotion } from './held.ts'
 import { heldAt } from './holding.ts'
 import type { ToldOfVote } from './kinds.ts'
 
@@ -24,12 +24,14 @@ import type { ToldOfVote } from './kinds.ts'
 type Counted = ToldOfVote['vote']
 
 /** What is to be told of a motion, if anything: how it was counted, by which words. */
-export const voteOf = ({ meeting, voters }: { meeting: Pick<Meeting, 'body'>; voters: number }, item: Pick<Item, 'kind' | 'draft'> | undefined, motion: Pick<HeldMotion, 'isItems' | 'state' | 'outcome' | 'for' | 'against' | 'abstained' | 'version'>): Counted | undefined => {
+export const voteOf = ({ meeting, voters }: { meeting: Pick<Meeting, 'body'>; voters: number }, item: Pick<Item, 'kind' | 'draft'> | undefined, motion: Pick<HeldMotion, 'isItems' | 'state' | 'outcome' | 'for' | 'against' | 'abstained' | 'takingPart' | 'version'>): Counted | undefined => {
   if (item?.kind !== 'amendment' || !item.draft || !motion.isItems || !decidesAmendments(meeting.body)) return undefined
-  const { state, outcome, for: inFavor, against, abstained, version } = motion
-  if (state !== 'decided' || (outcome !== 'adopted' && outcome !== 'lost') || inFavor === null || against === null || !version) return undefined
-  const cast = inFavor + against + (abstained ?? 0)
-  return { version, inFavor, against, abstained: abstained ?? 0, entitled: Math.max(voters, cast) }
+  const { state, outcome, for: inFavor, against, version, takingPart } = motion
+  // One that enough voted for before it could count is written down there as well.
+  if (state !== 'decided' || (outcome !== 'adopted' && outcome !== 'lost' && outcome !== 'not-yet') || inFavor === null || against === null || !version) return undefined
+  // Whoever was there and voted neither way abstained.
+  const abstained = Math.max(motion.abstained ?? 0, (takingPart ?? 0) - inFavor - against)
+  return { version, inFavor, against, abstained, entitled: Math.max(voters, inFavor + against + abstained) }
 }
 
 interface Told {
@@ -63,7 +65,7 @@ interface Vote {
 }
 const votesOf = (held: Held, all: readonly Told[]): Vote[] => {
   const { meeting } = held
-  const voters = held.attendees.filter(({ votes }) => votes).length
+  const voters = couldVote(held)
   const drafts = new Set([...all.map(({ draft }) => draft), ...held.items.flatMap(({ kind, draft }) => (kind === 'amendment' && draft ? [draft] : []))])
   return [...drafts].map((draft) => {
     const those = held.items.filter((one) => one.kind === 'amendment' && one.draft === draft)

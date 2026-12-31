@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, lte, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm'
 import type { AnyPgColumn, PgUpdateSetSource } from 'drizzle-orm/pg-core'
 import { amendmentAt, meetingToldOf } from '../amendments.ts'
 import { CouldNotAsk, ifAtAll, SaidNo } from '../asking.ts'
@@ -6,7 +6,7 @@ import { isPreview } from '../config.ts'
 import { db } from '../db.ts'
 import { itemInWords, nameOfMeeting, namesAt, type Around } from '../in-words.ts'
 import { DEFAULT_LANGUAGE } from '../languages.ts'
-import type { Held, HeldMotion } from '../live/held.ts'
+import { couldVote, type Held, type HeldMotion } from '../live/held.ts'
 import { heldAt, LAST_WORD_MS } from '../live/holding.ts'
 import { logError, withoutValues } from '../log.ts'
 import { wasThere } from '../minutes/drafting.ts'
@@ -21,9 +21,9 @@ import { serviceUrl } from '../services.ts'
 import { siteToDo, type Site } from '../site.ts'
 import { instantAt, wallAt } from '../times.ts'
 import { haveDone, type ActionSpec } from './actions.ts'
-import { isAgreed, isToBegin, motionOf } from './carrying.ts'
+import { asDecided, isAboutTheSame, isAgreed, isAllIn, isToBegin, motionOf } from './carrying.ts'
 import { isDecision, kindOf, votedOn, worthOf } from './decided.ts'
-import type { WaySays } from './kinds.ts'
+import { LATER_FIRST, type WaySays } from './kinds.ts'
 import type { Way } from './reading.ts'
 import { decisionAt, tellApproval, tellDecision, wouldChange, type Applies, type DecisionSpec, type MotionToldOf, type VoteToldOf } from './settings.ts'
 import { thatWords } from './words.ts'
@@ -57,17 +57,17 @@ export interface Its {
 /** What procedure is told of the motion itself. */
 export const toldOf = ({ title, text, by }: Pick<Its, 'title' | 'text' | 'by'>): MotionToldOf => ({ title: title.slice(0, 200), text: text.slice(0, 8000), ...(by ? { movedBy: by.slice(0, 200) } : {}) })
 
-/** How many were there who could vote, and how many could at all: never fewer than voted. */
-const present = ({ attendees }: Pick<Held, 'attendees'>, cast: number) => {
-  const there = Math.max(cast, attendees.filter((one) => one.votes && wasThere(one)).length)
-  return { present: there, entitled: Math.max(there, attendees.filter(({ votes }) => votes).length) }
+/** How many took part who could vote, and how many could at all, as the documents were asked of that vote here: never fewer than voted. Where nobody wrote down who was there as they voted, it is whoever was at the meeting. */
+const present = (held: Pick<Held, 'meeting' | 'attendees'>, cast: number, takingPart: number | null = null) => {
+  const there = Math.max(cast, takingPart ?? held.attendees.filter((one) => one.votes && wasThere(one)).length)
+  return { present: there, entitled: Math.max(there, couldVote(held)) }
 }
 /** How it was voted on. Undefined where nobody wrote that down. */
 export const voteOf = ({ held, motion }: Pick<Its, 'held' | 'motion'>, adopted: boolean): VoteToldOf | undefined => {
   const was = votedOn(motion)
   if (!was) return undefined
   const { inFavor = 0, against = 0, abstained = 0 } = was
-  return { ...was, adopted, ...present(held, inFavor + against + abstained) }
+  return { ...was, adopted, ...present(held, inFavor + against + abstained, motion?.takingPart) }
 }
 
 const dayOf = ({ startedAt, startsAt }: Held['meeting'], timeZone: string) => wallAt(startedAt ?? startsAt, timeZone).day
@@ -230,18 +230,24 @@ const tellProcedure = async (site: Site, before: Its): Promise<void> => {
   } else await noted(way, { ...later, ...isOnItsWay })
 }
 
-const tellService = async (site: Site, its: Its): Promise<void> => {
+/** Whether it was told something. */
+const tellService = async (site: Site, its: Its): Promise<boolean> => {
   const { way } = its
   const { does } = way
   const spec = await actionOf(site, its)
   const later: Set = { nextAt: its.approvedFrom }
-  if (does.what !== 'service' || !spec) return noted(way, later)
+  const notNow = async (is: Set) => {
+    await noted(way, is)
+    return false
+  }
+  if (does.what !== 'service' || !spec) return notNow(later)
   // It does it at once, so it hears of it on the day.
   const from = does.begins ? instantAt({ day: does.begins, time: '00:00' }, its.timeZone) : null
-  if (from && from > new Date() && way.toldAt === null) return noted(way, { nextAt: from })
-  if (isTold(way, spec)) return noted(way, { ...later, state: 'told' })
+  if (from && from > new Date() && way.toldAt === null) return notNow({ nextAt: from })
+  if (isTold(way, spec)) return notNow({ ...later, state: 'told' })
   const says = await haveDone(site, does.action.service, { uid: way.id, revision: await about(way, spec), ...spec }, DEFAULT_LANGUAGE)
   await noted(way, { ...said(says), ...later, isAnswered: true, toldAt: now, state: 'told', problem: null, isApprovalTold: spec.approved })
+  return true
 }
 
 const OF_AMENDMENT: Record<Awaited<ReturnType<typeof amendmentAt>>['state'], WaySays['state']> = { open: 'waiting', review: 'waiting', approved: 'waiting', adopted: 'in-force', closed: 'given-up' }
@@ -255,12 +261,53 @@ const ofAmendment = async (site: Site, draft: string, motion: HeldMotion | null)
   return { state: is === 'waiting' && ready ? 'ready' : is, ...(is === 'waiting' && missing?.length ? { missing } : {}), ...(effectiveOn ? { effectiveOn } : {}), draft: { name: draft, title, version, editUrl } }
 }
 
-const sendOne = async (site: Site, way: Way): Promise<Error | undefined> => {
+/** How often it lets another go first: for about an hour while people come by, and for some hours where only the schedule does. */
+const WAITS_FOR_IT = 8
+/** What it has to do with what the same meeting decided about the same thing: a service goes by the order in which it hears of them. */
+interface Beside {
+  /** One from before it is still on its way, so it lets that go first. */
+  isToWait: boolean
+  /** One from after it was told already, as this one could not be, and is what holds. */
+  tookItsPlace?: Way
+  /** The same of one that doesn't do all that this one does: whether the rest still holds, somebody has to say. */
+  wentFirst?: Way
+  /** Those from after it that the service would not do: there they were the first it heard. */
+  toTellAgain: Way[]
+}
+const besideIt = async ({ way, held, item }: Its): Promise<Beside> => {
+  if (way.toldAt !== null) return { isToWait: false, toTellAgain: [] }
+  const all = (await (await db()).select().from(ways).where(and(eq(ways.tenant, way.tenant), eq(ways.meeting, way.meeting), ne(ways.item, way.item)))).filter((one) => isAboutTheSame(one.does, way.does) && !one.further)
+  const inOrder = asDecided(held)
+  const isNo = ({ state, says }: Way) => state === 'refused' || says?.state === 'refused' || says?.state === 'given-up'
+  const since = isAgreed(way, item) && !way.settled ? all.filter((one) => one.toldAt !== null && one.replaced === null && inOrder(one, way) > 0) : []
+  const stand = since.filter((one) => !isNo(one)).sort(inOrder)
+  return {
+    isToWait: way.attempts <= WAITS_FOR_IT && all.some((one) => one.state === 'waiting' && one.toldAt === null && one.nextAt !== null && inOrder(one, way) < 0),
+    ...(stand.length > 0 ? (stand.some((one) => isAllIn(way.does, one.does)) ? { tookItsPlace: stand.at(-1) } : { wentFirst: stand.at(-1) }) : {}),
+    toTellAgain: since.filter((one) => one.does.what === 'service' && isNo(one)),
+  }
+}
+/** Tell one again, with nothing else in it: under a higher number a service looks at what it would not do anew. */
+const anew = (those: readonly Way[]) => Promise.all(those.map(async (one) => (await db()).update(ways).set({ told: null, isAnswered: false, state: 'waiting', problem: null, attempts: 0, nextAt: now }).where(itsRow(one))))
+
+const sendOne = async (site: Site, due: Way): Promise<Error | undefined> => {
+  // What nobody was told of is over only for as long as the later one stands.
+  const wasOver = due.replaced !== null && due.toldAt === null
+  const way = wasOver ? { ...due, replaced: null } : due
   const service = way.does.what === 'service' ? way.does.action.service : 'procedure'
   try {
     const its = await itsOf(site, way)
+    const beside = its && (await besideIt(its))
+    // Whether that is all of it is for somebody to say, and they have.
+    const tookItsPlace = beside?.tookItsPlace ?? (wasOver && due.replaced?.by ? beside?.wentFirst : undefined)
+    if (!tookItsPlace && (wasOver || (way.problem === LATER_FIRST && !beside?.wentFirst))) await noted(way, { replaced: null, state: 'waiting', problem: null, says: null, nextAt: inSeconds(LEASE_S) })
     if (!its || its.held.meeting.preview || way.further || way.does.what === 'kept') await noted(way, {})
-    else if (way.does.what === 'service') await tellService(site, its)
+    else if (tookItsPlace) await noted(way, { replaced: due.replaced ?? { at: new Date().toISOString(), later: tookItsPlace.item }, state: 'told', problem: null })
+    else if (beside?.wentFirst) await noted(way, { says: { state: 'refused', reason: LATER_FIRST, later: beside.wentFirst.item }, state: 'refused', problem: LATER_FIRST })
+    else if (beside?.isToWait) await noted(way, { nextAt: inSeconds(waitAfter(way.attempts)) })
+    else if (way.does.what === 'service') {
+      if (await tellService(site, its)) await anew(beside!.toTellAgain)
+    }
     else if (way.does.what === 'amendment') {
       // How they voted was told as they did. What comes of it is an officer's to say, there.
       await noted(way, { ...said(await ofAmendment(site, way.does.draft, its.motion)), state: 'told' })
@@ -318,9 +365,10 @@ export const refresh = async (site: Site, those: readonly Way[]): Promise<void> 
   await lookAgain(site, old.slice(0, 20)).catch((error: unknown) => logError('[meetings] what came of the decisions could not be looked up', error))
 }
 
+/** One after the other, as they were decided. */
 const take = async (tenant: string): Promise<Way[]> =>
   (await db()).transaction(async (tx) => {
-    const due = await tx.select().from(ways).where(and(eq(ways.tenant, tenant), lte(ways.nextAt, now))).orderBy(ways.nextAt).limit(5).for('update', { skipLocked: true })
+    const due = await tx.select().from(ways).where(and(eq(ways.tenant, tenant), lte(ways.nextAt, now))).orderBy(ways.nextAt).limit(1).for('update', { skipLocked: true })
     for (const { id } of due) await tx.update(ways).set({ attempts: sql`${ways.attempts} + 1`, nextAt: inSeconds(LEASE_S) }).where(and(eq(ways.tenant, tenant), eq(ways.id, id)))
     return due.map((row) => ({ ...row, attempts: row.attempts + 1 }))
   })

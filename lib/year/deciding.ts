@@ -1,14 +1,18 @@
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq, gt, lt, ne } from 'drizzle-orm'
 import { Locale } from '@fairgarden/meetings/app/_locales'
 import { named, type Ordering } from '../agenda.ts'
 import { bodiesOf, BOARD, isBodyRef, isSameBody, MEMBERSHIP, nameOfBody, type Body } from '../bodies.ts'
-import type { LastMeeting } from '../carry-over.ts'
+import { isLongAgo, type LastMeeting } from '../carry-over.ts'
 import { whoInSentence } from '../in-words.ts'
 import type { LanguageTag } from '../languages.ts'
-import { changeMeeting, NotDone, type Item, type Meeting } from '../meetings.ts'
-import { isByYear, type Who } from '../rights.ts'
-import { items } from '../schema.ts'
+import { db } from '../db.ts'
+import { agendaOf, changeMeeting, NotDone, previousOf, wholeMeeting, type Item, type Meeting } from '../meetings.ts'
+import { workLeft, type LeftFrom } from '../referrals/over.ts'
+import { addWork } from '../referrals/working.ts'
+import { isByYear, keeps, may, type Who } from '../rights.ts'
+import { items, meetings } from '../schema.ts'
 import type { Site } from '../site.ts'
+import { wallAt } from '../times.ts'
 import type { FromYear } from './kinds.ts'
 
 /** What only whoever keeps an agenda can say of what the year brought: whether something else on it is the same, and that it is not for this meeting. */
@@ -63,3 +67,34 @@ export const takenOffAt = (last: LastMeeting | undefined): { id: string; title: 
     if (state !== 'aside' || goneByItself || !year?.said) return off
     return [...(work ? work.flatMap(({ tasks }) => tasks.flatMap((task) => (task.year ? [{ id: task.id, title: task.title, why: asideNote }] : []))) : [{ id, title: title ?? '', why: asideNote }]), ...off]
   })
+/** The agendas that one goes on from: of the meeting before it, and of those that were called off since, or that this one is held in the place of. */
+export const agendasBefore = async (tenant: string, meeting: Meeting): Promise<LastMeeting[]> => {
+  const database = await db()
+  const at = (code: string | null) => (code ? database.select({ startsAt: meetings.startsAt }).from(meetings).where(and(eq(meetings.tenant, tenant), eq(meetings.code, code))) : [])
+  const regular = [eq(meetings.tenant, tenant), ne(meetings.kind, 'special'), ne(meetings.code, meeting.code)]
+  const [last, [before], after] = [await previousOf(tenant, meeting), await at(meeting.previous), await database.select({ body: meetings.body, startsAt: meetings.startsAt }).from(meetings).where(and(...regular, ne(meetings.state, 'cancelled'), gt(meetings.startsAt, meeting.startsAt))).orderBy(asc(meetings.startsAt))]
+  const next = after.find(({ body }) => isSameBody(body, meeting.body))
+  const off = (await database.select().from(meetings).where(and(...regular, eq(meetings.state, 'cancelled'), ...(before ? [gt(meetings.startsAt, before.startsAt)] : []), ...(next ? [lt(meetings.startsAt, next.startsAt)] : []))).orderBy(asc(meetings.startsAt))).filter(({ body }) => isSameBody(body, meeting.body))
+  return [...(last ? [last] : []), ...(await Promise.all(off.map((one) => agendaOf(database, tenant, one))))]
+}
+/** What was taken off each of those, with its day. */
+export const takenOffBefore = (before: readonly LastMeeting[]): { day: string; those: ReturnType<typeof takenOffAt> }[] =>
+  before.map((one) => ({ day: one.day!, those: takenOffAt(one) })).filter(({ those }) => those.length > 0)
+
+/** What nobody asked the committees for at any of those, and is on this one no more: for whoever keeps it. */
+export const workLeftBefore = (before: readonly LastMeeting[], { meeting, items, timeZone }: { meeting: Pick<Meeting, 'startsAt'>; items: readonly Pick<Item, 'state' | 'work'>[]; timeZone: string }): LeftFrom[] => {
+  const { day } = wallAt(meeting.startsAt, timeZone)
+  return workLeft(before, { day, items, isLongAgo: (last) => isLongAgo(last, day) })
+}
+/** What of that there is to put on it: for as long as anything can be, also once its notice has gone. */
+export const workToAdd = (who: Who, before: readonly LastMeeting[], whole: Parameters<typeof workLeftBefore>[1] & { meeting: Parameters<typeof may>[2] }): LeftFrom[] => (keeps(who, whole.meeting) && may('ask', who, whole.meeting) ? workLeftBefore(before, whole) : [])
+/** Ask for one of those all the same, with whatever else goes to committees from this meeting. */
+export const askAllTheSame = async (site: Site, code: string, who: Who, task: string, locale: LanguageTag): Promise<void> => {
+  const whole = await wholeMeeting(site.tenant, code)
+  if (!whole) throw new NotDone('gone')
+  const those = workLeftBefore(await agendasBefore(site.tenant, whole.meeting), whole).flatMap(({ those }) => those)
+  const one = those.find(({ task: { id } }) => id === task)
+  // Somebody else can have put it there meanwhile.
+  if (!one) return
+  await addWork(site, code, who, { committee: one.committee, tasks: [one.task] }, locale)
+}
