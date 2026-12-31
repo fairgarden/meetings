@@ -9,13 +9,17 @@ import { Locale } from './_locales'
 
 /** A page of a meeting that is being held failed: people sit there and wait, so it says how they go on without it. An app on a phone has no way back of its own, and this window none to anywhere else. */
 export default function RoomFailed() {
-  const { code } = useParams<{ code?: string }>()
+  const params = useParams<{ code?: string }>()
   return (
     <Window width="step">
       <Trouble
         other={
-          code ? (
-            <Button size="lg" nativeButton={false} render={<Link href={`/${code}`} />}>
+          params?.code ? (
+            <Button
+              size="lg"
+              nativeButton={false}
+              render={<Link href={`/${params.code}`} />}
+            >
               <Locale.TroubleToMeeting />
             </Button>
           ) : null
