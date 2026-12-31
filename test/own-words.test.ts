@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { correctElection, correctMotion, correctPeople } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/(framed)/[code]/minutes/correct/[of]/actions'
+import { suggestOne } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/(framed)/[code]/_suggested/actions'
 import type { Written } from '@fairgarden/meetings/lib/agenda'
 import { STAYS, WHOSE, type Answer } from '@fairgarden/meetings/lib/kept-form'
 import { topOf } from '@fairgarden/meetings/lib/live/held'
@@ -54,6 +55,15 @@ const held = async () => {
   return { ...its, motion, secretary, as }
 }
 const there = async (code: string) => (await suggestionsOf(TENANT, [code])).map(({ about, words, right, why, by }) => ({ about, words, right, why, by: by.map(({ account }) => account) }))
+
+describe('what somebody suggests of a count that was put right since everybody was sent the minutes', () => {
+  it('has both numbers that are other than everybody was sent, as the meeting can turn down what they were looking at', async () => {
+    const its = await held()
+    expect(await its.as.motion({ for: '4', against: '2', why: 'Counted wrong.' })).toBeUndefined()
+    expect(await suggestOne(place, its.code, its.motion, null, {}, form({ mover: 'Dan W.', words: BENCHES.motion!, for: '4', against: '1' }))).toBeUndefined()
+    expect(await there(its.code)).toMatchObject([{ about: its.motion, right: { of: 'motion', count: { for: 4, against: 1 } } }])
+  })
+})
 
 describe('what whoever keeps the minutes says in their own words beside the boxes', () => {
   it('is before the meeting that approves them, for whatever it is about, and asks for no reason', async () => {

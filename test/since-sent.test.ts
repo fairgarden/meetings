@@ -19,7 +19,7 @@ vi.mock('@fairgarden/meetings/lib/storage', () => ({
   }),
 }))
 
-const { siteOf, database, begun, counted, overAndSent, approving, now } = useMeetings()
+const { siteOf, database, begun, planned, counted, overAndSent, approving, now } = useMeetings()
 beforeEach(() => {
   store.clear()
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -55,6 +55,8 @@ describe('what was put right after everybody was sent the draft', () => {
     const [{ id }] = await next.corrections()
     await expect(next.press('recorrect', { item: next.item, which: id, correction: 'Nothing.' })).rejects.toThrow('wrong')
     await expect(next.press('uncorrect', { item: next.item, which: id })).rejects.toThrow('wrong')
+    // It is in the record already, so it is nothing new for somebody to move.
+    await expect(next.press('settled', { item: next.item, which: id, end: 'new' })).rejects.toThrow('wrong')
     await next.approve()
     expect(await both(its)).toEqual({ minutes: ['lost', 1, 4], record: ['lost', 1, 4], corrections: [['There were 1 for and 4 against, and not 4 for and 1 against. It was lost, and not adopted.', 'agreed']] })
   })
@@ -68,6 +70,18 @@ describe('what was put right after everybody was sent the draft', () => {
     expect(await both(its)).toEqual({ minutes: ['adopted', 4, 1], record: ['adopted', 4, 1], corrections: [] })
     await next.press('undo', { revision: String((await lastDone(TENANT, next.code))!.revision) })
     expect((await now(its.code)).motions[0]).toMatchObject({ outcome: 'lost', for: 1, against: 4 })
+  })
+
+  it('keeps nothing else off the next agenda where an older release has it as a new change', async () => {
+    const its = await sent()
+    await right(its, LOST)
+    const next = await approving(its.code)
+    await database.pool.query("update meetings_items set corrections = jsonb_set(corrections, '{0,end}', '\"new\"') where id = $1", [next.item])
+    await next.approve()
+    await next.over()
+    const after = await planned()
+    expect((await database.pool.query('select step from meetings_steps')).rows).toEqual([])
+    expect((await now(after.code)).items.map(({ kind, minutesOf }) => [kind, minutesOf])).toEqual([['minutes', next.code]])
   })
 
   it('goes by how it was in the draft, however often it was put right, and is nothing where that is so again', async () => {

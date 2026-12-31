@@ -20,6 +20,13 @@ adopts-nothing = Only the members can adopt a change to the documents. A vote on
 new-text = This is new.
 goes-text = This is taken out.
 open-in-procedure = Open in Procedure
+# Of a change to the documents, for whoever keeps the meeting. Everybody else had it.
+# Variables:
+#   $count (Number) - How many members it was that nobody could send it to.
+unreached = The notice of it didn’t get to { $count ->
+    [one] one member
+   *[other] { $count } members
+  }. That alone doesn’t keep a vote on it from counting.
 draft-gone = This draft is not in Procedure any more, or could not be looked up just now.
 
 ## Every form
@@ -1220,7 +1227,7 @@ record-done-there = What came of it was carried out at the meeting, so nobody ca
 record-may = May { $name } serve?
 record-may-note = They were written in, and nobody has said that yet. It matters only where they are elected.
 record-needs-may = By these votes they were elected. Say whether they may serve.
-record-not-on-roll = Only somebody who was there and could vote can have answered. Correct who was there first.
+record-not-on-roll = Only somebody who was there and could vote can have answered. Correct who was there first, or turn down the answer.
 # Refused, as the count or our documents say something else.
 came-adopted = By that count it was adopted. If it wasn’t, the count is what is wrong.
 came-lost = By that count and our documents it wasn’t adopted. If it was, the count is what is wrong.

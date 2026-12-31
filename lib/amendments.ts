@@ -27,6 +27,8 @@ const wordsAsked = {
   /** The day everybody who votes got these words in front of them; and the first one on which a vote on them counts, where the bylaws ask for a notice. */
   noticedOn: Day,
   voteFrom: Day,
+  /** How many members their notice didn't get to. */
+  unreached: z.number().int().nonnegative().nullish().catch(null),
 }
 const Amendment = z.object({
   apiVersion: z.literal(VERSION),
@@ -54,7 +56,7 @@ export type Amendment = z.infer<typeof Amendment>['status'] & { draft: string }
 
 const Listed = z.object({
   metadata: z.object({ name: z.string().min(1).max(200) }),
-  status: z.object({ title: z.string().trim().min(1), state: z.enum(['open', 'review']), wordForWord: z.boolean().nullish().catch(null), ...wordsAsked, approvals: Approvals, editUrl: z.url({ protocol: /^https?$/ }) }),
+  status: z.object({ title: z.string().trim().min(1), state: z.enum(['open', 'review']), version: z.string().min(1).max(200).nullish().catch(null), wordForWord: z.boolean().nullish().catch(null), ...wordsAsked, approvals: Approvals, editUrl: z.url({ protocol: /^https?$/ }) }),
 })
 const AmendmentList = z.object({ apiVersion: z.literal(VERSION), kind: z.literal('AmendmentList'), items: z.array(Listed).max(1000) })
 
@@ -63,21 +65,24 @@ export interface ListedAmendment {
   draft: string
   title: string
   state: 'open' | 'review'
+  version?: string | null
   approvals: Approval[]
   bylaws?: boolean | null
   wordForWord?: boolean | null
   heldTo?: HeldTo['to'] | null
   noticedOn?: string | null
   voteFrom?: string | null
+  unreached?: number | null
   editUrl: string
 }
 
 /** What a vote on it is held to, as an item keeps it. Null where procedure doesn't say, as one that is older than that. */
-export const heldToOf = ({ heldTo, noticedOn, voteFrom }: Pick<ListedAmendment, 'heldTo' | 'noticedOn' | 'voteFrom'>): HeldTo | null => (heldTo ? { to: heldTo, ...(noticedOn ? { noticedOn } : {}), ...(voteFrom ? { voteFrom } : {}) } : null)
+export const heldToOf = ({ state, heldTo, noticedOn, voteFrom, unreached }: Pick<ListedAmendment, 'heldTo' | 'noticedOn' | 'voteFrom' | 'unreached'> & Pick<Amendment, 'state'>): HeldTo | null =>
+  heldTo ? { to: heldTo, ...(noticedOn ? { noticedOn } : state === 'review' ? { isTelling: true } : {}), ...(voteFrom ? { voteFrom } : {}), ...(unreached ? { unreached } : {}) } : null
 
 /** Every draft there is to vote on, those last worked on first. Throws as `ask` does. */
-export const amendmentsOf = async (site: Site): Promise<ListedAmendment[]> =>
-  (await ask(site, 'procedure', { path: 'amendments', type: TOKEN_TYPE, answer: AmendmentList })).items.map(({ metadata, status }) => ({ draft: metadata.name, ...status }))
+export const amendmentsOf = async (site: Site, { patienceMs }: { patienceMs?: number } = {}): Promise<ListedAmendment[]> =>
+  (await ask(site, 'procedure', { path: 'amendments', type: TOKEN_TYPE, answer: AmendmentList, ...(patienceMs ? { patienceMs } : {}) })).items.map(({ metadata, status }) => ({ draft: metadata.name, ...status }))
 
 /**
  * The body whose vote decides about the documents: everybody who votes in the

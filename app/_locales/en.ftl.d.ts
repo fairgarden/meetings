@@ -6436,6 +6436,61 @@ export interface Messages {
   }>
   /**
    * Variables:
+   *   $names (String) - Who wasn’t on the list: "Zed Z.", or "Zed Z. and Kim L."
+   *   $count (Number) - How many that are.
+   *   $votes (String) - Whether they have a vote: "yes" or "no".
+   *
+   * ```ftl
+   * right-added = { $count ->
+   *     [one] { $names } was there, { $votes ->
+   *         [yes] and has a vote
+   *        *[no] and has no vote
+   *       }
+   *    *[other] { $names } were there, { $votes ->
+   *         [yes] and each has a vote
+   *        *[no] and none of them has a vote
+   *       }
+   *   }
+   * ```
+   */
+  RightAdded: Message<{
+    /**
+     * How many that are.
+     */
+    count: number | NumberValue
+    /**
+     * Who wasn’t on the list: "Zed Z.", or "Zed Z. and Kim L."
+     */
+    names: string
+    /**
+     * Whether they have a vote: "yes" or "no".
+     */
+    votes: 'yes' | 'no' | (string & {})
+  }>
+  /**
+   * Variables:
+   *   $name (String) - Somebody who was written in on a ballot.
+   *   $is (String) - "yes" or "no".
+   *
+   * ```ftl
+   * right-may = { $is ->
+   *     [yes] { $name } may serve
+   *    *[no] { $name } may not serve
+   *   }
+   * ```
+   */
+  RightMay: Message<{
+    /**
+     * "yes" or "no".
+     */
+    is: 'yes' | 'no' | (string & {})
+    /**
+     * Somebody who was written in on a ballot.
+     */
+    name: string
+  }>
+  /**
+   * Variables:
    *   $names (String) - "Ana R.", or "Ana R. and Dan W."
    *   $count (Number) - How many that are.
    *

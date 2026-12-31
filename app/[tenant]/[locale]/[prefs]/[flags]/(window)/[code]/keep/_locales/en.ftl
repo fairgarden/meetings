@@ -374,6 +374,10 @@ not-yet-note = They can vote on it all the same, and it comes up again at the ne
 # Variables:
 #   $day (Date)
 not-yet-from = A vote counts from { DATETIME($day, month: "long", day: "numeric") } on.
+# The same place, where the words of a change to the documents are still being sent to everybody.
+not-yet-told = Not everybody has been told of it yet, and the days that it takes start once they have.
+# The same, where our documents say nothing of days.
+told-not-all = Not everybody has been told of it yet.
 under-it = Under it
 under-it-note = Once this is dealt with, the meeting goes on with that.
 # What else somebody can move while this one is before the meeting.

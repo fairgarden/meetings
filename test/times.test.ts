@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, daysBetween, instantAt, isDay, isInSeason, isLongUntil, isRegularDay, isTime, isTimeZone, monthOn, nameOfZone, nextOn, nextRegular, regularDaysIn, timeZoneIn, wallAt, weekdayOf, type Regular } from '@fairgarden/meetings/lib/times'
+import { addDays, daysBetween, instantAt, isDay, isInSeason, isLongUntil, isRegularDay, isTime, isTimeZone, monthOn, nameOfZone, nextOn, nextRegular, daysLeft, regularDaysIn, standFor, timeZoneIn, wallAt, weekdayOf, type Regular } from '@fairgarden/meetings/lib/times'
 import { isCode, newCode } from '@fairgarden/meetings/lib/code'
 
 /** Days and times where the organization is, whatever the clocks do meanwhile. */
@@ -134,6 +134,41 @@ describe('the day somebody meets by itself', () => {
     expect([odd('2027-01-01', '2027-01-05'), odd('2027-01-01', '2027-01-19'), even('2026-12-01', '2026-12-22')]).toEqual(['2027-01-19', '2027-02-02', '2027-01-12'])
     // The first was held a week late.
     expect(odd('2027-01-13', '2027-01-12')).toBe('2027-01-19')
+  })
+
+  it('is after one that was moved over the end of a month, or of half of one', () => {
+    const last = { week: 'last', day: 'monday' } as const
+    // April's was moved from the 26th by a week, and May has its own still.
+    expect(nextOf(last, '2027-04-20', '2027-05-03')).toBe('2027-05-31')
+    // The third Tuesday's was moved to the day before the half of the month is over.
+    expect(nextOf({ often: 'twice-a-month', week: 'first-and-third' }, '2027-01-06', '2027-01-14')).toBe('2027-02-02')
+    // Farther away than a week, it is one of the month that it is in.
+    expect(nextOf(last, '2027-04-20', '2027-05-04')).toBe('2027-06-28')
+  })
+
+  it('is what a meeting stands for that was moved: the nearest, and each of them for one', () => {
+    const stand = (days: readonly string[], regular: Partial<Regular> = {}) => [...standFor(days, { ...SECOND_TUESDAY, ...regular })].sort()
+    const last = { week: 'last', day: 'monday' } as const
+    expect(stand(['2027-05-03'], last)).toEqual([['2027-05-03', '2027-04-26']])
+    expect(stand(['2027-05-03', '2027-05-31'], last)).toEqual([['2027-05-03', '2027-04-26'], ['2027-05-31', '2027-05-31']])
+    // One more in the same month is for no other month.
+    expect(stand(['2027-01-12', '2027-01-26'])).toEqual([['2027-01-12', '2027-01-12']])
+    expect(stand(['2027-01-26'])).toEqual([['2027-01-26', '2027-01-12']])
+    // What was held late in a quarter, or a year, is that one's.
+    expect([stand(['2027-03-16'], { often: 'quarterly' }), stand(['2027-10-05'], { often: 'yearly' })]).toEqual([[['2027-03-16', '2027-01-12']], [['2027-10-05', '2027-01-12']]])
+    expect(stand(['2027-04-06'], { often: 'quarterly' })).toEqual([['2027-04-06', '2027-04-13']])
+    // A week is nobody else's: Saturday's is this Tuesday's, though the next one is nearer.
+    expect(stand(['2027-01-16'], { often: 'weekly', week: null })).toEqual([['2027-01-16', '2027-01-12']])
+    // In a month in which nobody meets it is for none.
+    expect(stand(['2027-12-21'], { months: ['march', 'april'] })).toEqual([])
+  })
+
+  it('is left for as long as no meeting stands for it', () => {
+    const left = (days: readonly string[], more: { until: string; last?: string } | { most: number }) => daysLeft(SECOND_TUESDAY, days, { now: new Date('2027-01-01T12:00:00Z'), timeZone: NEW_YORK, ...more })
+    expect(left([], { until: '2027-04-13' })).toEqual(['2027-01-12', '2027-02-09', '2027-03-09', '2027-04-13'])
+    expect(left(['2027-02-10', '2027-04-13'], { until: '2027-04-30' })).toEqual(['2027-01-12', '2027-03-09'])
+    expect(left(['2027-02-10'], { most: 2 })).toEqual(['2027-01-12', '2027-03-09'])
+    expect(left([], { until: '2027-03-31', last: '2027-01-12' })).toEqual(['2027-02-09', '2027-03-09'])
   })
 
   it('is in the months that are said, whatever the word means', () => {

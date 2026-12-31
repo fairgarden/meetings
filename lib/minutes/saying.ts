@@ -25,7 +25,7 @@ import { isCalled } from '../live/electing.ts'
 import { otherOfElection, otherOfMotion, otherOfPeople } from './in-record.ts'
 import { electionRightIn, motionRightIn, peopleRightIn, sureIn } from './right-forms.ts'
 import { rightInWords, wayInWords } from './right-words.ts'
-import { lookAt } from './worked-out.ts'
+import { lookAt, type AsItWas } from './worked-out.ts'
 
 /**
  * What somebody says is not right in the minutes of a meeting: before the next
@@ -91,9 +91,9 @@ const valueIn = async ({ site, place }: By, form: FormData, theirs: Held, way: W
   return isOther(does, is) ? { of: 'way', way: way.id, does: is } : null
 }
 
-/** Read it from its form. Throws `NotTaken` for what is wrong with a box, and `NotDone` where it can't be, or says nothing that is other. `theirs` is the record they look at, and `sent` as everybody was sent it, where something was agreed to since. */
-export const correctionIn = (by: By, form: FormData, theirs: Held | undefined, of: string, sent?: Held): Promise<Said> => askedAt('besides-another', correctionFrom(by, form, theirs, of, sent))
-const correctionFrom = async (by: By, form: FormData, theirs: Held | undefined, of: string, sent: Held | undefined = theirs): Promise<Said> => {
+/** Read it from its form. Throws `NotTaken` for what is wrong with a box, and `NotDone` where it can't be, or says nothing that is other. `theirs` is the record they look at, and `was` how everybody was sent it, where something was put right or agreed to since. */
+export const correctionIn = (by: By, form: FormData, theirs: Held | undefined, of: string, was: AsItWas = {}): Promise<Said> => askedAt('besides-another', correctionFrom(by, form, theirs, of, was))
+const correctionFrom = async (by: By, form: FormData, theirs: Held | undefined, of: string, { sent = theirs, byBook }: AsItWas): Promise<Said> => {
   const locale = languageOf(by.place)
   const besides = wordsIn(form, 'correction', MOST.note)
   const own = besides ? { besides } : {}
@@ -116,7 +116,7 @@ const correctionFrom = async (by: By, form: FormData, theirs: Held | undefined, 
   const said = await saidIn(form, theirs, of, locale, sent)
   if (!said && !besides) throw new NotDone('nothing-other')
   // What can't be is said now, and not as somebody approves them.
-  const is = said && (await lookAt(by.site, theirs, { about, right: said }, { by: by.who.sub, now: new Date(), locale, sent }))
+  const is = said && (await lookAt(by.site, theirs, { about, right: said }, { by: by.who.sub, now: new Date(), locale, sent, byBook }))
   if (is) sureIn(form)(is.sure)
   const right = is?.right ?? null
   const words = [right && (await rightInWords(theirs, about, right, locale)), besides && ended(besides)].filter(Boolean).join(' ')

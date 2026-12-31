@@ -31,7 +31,7 @@ import { agreedSoFar, allTogether, besideThem } from '../minutes/worked-out.ts'
 import { NotDone } from '../not-done.ts'
 import { notAcrossGap } from './gap.ts'
 import { isCounted, isMethod, METHODS, passes, type Count } from '../order/votes.ts'
-import { canStillChange, draftNow } from '../sent.ts'
+import { canStillChange, draftNow, lookAtDrafts } from '../sent.ts'
 import { templateOf } from '../templates.ts'
 import { wallAt } from '../times.ts'
 import { boxOf, openBlanks, valueInWords } from '../blanks.ts'
@@ -187,6 +187,8 @@ const DEEDS: Record<string, Deed> = {
   /** From when people come in. How many have to be there is asked once, and stands. */
   open: async (press) => {
     const { site } = press
+    // Everybody can have been told of a draft since somebody last looked, or not all of them after all.
+    await lookAtDrafts(site, [press.code], { isNow: true, patienceMs: READ_WITHIN_MS })
     const held = await heldNow(press)
     const { body } = held.meeting
     const { those, seen: known } = await thoseBefore(site, held)
@@ -547,7 +549,7 @@ export const correctRecord = async (press: Press, item: string, of: string, whic
   if (!its) throw new NotDone('gone')
   const others = its.corrections.filter(({ id }) => id !== which)
   const so = its.minutesOf ? await agreedSoFar(press.site, its.minutesOf, others, { by: press.who.sub, now: new Date(), locale: languageOf(press.place) }) : undefined
-  const correction = await correctionIn(press, press.form, so?.now, of, so?.sent)
+  const correction = await correctionIn(press, press.form, so?.now, of, so)
   await done(press, { deed: which ? 'recorrect' : 'correct', about: item, undo: 'minutes' }, (held) => (which ? doing.recorrect(held, item, which, correction) : doing.correct(held, item, correction)))
 }
 

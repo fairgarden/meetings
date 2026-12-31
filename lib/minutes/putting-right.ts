@@ -6,17 +6,16 @@ import { DEFAULT_LANGUAGE, type LanguageTag } from '../languages.ts'
 import type { InRecord } from '../live/kinds.ts'
 import type { Doing } from '../live/doing.ts'
 import type { Held } from '../live/held.ts'
-import { asSent, heldAt, hold, recordBefore } from '../live/holding.ts'
+import { heldAt, hold, recordBefore } from '../live/holding.ts'
 import { tellVotes } from '../live/telling.ts'
 import { NotDone } from '../not-done.ts'
 import type { Who } from '../rights.ts'
 import { isSame } from '../same.ts'
 import type { Site } from '../site.ts'
-import { putIn, settledWays } from './in-record.ts'
-import { keptOf } from './keeping.ts'
+import { putIn, settledWays, type CameOf } from './in-record.ts'
 import { isOtherSince } from './since-in-words.ts'
 import { aboutOf, notBeingApproved, noteSince, type OfRecord } from './since-sent.ts'
-import { lookAt, stillAsLooked } from './worked-out.ts'
+import { lookAt, recordOf, stillAsLooked } from './worked-out.ts'
 
 /** What is wrong with the record: of what, about what, by its title, and what was wrong with it. */
 export interface Wrong {
@@ -26,8 +25,8 @@ export interface Wrong {
   why: string | null
 }
 
-/** Put right what was written down at a meeting, for as long as its minutes are not approved. What another service was told of it, and is otherwise now, it is told again. */
-export const putRight = async (site: Site, code: string, who: Who, { of, about, why }: Wrong, how: (held: Held, doing: Doing) => Held): Promise<void> => {
+/** Put right what was written down at a meeting, for as long as its minutes are not approved. What another service was told of it, and is otherwise now, it is told again. `came` is what was worked out for it. */
+export const putRight = async (site: Site, code: string, who: Who, { of, about, why }: Wrong, how: (held: Held, doing: Doing) => Held, came: readonly CameOf[] = []): Promise<void> => {
   let was: Held | undefined
   await hold(
     site,
@@ -44,7 +43,7 @@ export const putRight = async (site: Site, code: string, who: Who, { of, about, 
     },
     async (tx, is) => {
       await notBeingApproved(tx, is.meeting)
-      await noteSince(tx, is.meeting, of, recordBefore(was!, is), (before) => isOtherSince(is, of, before, DEFAULT_LANGUAGE), { by: who.sub, why, now: new Date() })
+      await noteSince(tx, is.meeting, of, recordBefore(was!, is), (before) => isOtherSince(is, of, before, DEFAULT_LANGUAGE), { by: who.sub, why, now: new Date(), came })
       await askWhoIsNew(tx, was!, is)
       await toBeDone(tx, is.meeting, who.sub, OF_RECORD)
     }
@@ -61,18 +60,25 @@ export interface ToBeSure {
 
 /** Whatever somebody says is right of one thing, with what comes of it. The documents are asked before anything is held. */
 export const putFactsRight = async (site: Site, code: string, who: Who, { of, about, why }: Wrong, saidOf: (record: Held, sent: Held) => InRecord | null | Promise<InRecord | null>, sure?: ToBeSure): Promise<void> => {
-  const [record, kept] = [await heldAt(site.tenant, code), await keptOf(site.tenant, code)]
-  if (!record) throw new NotDone('gone')
-  const sent = asSent(record, kept?.sinceSent)
+  const its = await recordOf(site.tenant, code)
+  if (!its) throw new NotDone('gone')
+  const { record, sent, byBook } = its
   const right = await saidOf(record, sent)
   if (!right) throw new NotDone('nothing-other')
-  const { worked, sure: says } = await lookAt(site, record, { about: aboutOf(of), right }, { by: who.sub, now: new Date(), locale: sure?.locale ?? DEFAULT_LANGUAGE, sent })
+  const { worked, sure: says } = await lookAt(site, record, { about: aboutOf(of), right }, { by: who.sub, now: new Date(), locale: sure?.locale ?? DEFAULT_LANGUAGE, sent, byBook })
   sure?.is(says)
   const isSo = stillAsLooked(record, worked)
-  await putRight(site, code, who, { of, about, why }, (held, doing) => {
-    isSo(held)
-    return putIn(held, worked, doing)
-  })
+  await putRight(
+    site,
+    code,
+    who,
+    { of, about, why },
+    (held, doing) => {
+      isSo(held)
+      return putIn(held, worked, doing)
+    },
+    worked.things
+  )
 }
 
 /**

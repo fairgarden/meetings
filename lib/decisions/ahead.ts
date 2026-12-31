@@ -20,6 +20,8 @@ export interface Ahead {
   effectiveOn: string | null
   /** Of a draft: what a vote on it is held to, as far as procedure says that. */
   heldTo?: HeldTo | null
+  /** Where it is in procedure. */
+  editUrl?: string
 }
 
 const MINUTE_MS = 60_000
@@ -32,7 +34,7 @@ const PATIENCE_MS = 2500
 export const draftAhead = (site: Site, draft: string, version: string | null = null): Promise<Ahead | null> =>
   kept(`${site.tenant} draft ${draft} ${version ?? ''}`, async () => {
     const its = await ifAtAll(amendmentAt(site, draft, { patienceMs: PATIENCE_MS }))
-    return its ? { texts: its.texts, version: its.version, effectiveOn: its.effectiveOn ?? null, heldTo: heldToOf(its) } : null
+    return its ? { texts: its.texts, version: its.version, effectiveOn: its.effectiveOn ?? null, heldTo: heldToOf(its), editUrl: its.editUrl } : null
   })
 
 /** The motion something is tied to, as it reads now. */

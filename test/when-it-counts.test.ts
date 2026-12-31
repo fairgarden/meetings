@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Meeting } from '@fairgarden/meetings/lib/meetings'
 import type { Site } from '@fairgarden/meetings/lib/site'
-import { countsOn, daysItTakes, draftCounts } from '@fairgarden/meetings/lib/when-it-counts'
+import { heldToOf } from '@fairgarden/meetings/lib/amendments'
+import { countsOn, daysItTakes, draftCounts, isInTime, unreachedOn } from '@fairgarden/meetings/lib/when-it-counts'
 import { item, NOW } from './helpers/held'
 
 /** From when on a vote on a change to the bylaws counts, by real documents that ask a week for a meeting and fourteen days for that. See `test/organizations`. */
@@ -48,6 +49,32 @@ describe('a draft of the bylaws on an agenda', () => {
     expect(await had('2027-01-02', '2027-01-16')).toEqual({ is: 'from', day: '2027-01-16', days: 14, isDraft: true })
     // The first bylaws take no notice, and any day does.
     expect(await had('2027-01-02')).toBeUndefined()
+  })
+  it('says that not everybody has been told yet, for as long as that is so, and never that it is yet to be sent for review, or too late', async () => {
+    const TELLING = { ...BYLAWS, heldTo: { to: ['bylaws' as const], isTelling: true as const } }
+    const [early, late] = [await of(TELLING, '2026-12-29'), await of(TELLING, '2026-12-30')]
+    expect(early).toEqual({ is: 'telling', day: '2026-12-29', days: 14, isDraft: true })
+    // They can all have been told by then, though it is only known later.
+    expect(late).toEqual({ is: 'telling-late', day: '2026-12-29', days: 14, isDraft: true })
+    expect([early!, late!].map(isInTime)).toEqual([true, false])
+    expect(await of({ ...BYLAWS, heldTo: { to: ['bylaws'], noticedOn: '2026-12-28', voteFrom: '2027-01-11' } }, '2027-01-02')).toBeUndefined()
+    // Procedure waits for it, and the documents can't be read here.
+    whose = undefined
+    expect(await of(TELLING, '2026-12-29')).toMatchObject({ is: 'telling', days: 0 })
+  })
+  it('is being told of from when it is up for review until there is a day, as procedure has it', () => {
+    const is = (state: 'open' | 'review' | 'approved', more: object = {}) => heldToOf({ state, heldTo: ['bylaws'], ...more })
+    expect(is('review')).toEqual({ to: ['bylaws'], isTelling: true })
+    expect([is('open'), is('approved')]).toEqual([{ to: ['bylaws'] }, { to: ['bylaws'] }])
+    expect(is('review', { noticedOn: '2026-12-28', voteFrom: '2027-01-11', unreached: 2 })).toEqual({ to: ['bylaws'], noticedOn: '2026-12-28', voteFrom: '2027-01-11', unreached: 2 })
+    // Nobody was left out.
+    expect(is('review', { noticedOn: '2026-12-28', unreached: 0 })).toEqual({ to: ['bylaws'], noticedOn: '2026-12-28' })
+    expect(is('review', { heldTo: null })).toBeNull()
+  })
+  it('says how many members the notice didn’t get to, whatever it is held to, as long as their vote decides about it', async () => {
+    const those = (unreached: number | undefined, its: Partial<Meeting> = {}, more: Parameters<typeof item>[2] = {}) => unreachedOn(site, { meeting: { ...meeting, ...its }, items: [item('one', 0, { ...BYLAWS, heldTo: { to: ['decision'], noticedOn: '2026-12-28', ...(unreached === undefined ? {} : { unreached }) }, ...more })] })
+    expect([...(await those(2))]).toEqual([['one', 2]])
+    for (const none of [await those(undefined), await those(0), await those(2, { body: 'board' }), await those(2, { state: 'adjourned' }), await those(2, {}, { outcome: 'withdrawn' })]) expect(none.size).toBe(0)
   })
   it('says nothing where there is nothing to say', async () => {
     expect(await of({ ...BYLAWS, heldTo: { to: ['decision', 'again'] } }, '2027-01-04')).toBeUndefined()

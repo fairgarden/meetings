@@ -116,7 +116,7 @@ describe('a correction of what was written down', () => {
     const { correct, approve, code } = await approving(its.code)
     const there = before.attendees.filter((one) => wasThere(one) && one.name !== 'Finn L.').map(({ id }) => id)
     const one = await correct('people', { there, besides: 'Gia B.', 'besides-votes': 'yes' })
-    expect(one).toMatchObject({ about: null, words: 'Gia B. was there. Finn L. was not there.' })
+    expect(one).toMatchObject({ about: null, words: 'Gia B. was there, and has a vote. Finn L. was not there.' })
     await correct(its.motion, as({ for: '3', against: '3', outcome: 'lost' }))
     await approve()
     const after = await now(its.code)

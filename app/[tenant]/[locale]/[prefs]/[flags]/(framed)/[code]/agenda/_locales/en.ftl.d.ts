@@ -65,6 +65,30 @@ export interface Messages {
    */
   Empty: Message<Record<never, never>>
   /**
+   * Over the agenda of a meeting that is planned long ahead. After it comes a link to the year ahead.
+   * Variables:
+   *   $day (Date) - The first regular day before it that nobody has planned to meet on.
+   *   $others (Number) - How many more of those there are.
+   *
+   * ```ftl
+   * until-planned = { $others ->
+   *     [0] Nobody has planned a meeting for { DATETIME($day, month: "long", day: "numeric") } yet.
+   *     [one] Nobody has planned a meeting for { DATETIME($day, month: "long", day: "numeric") } yet, or for one more regular day before this one.
+   *    *[other] Nobody has planned a meeting for { DATETIME($day, month: "long", day: "numeric") } yet, or for { $others } more regular days before this one.
+   *   } Once somebody has, what is due there moves from this agenda to that one.
+   * ```
+   */
+  UntilPlanned: Message<{
+    /**
+     * The first regular day before it that nobody has planned to meet on.
+     */
+    day: Date | DateValue
+    /**
+     * How many more of those there are.
+     */
+    others: number | NumberValue
+  }>
+  /**
    * Variables:
    *   $count (Number) - How many items there are.
    *   $minutes (Number) - What they take together.

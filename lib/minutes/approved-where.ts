@@ -1,8 +1,9 @@
-import { and, asc, eq, isNull, ne, or } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne, notInArray, or } from 'drizzle-orm'
 import { addItem } from '../agenda.ts'
 import { isAmong, MEMBERSHIP } from '../bodies.ts'
 import { db, type Transaction } from '../db.ts'
-import { meetingAt, meetingsToCome, NotDone, type Item, type Meeting } from '../meetings.ts'
+import { TO_COME } from '../kinds.ts'
+import { isNotPast, meetingAt, meetingsToCome, NotDone, type Item, type Meeting } from '../meetings.ts'
 import { keeps, may, type Who } from '../rights.ts'
 import { items, meetings } from '../schema.ts'
 import type { Site } from '../site.ts'
@@ -17,13 +18,14 @@ import { keptOf } from './keeping.ts'
 
 type Its = Pick<Meeting, 'code' | 'body'>
 
-/** The meeting that has them on its agenda, or that approved them. */
+/** The meeting that has them on its agenda, or that approved them. One that was planned and never opened approves nothing any more. */
 export const approvedWhere = async (tenant: string, code: string, database?: Pick<Transaction, 'select'>): Promise<Meeting | undefined> => {
+  const isOpenToThem = and(isNull(items.outcome), ne(meetings.state, 'adjourned'), or(notInArray(meetings.state, [...TO_COME]), isNotPast()))
   const [row] = await (database ?? (await db()))
     .select({ meeting: meetings })
     .from(items)
     .innerJoin(meetings, and(eq(meetings.tenant, items.tenant), eq(meetings.code, items.meeting)))
-    .where(and(eq(items.tenant, tenant), eq(items.minutesOf, code), eq(items.kind, 'minutes'), eq(items.state, 'on'), ne(meetings.state, 'cancelled'), or(eq(items.outcome, 'adopted'), and(isNull(items.outcome), ne(meetings.state, 'adjourned')))))
+    .where(and(eq(items.tenant, tenant), eq(items.minutesOf, code), eq(items.kind, 'minutes'), eq(items.state, 'on'), ne(meetings.state, 'cancelled'), or(eq(items.outcome, 'adopted'), isOpenToThem)))
     .orderBy(asc(meetings.startsAt))
     .limit(1)
   return row?.meeting

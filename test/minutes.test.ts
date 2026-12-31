@@ -600,6 +600,19 @@ describe('approving them', () => {
     expect((await approvedWhere(TENANT, its.code))?.code).toBe(board)
     // It is that one that everybody is told of, and not the next of the members.
     expect(await until()).toBe(says(5))
+    // A day after its time nobody opens it any more: there is another to put them on, and nothing is said of the one that passed.
+    const isOver = (ago: string) => database.pool.query('update meetings_meetings set starts_at = now() - $2::interval - interval \'1 hour\', ends_at = now() - $2::interval where code = $1', [board, ago])
+    await isOver('20 hours')
+    expect((await approvedWhere(TENANT, its.code))?.code).toBe(board)
+    await isOver('25 hours')
+    expect(await approvedWhere(TENANT, its.code)).toBeUndefined()
+    expect(await until()).toBe('This is a draft until a meeting approves it.')
+    const later = await scheduleMeeting(site, ben, { body: 'board', kind: 'regular', title: null, purpose: null, at: { day: addDays(wallAt(new Date(), ZONE).day, 12), time: '18:30' }, lasts: 60, where: { at: 'call' }, joinUrl: 'https://meet.example.org/garden', timeZone: ZONE })
+    await putForApproval(site, ben, its.code, later)
+    expect((await approvedWhere(TENANT, its.code))?.code).toBe(later)
+    // One that somebody opened has them for as long as it isn't over.
+    await database.pool.query("update meetings_meetings set state = 'gathering' where code = $1", [board])
+    expect((await approvedWhere(TENANT, its.code))?.code).toBe(board)
   })
 })
 

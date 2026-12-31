@@ -278,6 +278,8 @@ export interface PutRightSince {
   why: string | null
   /** When that was first. */
   at: string
+  /** The motions and elections of which something else came by it while nobody could read the documents: that is by the book, and gives way once somebody can. */
+  byBook?: readonly string[]
 }
 /** Each by what it is about: see `since-sent.ts`. */
 export type SinceSent = Readonly<Record<string, PutRightSince>>

@@ -11,16 +11,17 @@ import { becameOf, isTalk } from '@fairgarden/meetings/lib/kinds'
 import type { MeetingHere } from '@fairgarden/meetings/lib/meeting-here'
 import type { Item } from '@fairgarden/meetings/lib/meetings'
 import { suggestedOn } from '@fairgarden/meetings/lib/minutes/suggesting'
-import { hasToDoWith } from '@fairgarden/meetings/lib/rights'
+import { hasToDoWith, keeps } from '@fairgarden/meetings/lib/rights'
 import { unfinishedOf } from '@fairgarden/meetings/lib/section-names'
 import { procedureUrl } from '@fairgarden/meetings/lib/site'
 import { Dotted } from '@fairgarden/meetings/lib/ui/Dotted'
 import { Note, Stack } from '@fairgarden/meetings/lib/ui/Page'
 import { RowLink, RowsList } from '@fairgarden/meetings/lib/ui/Rows'
 import { WithGlyph } from '@fairgarden/meetings/lib/ui/WithGlyph'
-import { countsOn, type Counts as WhenItCounts } from '@fairgarden/meetings/lib/when-it-counts'
+import { countsOn, isInTime, unreachedOn, type Counts as WhenItCounts } from '@fairgarden/meetings/lib/when-it-counts'
 import { isWordless } from '@fairgarden/meetings/lib/year/asking'
 import { minutesOfDone } from '@fairgarden/meetings/lib/year/reading'
+import { Locale } from '../../../_locales'
 import { glyphOf, outcomeOf } from '../../../_outcome/outcomes'
 import { MotionWords } from '../../_motion/MotionWords'
 import { Locale as LocaleMeeting } from '../_locales'
@@ -66,11 +67,13 @@ interface RowProps extends Said {
   minutes?: ReadonlyMap<string, string>
   /** A vote on it doesn't count whenever that is. */
   counts?: WhenItCounts
+  /** How many members its notice didn't get to, for whoever keeps the meeting. */
+  unreached?: number
 }
 /** Whether something to vote on came after the notice: of what is not voted on nobody has to have read beforehand. */
 const cameSince = ({ kind, sent }: Item, { noticedAt }: Pick<MeetingHere['whole']['meeting'], 'noticedAt'>): boolean => noticedAt !== null && sent === null && (kind === 'motion' || kind === 'amendment')
 
-function Row({ item, words, attached, rank, place, code, onPaper, counted = false, isEmpty = false, isSince = false, documents, minutes, counts }: RowProps) {
+function Row({ item, words, attached, rank, place, code, onPaper, counted = false, isEmpty = false, isSince = false, documents, minutes, counts, unreached }: RowProps) {
   const says = kindBeside(item)
   const meta = [says, words.isNamed ? null : words.from, words.since, words.policies.length > 0 && <FromPolicies key="from" policies={words.policies} documents={onPaper ? undefined : documents} />, isSince && <LocaleMeeting.AddedSince key="since" />, item.minutes && <LocaleMeeting.Takes key="takes" minutes={item.minutes} />, counted && attached && <AttachedCount key="attached" attached={attached} />].filter(Boolean)
   // What was suggested about minutes is a line for each.
@@ -101,8 +104,15 @@ function Row({ item, words, attached, rank, place, code, onPaper, counted = fals
       {blanks.length > 0 ? <IndexRowDek>{blanks.join(' ')}</IndexRowDek> : null}
       {counts ? (
         <IndexRowDek>
-          <WithGlyph status={counts.is === 'by' ? 'info' : 'warning'} as="span">
+          <WithGlyph status={isInTime(counts) ? 'info' : 'warning'} as="span">
             <Counts {...counts} />
+          </WithGlyph>
+        </IndexRowDek>
+      ) : null}
+      {unreached ? (
+        <IndexRowDek>
+          <WithGlyph status="info" as="span">
+            <Locale.Unreached count={unreached} />
           </WithGlyph>
         </IndexRowDek>
       ) : null}
@@ -140,7 +150,7 @@ export const LeftBefore = async ({ here: { site, whole, around } }: { here: Meet
 export async function Agenda({ here: { site, whole, place, who, ...here }, onPaper = false }: { here: MeetingHere; /** With nothing to press, and with what was written for it further down. */ onPaper?: boolean }) {
   const { meeting, sections, items, files } = whole
   // On paper it is what is planned, and nothing can be done about it there.
-  const [days, suggested, minutes, counts] = await Promise.all([daysOf(site, items), suggestedOn(site, items, here.around.locale), minutesOfDone(site.tenant, who, items), onPaper ? undefined : countsOn(site, whole)])
+  const [days, suggested, minutes, counts, unreached] = await Promise.all([daysOf(site, items), suggestedOn(site, items, here.around.locale), minutesOfDone(site.tenant, who, items), onPaper ? undefined : countsOn(site, whole), onPaper || !keeps(who, meeting) ? undefined : unreachedOn(site, whole)])
   const documents = procedureUrl(site)
   const around = { ...here.around, days, suggested }
   const parts = inSections(sections, items.filter(({ state }) => state === 'on'))
@@ -165,7 +175,7 @@ export async function Agenda({ here: { site, whole, place, who, ...here }, onPap
             {said[at].length > 0 ? (
               <RowsList>
                 {said[at].map((one, nth) => (
-                  <Row key={one.item.id} {...one} rank={before[at] + nth + 1} place={place} code={meeting.code} onPaper={onPaper} documents={documents} minutes={minutes} counts={counts?.get(one.item.id)} isSince={cameSince(one.item, meeting)} isEmpty={!onPaper && isEmptyReport(one.item, files) && hasToDoWith(who, meeting, one.item)} />
+                  <Row key={one.item.id} {...one} rank={before[at] + nth + 1} place={place} code={meeting.code} onPaper={onPaper} documents={documents} minutes={minutes} counts={counts?.get(one.item.id)} unreached={unreached?.get(one.item.id)} isSince={cameSince(one.item, meeting)} isEmpty={!onPaper && isEmptyReport(one.item, files) && hasToDoWith(who, meeting, one.item)} />
                 ))}
               </RowsList>
             ) : null}

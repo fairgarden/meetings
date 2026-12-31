@@ -27,6 +27,7 @@
     "check-env": "fg-dist env check --build",
     "start": "next start",
     "lint": "eslint",
+    "types": "tsc -p tsconfig.mounted.json",
     "locales": "fg-locale types --source en",
     "locales:check": "fg-locale types --source en --strict --check && fg-locale lint --source en --strict --min-split 40000",
     "canary": "fg-dist canary",

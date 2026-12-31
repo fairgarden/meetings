@@ -128,6 +128,25 @@ describe('a change to the bylaws that everybody was sent ten days before, where 
     expect((await now(code)).items[0].outcome).toBe('not-yet')
   })
 
+  it('counts no day at all where not everybody was told of it in the end, and says why as procedure does', async () => {
+    whose = 'usual'
+    const draft = neighbors.drafts.get('plot-sizes')!
+    // It had a day once, in time: until the vote that did without the notice was taken back.
+    Object.assign(draft, { bylaws: true, heldTo: ['bylaws'], noticedOn: addDays(today(), -20), voteFrom: addDays(today(), -6) })
+    const one = await noticed(DRAFT)
+    expect((await now(one.code)).items[0].heldTo).toMatchObject({ noticedOn: addDays(today(), -20) })
+    const untold = 'Everyone who votes has to be told of it another way: the email about it could not be sent.'
+    Object.assign(draft, { noticedOn: undefined, voteFrom: undefined, untold })
+    const { takes, held, motion } = await up(one)
+    expect(takes!.needs.unmet).toEqual([expect.stringContaining('14')])
+    expect(held.items[0].heldTo).toEqual({ to: ['bylaws'], isTelling: true })
+    await one.press('put-to-vote', { motion, method: 'counted' })
+    const { motions } = await one.press('decide', { motion, adopted: 'yes', for: String(held.attendees.length), against: '0' })
+    expect(motions[0]).toMatchObject({ outcome: 'not-yet' })
+    await tellVotes(site, one.code)
+    expect((await now(one.code)).motions[0].procedure).toMatchObject({ isTold: true, ready: false, missing: [untold] })
+  })
+
   it('is adopted where everybody had it in time', async () => {
     const { motion, press, held, code } = await tooLate()
     const draft = neighbors.drafts.get('plot-sizes')!

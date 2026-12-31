@@ -1,6 +1,6 @@
 'use client'
 
-import { useOptimistic, useState, useTransition, type ReactNode } from 'react'
+import { useEffect, useOptimistic, useState, useTransition, type ReactNode } from 'react'
 import { SortableList } from '@fairgarden/design/data/sortable-list'
 import { whatMoved } from '@fairgarden/meetings/lib/agenda-order'
 import { STAYS, WHOSE, type Answer, type OnPage } from '@fairgarden/meetings/lib/kept-form'
@@ -15,7 +15,14 @@ export interface Line {
   row: ReactNode
 }
 
-/** A list to be put in order by its buttons or by dragging. Each move is saved by itself, and shows before it is: one that was not taken goes back to where it was. */
+/**
+ * A list to be put in order by its buttons or by dragging. Each move is saved
+ * by itself, and shows before it is: one that was not taken goes back to where
+ * it was. They are saved one after the other, so of two quick ones the second
+ * has yet to be sent for a moment. Whoever leaves the site by then is asked by
+ * the browser whether they mean it; on another page of it the second is sent
+ * all the same.
+ */
 export function Order({
   lines,
   action,
@@ -33,7 +40,13 @@ export function Order({
 }) {
   const [shown, show] = useOptimistic(lines)
   const [error, setError] = useState<string>()
-  const [, start] = useTransition()
+  const [isSaving, start] = useTransition()
+  useEffect(() => {
+    if (!isSaving) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    addEventListener('beforeunload', ask)
+    return () => removeEventListener('beforeunload', ask)
+  }, [isSaving])
   const reorder = (now: Line[]) => {
     const moved = whatMoved(
       shown.map(({ id }) => id),

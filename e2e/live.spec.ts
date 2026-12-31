@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { changesAt, SHORT_CHANGES } from './changes'
-import { about, begun, BENCHES, callRoll, end, goTo, heading, noErrors, onTo, openScreen, press, SEEDS, tick, typeOn } from './held'
+import { about, begin, begun, BENCHES, callRoll, end, goTo, heading, noErrors, onTo, openScreen, press, SEEDS, tick, typeOn } from './held'
 import { MOCK_ID } from './sign-in'
 import { as, button, fits, inDays, isTaken, PHONE, RUN, sectionOf, title, withLetters } from './steps'
 import { MOST_OF_ALL, RULE } from './votes'
@@ -325,6 +325,52 @@ test('holds a change to the bylaws to what our documents ask, so that two to one
   // And it isn't in force by that.
   await expect(keep.getByText('The change is not in force yet. An officer puts it into force in Procedure.')).toBeVisible({ timeout: 20_000 })
   await expect(keep.getByRole('link', { name: 'Open in Procedure' })).toHaveAttribute('href', new RegExp(`/drafts/three-quarters-${RUN}$`))
+})
+
+test('says of a change to the bylaws that not everybody has been told of it yet, and of one that they have been, how many it didn’t get to', async ({ browser }) => {
+  test.setTimeout(120_000)
+  const [telling, told] = [`Who has a key ${RUN}`, `Who opens the gate ${RUN}`]
+  const drafts = [
+    [`key-${RUN}`, telling, { wordForWord: true }],
+    [`gate-${RUN}`, told, { wordForWord: true, noticedOn: inDays(-30), voteFrom: inDays(-16), unreached: 2 }],
+  ] as const
+  for (const [name, title, asked] of drafts) {
+    const texts = [{ title: 'Section 4.2: Keys', before: 'Every officer has a key.', after: 'Every member has a key.' }]
+    expect((await fetch(`${MOCK_ID}/test/draft?name=${name}`, { method: 'POST', body: JSON.stringify({ title, texts, bylaws: true, heldTo: ['bylaws'], ...asked }) })).status).toBe(200)
+  }
+  const [yet, unreached] = ['Not everybody has been told of it yet, and a vote on it may not count until they have.', 'The notice of it didn’t get to 2 members. That alone doesn’t keep a vote on it from counting.']
+  const keep = await as(browser, 'ben')
+  const code = await about(keep, { name: `Keys ${RUN}`, changes: [told, telling] })
+  const [room, dan] = [await as(browser, 'ana'), await as(browser, 'dan', PHONE)]
+  // Everybody reads that a vote on it may not count, and the way to where that is seen to. How many it didn't get to is for whoever keeps the meeting.
+  for (const page of [keep, dan]) {
+    await goTo(page, `/${code}`)
+    await expect(page.getByText(yet)).toHaveCount(1)
+    await expect(page.getByRole('link', { name: 'Open in Procedure' })).toHaveAttribute('href', new RegExp(`/drafts/key-${RUN}$`))
+    await expect(page.getByText(unreached)).toHaveCount(page === keep ? 1 : 0)
+    await fits(page)
+    await page.getByRole('link', { name: told }).click()
+    await expect(heading(page)).toHaveText(told)
+    await expect(page.getByText(unreached)).toHaveCount(page === keep ? 1 : 0)
+  }
+  await begin(keep, code)
+  await goTo(room, `/${code}/screen`)
+  await goTo(dan, `/${code}/live`)
+  await onTo(keep, told)
+  await putChange(keep, told)
+  await expect(keep.getByText(unreached).filter({ visible: true })).toHaveCount(1)
+  for (const page of [room, dan]) {
+    await expect(page.getByText(told).filter({ visible: true }).first()).toBeVisible()
+    await expect(page.getByText('didn’t get to', { exact: false })).toHaveCount(0)
+  }
+  await keep.getByRole('radio', { name: 'Counted' }).check({ force: true })
+  await press(keep, 'Put It to a Vote')
+  await keep.getByLabel('For', { exact: true }).fill('4')
+  await keep.getByLabel('Against', { exact: true }).fill('0')
+  await press(keep, 'Adopted')
+  await onTo(keep, telling)
+  await putChange(keep, telling)
+  await expect(keep.getByText('Not everybody has been told of it yet.')).toBeVisible()
 })
 
 test('counts whoever is suspended where our documents go by all the members, once somebody says how many they are', async ({ browser }) => {

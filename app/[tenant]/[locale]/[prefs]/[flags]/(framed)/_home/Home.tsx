@@ -354,7 +354,7 @@ export async function ToCome({ site, place, standing, locale }: { site: Site; pl
   const today = wallAt(new Date(), reading.timeZone).day
   const again = await toGoAgain(site.tenant, kept)
   const reworded = await inOtherWordsAt(site.tenant, kept.map(({ code }) => code))
-  after(() => lookAtDrafts(site, kept.map(({ code }) => code)).catch((error: unknown) => logError('[meetings] what a draft reads by now could not be asked', error)))
+  after(() => lookAtDrafts(site, kept.map(({ code }) => code)).catch((error: unknown) => logError('[meetings] what a draft is by now could not be asked', error)))
   const unsent = await unsentIn(site.tenant, all)
   // Before all else what somebody thinks is seen to.
   const called = await namesOfPlaces(await db(), site.tenant, kept.flatMap(({ nobodyOpens: at }) => (at ? [at.place] : [])))

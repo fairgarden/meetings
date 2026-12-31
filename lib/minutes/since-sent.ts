@@ -5,6 +5,7 @@ import { isTaken, type Correction, type InRecord, type InWay, type RecordBefore,
 import type { Meeting } from '../meetings.ts'
 import { NotDone } from '../not-done.ts'
 import { editions, items, meetings, minutes } from '../schema.ts'
+import type { CameOf } from './in-record.ts'
 import type { SinceSent } from './kinds.ts'
 
 /**
@@ -54,16 +55,27 @@ export const notBeingApproved = async (tx: Transaction, { tenant, code }: Pick<M
   if (at.length > 0) throw new NotDone('has-opened')
 }
 
-/** Write down how something was in the draft that everybody has, as it is put right: `isOther` says whether there is still anything to settle, as somebody can have put it back. The meeting's row is held by whoever does that. */
-export const noteSince = async (tx: Transaction, { tenant, code }: Pick<Meeting, 'tenant' | 'code'>, of: OfRecord, before: RecordBefore, isOther: (before: RecordBefore) => boolean, { by, why, now }: { by: string; why: string | null; now: Date }): Promise<void> => {
+/** What came of something by the book, since everybody was sent the draft. */
+export const byBookOf = (sinceSent: SinceSent | null | undefined): ReadonlySet<string> => new Set(Object.values(sinceSent ?? {}).flatMap(({ byBook = [] }) => byBook))
+
+/** Write down how something was in the draft that everybody has, as it is put right: `isOther` says whether there is still anything to settle, as somebody can have put it back, and `came` is what was worked out with it. The meeting's row is held by whoever does that. */
+export const noteSince = async (tx: Transaction, { tenant, code }: Pick<Meeting, 'tenant' | 'code'>, of: OfRecord, before: RecordBefore, isOther: (before: RecordBefore) => boolean, { by, why, now, came = [] }: { by: string; why: string | null; now: Date; came?: readonly CameOf[] }): Promise<void> => {
   const its = and(eq(minutes.tenant, tenant), eq(minutes.meeting, code))
   const sent = await tx.select({ id: editions.id }).from(editions).where(and(eq(editions.tenant, tenant), eq(editions.meeting, code), eq(editions.kind, 'draft'))).limit(1)
   if (sent.length === 0) return
   const [row] = await tx.select({ sinceSent: minutes.sinceSent }).from(minutes).where(its).for('update')
-  const { [of]: first, ...rest } = row?.sinceSent ?? {}
+  // Of what was worked out anew it is said anew whether that is by the book.
+  const isAnew = new Set(came.map(({ about }) => about))
+  const { [of]: first, ...rest }: SinceSent = Object.fromEntries(
+    Object.entries(row?.sinceSent ?? {}).map(([its, { byBook = [], ...one }]) => {
+      const left = byBook.filter((id) => !isAnew.has(id))
+      return [its, { ...one, ...(left.length > 0 ? { byBook: left } : {}) }]
+    })
+  )
+  const byBook = [...(first?.byBook ?? []), ...came.filter(({ right }) => right.unread).map(({ about }) => about)]
   const whole = first ? both(first.before, before) : before
   if (!first && !isOther(whole)) return
-  const sinceSent: SinceSent = isOther(whole) ? { ...rest, [of]: { before: whole, by, why, at: first?.at ?? now.toISOString() } } : rest
+  const sinceSent: SinceSent = isOther(whole) ? { ...rest, [of]: { before: whole, by, why, at: first?.at ?? now.toISOString(), ...(byBook.length > 0 ? { byBook } : {}) } } : rest
   await tx.insert(minutes).values({ tenant, meeting: code, sinceSent }).onConflictDoUpdate({ target: [minutes.tenant, minutes.meeting], set: { sinceSent } })
 }
 

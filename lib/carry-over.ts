@@ -100,7 +100,7 @@ const newChanges = ({ kind, corrections = [] }: Pick<LastItem, 'kind' | 'correct
   kind !== 'minutes'
     ? []
     : corrections
-        .filter(({ end }) => end === 'new')
+        .filter(({ end, since }) => end === 'new' && !since)
         .map(({ id, words, by, why }) => ({ id, item: { ...BLANK, kind: 'motion', title: asTitle(words), about: [words, why].filter(Boolean).join('\n\n'), mover: by?.[0]?.account ?? null, moverName: null } }))
 const TITLE_LETTERS = 80
 /** What something is called that has only words: the first of them. */

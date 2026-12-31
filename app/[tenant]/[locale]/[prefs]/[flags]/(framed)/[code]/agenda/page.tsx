@@ -6,6 +6,7 @@ import { IndexRow, IndexRowMeta, IndexRows, IndexRowTitle } from '@fairgarden/de
 import { Alert } from '@fairgarden/design/feedback/alert'
 import type from '@fairgarden/design/utils/type.module.css'
 import { inLine } from '@fairgarden/meetings/lib/agenda-order'
+import { ifAtAll } from '@fairgarden/meetings/lib/asking'
 import { attachedTo } from '@fairgarden/meetings/lib/attached'
 import { sendsWork } from '@fairgarden/meetings/lib/bodies'
 import { endedWith, onTheTable, type LastItem } from '@fairgarden/meetings/lib/carry-over'
@@ -36,6 +37,7 @@ import { SendForm } from '@fairgarden/meetings/lib/ui/SendForm'
 import type { PageProps } from '@fairgarden/meetings/lib/viewer'
 import { isWaiting } from '@fairgarden/meetings/lib/waiting-notice'
 import { isWordless } from '@fairgarden/meetings/lib/year/asking'
+import { daysItWaitsFor } from '@fairgarden/meetings/lib/year/bringing'
 import { agendasBefore, couldBeSame, takenOffBefore, workToAdd } from '@fairgarden/meetings/lib/year/deciding'
 import { Locale } from '../../../_locales'
 import { MotionWords } from '../../_motion/MotionWords'
@@ -287,6 +289,16 @@ async function Besides({ here }: { here: MeetingHere }) {
   )
 }
 
+/** Where a meeting is planned long ahead it has what is due before it as well, until somebody plans to meet by then. */
+async function UntilPlanned({ here: { site, whole } }: { here: MeetingHere }) {
+  const [day, ...others] = (await ifAtAll(daysItWaitsFor(site, whole.meeting))) ?? []
+  return day ? (
+    <Note>
+      <LocaleAgenda.UntilPlanned day={asDate(day)} others={others.length} /> <TextLink render={<Link href="/year" />}><Locale.YearAhead /></TextLink>
+    </Note>
+  ) : null
+}
+
 /** While the notice waits for its time there is nothing to press here: where the work is that nobody asked for. */
 async function LateOnceSent({ here: { site, who, whole } }: { here: MeetingHere }) {
   if (workToAdd(who, await agendasBefore(site.tenant, whole.meeting), whole).length === 0) return null
@@ -321,6 +333,7 @@ export default async function AgendaPage(props: Props) {
         </Section>
       ) : (
         <Stack>
+          <UntilPlanned here={here} />
           {lines.length > 0 ? <AgendaOrder lines={lines} action={moveTo.bind(null, place, meeting.code)} on={on} /> : <Empty title={<LocaleAgenda.Empty />} />}
           <noscript>
             <p>

@@ -526,6 +526,8 @@ may-move = The secretary or the chair may move it on the agenda.
 draft = Which draft?
 # Beside a draft: how far it is in Procedure.
 draft-review = Sent for review. The group can adopt it.
+# The same, before why a vote on it at this meeting doesn’t count, or not yet.
+draft-sent = Sent for review.
 draft-open = Still being written. It can’t be adopted until it is sent for review in Procedure.
 # After those, where the draft waits for somebody's approval before it goes on the agenda.
 # Variables:
@@ -553,6 +555,18 @@ counts-by-notice = For a vote on it to count, the notice has to go by { DATETIME
     [one] a day
    *[other] { $days } days
   } before the meeting.
+# It is up for review, and its words are on their way to everybody, by email or by letter. That can take days.
+counts-telling = Not everybody has been told of it yet, and the { $days ->
+    [one] day that it takes starts
+   *[other] { $days } days that it takes start
+  } once they have. For a vote at this meeting to count, that has to be by { DATETIME($day, month: "long", day: "numeric") }.
+# The same, and that day is over. When everybody had been told can be known later than it was.
+counts-telling-late = Procedure doesn’t have it yet that everybody has been told of it. A vote at this meeting counts only if they had been by { DATETIME($day, month: "long", day: "numeric") }, { $days ->
+    [one] a day
+   *[other] { $days } days
+  } before it.
+# The same, where nobody can say how many days it takes.
+counts-once-told = Not everybody has been told of it yet, and a vote on it may not count until they have.
 # That day is over.
 counts-late = A vote on it doesn’t count at this meeting. Everybody had to have its words by { DATETIME($day, month: "long", day: "numeric") }, { $days ->
     [one] a day

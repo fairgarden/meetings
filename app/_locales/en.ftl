@@ -1841,6 +1841,27 @@ right-here = { $count ->
    *[other] { $names } were there
   }
 # Variables:
+#   $names (String) - Who wasn’t on the list: "Zed Z.", or "Zed Z. and Kim L."
+#   $count (Number) - How many that are.
+#   $votes (String) - Whether they have a vote: "yes" or "no".
+right-added = { $count ->
+    [one] { $names } was there, { $votes ->
+        [yes] and has a vote
+       *[no] and has no vote
+      }
+   *[other] { $names } were there, { $votes ->
+        [yes] and each has a vote
+       *[no] and none of them has a vote
+      }
+  }
+# Variables:
+#   $name (String) - Somebody who was written in on a ballot.
+#   $is (String) - "yes" or "no".
+right-may = { $is ->
+    [yes] { $name } may serve
+   *[no] { $name } may not serve
+  }
+# Variables:
 #   $names (String) - "Ana R.", or "Ana R. and Dan W."
 #   $count (Number) - How many that are.
 right-gone = { $count ->

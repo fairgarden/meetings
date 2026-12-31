@@ -1,0 +1,8 @@
+{
+  // With the types that a monolith has, where a hook of next/navigation can give null.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false
+  },
+  "files": ["./node_modules/next/navigation-types/compat/navigation.d.ts"]
+}

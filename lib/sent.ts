@@ -1,12 +1,14 @@
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
-import { amendmentAt, decidesAmendments, heldToOf } from './amendments.ts'
+import { amendmentAt, amendmentsOf, decidesAmendments, heldToOf } from './amendments.ts'
 import { CouldNotAsk, ifAtAll, SaidNo } from './asking.ts'
 import type { Filled } from './blanks.ts'
 import { db, type Transaction } from './db.ts'
 import type { Tie } from './decisions/kinds.ts'
+import { TO_COME } from './kinds.ts'
 import type { HeldTo } from './matters.ts'
 import { wholeMeeting, type Item, type Meeting } from './meetings.ts'
 import { lookingFor } from './outbox.ts'
+import { isSame } from './same.ts'
 import { items, meetings } from './schema.ts'
 import type { Site } from './site.ts'
 
@@ -108,19 +110,39 @@ export const keepTold = async (tx: Transaction, { tenant, body }: Pick<Meeting, 
 }
 
 const looking = lookingFor('drafts')
-/** What the drafts read by now that everybody was sent for these meetings, for whoever looks next: nobody waits for it. Where procedure doesn't answer it is as it was. */
-export const lookAtDrafts = async (site: Site, codes: readonly string[]): Promise<void> => {
+/** The drafts on the agendas of meetings to come that nothing was decided about yet. */
+const TO_DECIDE = and(inArray(meetings.state, [...TO_COME]), eq(items.kind, 'amendment'), isNotNull(items.draft), inArray(items.state, ['on', 'asked', 'waits']), isNull(items.outcome))
+const itsMeeting = and(eq(meetings.tenant, items.tenant), eq(meetings.code, items.meeting))
+/**
+ * What the drafts on the agendas of these meetings are by now, for whoever looks
+ * next: which words they have, where everybody was sent some, and what a vote on
+ * them is held to. That changes for days after one is up for review, until
+ * everybody has been told of it. Nobody waits for it, but where it `isNow` that
+ * it has to be right. Where procedure doesn't answer it is as it was.
+ */
+export const lookAtDrafts = async (site: Site, codes: readonly string[], { isNow = false, patienceMs }: { isNow?: boolean; patienceMs?: number } = {}): Promise<void> => {
   const { tenant } = site
-  const those = codes.filter((code) => looking.isTime(`${tenant} ${code}`))
+  const those = isNow ? codes : codes.filter((code) => looking.isTime(`${tenant} ${code}`))
   if (those.length === 0) return
   const database = await db()
   const drafts = await database
-    .select({ id: items.id, draft: items.draft, version: items.version })
+    .select({ id: items.id, draft: items.draft, version: items.version, wordForWord: items.wordForWord, heldTo: items.heldTo, sent: items.sent })
     .from(items)
-    .innerJoin(meetings, and(eq(meetings.tenant, items.tenant), eq(meetings.code, items.meeting)))
-    .where(and(eq(items.tenant, tenant), inArray(items.meeting, those), eq(meetings.state, 'noticed'), eq(items.kind, 'amendment'), eq(items.state, 'on'), isNull(items.outcome), isNotNull(items.sent)))
-  for (const { id, draft, version: was } of drafts) {
-    const version = await versionAt(site, draft)
-    if (version !== null && version !== was) await database.update(items).set({ version }).where(and(eq(items.tenant, tenant), eq(items.id, id)))
+    .innerJoin(meetings, itsMeeting)
+    .where(and(eq(items.tenant, tenant), inArray(items.meeting, [...those]), TO_DECIDE))
+  if (drafts.length === 0) return
+  const there = new Map((await ifAtAll(amendmentsOf(site, { patienceMs })))?.map((one) => [one.draft, one]))
+  for (const { id, draft, sent, ...was } of drafts) {
+    const now = there.get(draft!)
+    if (!now) continue
+    const is = { version: (sent && now.version) || was.version, wordForWord: now.wordForWord ?? was.wordForWord, heldTo: heldToOf(now) ?? was.heldTo }
+    if (!isSame(is, was)) await database.update(items).set(is).where(and(eq(items.tenant, tenant), eq(items.id, id)))
   }
+}
+/** The meetings to come that have one, by whose they are: for the schedule, as nobody may come by before one of them is opened. */
+export const withDrafts = async (): Promise<ReadonlyMap<string, string[]>> => {
+  const all = await (await db()).selectDistinct({ tenant: items.tenant, code: items.meeting }).from(items).innerJoin(meetings, itsMeeting).where(TO_DECIDE)
+  const those = new Map<string, string[]>()
+  for (const { tenant, code } of all) those.set(tenant, [...(those.get(tenant) ?? []), code])
+  return those
 }

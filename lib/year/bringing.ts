@@ -17,7 +17,7 @@ import { isSame } from '../same.ts'
 import { items, meetings } from '../schema.ts'
 import { SECTION } from '../section-names.ts'
 import type { Site } from '../site.ts'
-import { isLongUntil, isOfTurn, nextRegular, wallAt } from '../times.ts'
+import { daysLeft, isLongUntil, nextRegular, wallAt } from '../times.ts'
 import { askBringers } from './asking.ts'
 import { yearOf, type YearLine } from './business.ts'
 import type { Done, FromYear } from './kinds.ts'
@@ -101,14 +101,9 @@ const approversOf = async (body: string, bodies: readonly Body[]): Promise<{ ref
 
 /** The regular day after another one. */
 const regularAfter = ({ regular, timeZone }: Known, day: string): string | undefined => (regular ? nextRegular(regular, { now: new Date(`${day}T12:00:00Z`), timeZone, last: day })?.day : undefined)
-/** The regular meetings to come that nobody has planned yet, as far ahead as a day, each by a code of its own: also before one that is planned already, as the yearly one can be long ahead. */
-const notPlanned = (known: Known, planned: readonly AMeeting[], until: string): AMeeting[] => {
-  const { regular, timeZone } = known
-  const those: AMeeting[] = []
-  for (let day = regular && nextRegular(regular, { now: new Date(), timeZone })?.day; day && day <= until; day = regularAfter(known, day))
-    if (!planned.some((one) => isOfTurn(one.day, day!, regular!))) those.push({ code: `on ${day}`, day, isOpen: true })
-  return those
-}
+/** The regular days to come that nobody has planned to meet on yet, as far ahead as another: also before a meeting that is planned already, as the yearly one can be long ahead. `there` are the days of all that somebody did plan, and one that was called off is no day to plan again. */
+const notPlanned = ({ regular, timeZone }: Known, there: readonly string[], until: string, after?: string): string[] =>
+  regular ? daysLeft(regular, there, { until, timeZone, ...(after ? { now: new Date(`${after}T12:00:00Z`), last: after } : { now: new Date() }) }) : []
 
 /** What there is, and what is to be done with it. With `until`, also what comes before each regular meeting up to that day which nobody has planned yet. */
 const planFor = async (database: Executor, site: Site, body: BodyRef, known: Known, up: Around['offered'], until?: string): Promise<{ plans: Plan[]; all: Meeting[]; those: AMeeting[]; items: OnIt[] }> => {
@@ -117,7 +112,8 @@ const planFor = async (database: Executor, site: Site, body: BodyRef, known: Kno
   const whole = await itsMeetings(database, tenant, body)
   const all = whole.filter(({ state }) => state !== 'cancelled')
   const planned = all.map((one): AMeeting => ({ code: one.code, day: dayOf(one, timeZone), isOpen: isOpenToYear(one) }))
-  const ahead = until ? notPlanned(known, planned, until) : []
+  const there = whole.map((one) => dayOf(one, timeZone))
+  const ahead = until ? notPlanned(known, there, until).map((day): AMeeting => ({ code: `on ${day}`, day, isOpen: true })) : []
   const those = [...planned, ...ahead].sort((one, other) => one.day.localeCompare(other.day))
   const itself = new Map(all.map((one) => [one.code, one]))
   const last = those.at(-1)
@@ -131,7 +127,9 @@ const planFor = async (database: Executor, site: Site, body: BodyRef, known: Kno
     if (!one.isOpen) continue
     const [before, it] = [itself.get(those[nth - 1]?.code), itself.get(one.code)]
     if (before && it && body === MEMBERSHIP) between.push([one.code, { since: those[nth - 1].day, did: await doneFor(database, tenant, before.startsAt, it.startsAt, timeZone) }])
-    const after = those[nth + 1]?.day ?? next
+    // Their next meeting is on the next regular day, also while nobody has planned that and has planned one after it.
+    const following = those[nth + 1]?.day ?? next
+    const after = following && (notPlanned(known, there, following, one.day)[0] ?? following)
     if (by && after && isLongUntil(those[nth].day, after)) handed.push([one.code, by])
   }
   const itsMonth = new Map(await Promise.all(between.map(async ([, { since }]) => [since, await Locale.InTheMeantime.text({ who: await whoInSentence({ body: EXECUTIVE, bodyName: nameOfBody(EXECUTIVE, bodies) }, LOCALE), since: { value: new Date(`${since}T12:00:00Z`), timeZone: 'UTC' } }, words)] as const)))
@@ -235,6 +233,21 @@ export const yearAhead = async (site: Site, body: BodyRef, until: string): Promi
     items,
     meetings: those.map((meeting) => ({ meeting, planned: all.find(({ code }) => code === meeting.code), there: items.filter((one) => one.meeting === meeting.code && one.state !== 'aside' && one.state !== 'withdrawn' && (one.year !== null || one.work !== null)), plan: plans.find(({ code }) => code === meeting.code) })),
   }
+}
+
+/**
+ * The regular days before a meeting that nobody has planned to meet on yet,
+ * back to the last one that somebody has, where some of what the year has on
+ * its agenda is due on those: that goes there by itself once they have.
+ */
+export const daysItWaitsFor = async (site: Site, meeting: Meeting): Promise<string[]> => {
+  if (!isBodyRef(meeting.body) || !isOpenToYear(meeting)) return []
+  const ahead = await yearAhead(site, meeting.body, dayOf(meeting, (await timeZoneOf(site.tenant)) ?? 'UTC'))
+  const at = ahead?.meetings.findIndex((one) => one.meeting.code === meeting.code) ?? -1
+  const plan = ahead?.meetings[at]?.plan
+  if (!ahead || !plan || toDo({ plans: [plan], there: new Map(ahead.items.map((one) => [one.id, one])) }).length === 0) return []
+  const before = ahead.meetings.slice(0, at)
+  return before.slice(before.findLastIndex(({ planned }) => planned) + 1).map((one) => one.meeting.day)
 }
 
 /** Have every agenda of a body that is still open be as the documents have its year by now, and give back whether that changed any. Where they can't be read nothing changes. */
