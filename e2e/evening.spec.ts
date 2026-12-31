@@ -145,18 +145,21 @@ const whoMovedIt = async (page: Page, name: string) => {
   await page.getByLabel('Who moved it?').press('Tab')
 }
 
-/** Whatever has the focus, where the foot of the page is over it once the page has scrolled to it. */
-const isCovered = (page: Page): Promise<string | null> =>
-  page.evaluate(async (isSafari) => {
+/** Whatever has the focus, where the foot of the page is over it once the page has scrolled to it. Of a box for several lines `line` is about the one that somebody is at: Safari has no more than that in sight, however much room there is. */
+const isCovered = (page: Page, { line = page.context().browser()?.browserType().name() === 'webkit' }: { line?: boolean } = {}): Promise<string | null> =>
+  page.evaluate(async (isByLine) => {
     const drawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
     for (let [was, times] = [NaN, 0]; (was !== scrollY || times < 2) && times < 60; times += 1) [was] = [scrollY, await drawn()]
     const [on, foot] = [document.activeElement, [...document.querySelectorAll<HTMLElement>('main *, body > * *')].find((one) => ['sticky', 'fixed'].includes(getComputedStyle(one).position) && one.offsetWidth > 100 && getComputedStyle(one).insetBlockEnd !== 'auto' && one.offsetHeight > 0 && one.querySelector('button'))]
     if (!on || !foot || on === document.body || foot.contains(on)) return null
     const [its, bar] = [on.getBoundingClientRect(), foot.getBoundingClientRect()]
-    // Of a box for several lines, Safari has the line that somebody is at in sight, and not all of the box.
-    const end = isSafari && on instanceof HTMLTextAreaElement ? its.top + 2 * parseFloat(getComputedStyle(on).lineHeight) : its.bottom
+    const lineOf = (box: HTMLTextAreaElement) => {
+      const { lineHeight, paddingBlockStart } = getComputedStyle(box)
+      return its.top + parseFloat(paddingBlockStart) - box.scrollTop + box.value.slice(0, box.selectionStart).split('\n').length * parseFloat(lineHeight)
+    }
+    const end = isByLine && on instanceof HTMLTextAreaElement ? lineOf(on) : its.bottom
     return its.height > 0 && its.right > bar.left && its.left < bar.right && end > bar.top + 1 && its.top < bar.bottom ? `${on.tagName} ${on.textContent?.trim().slice(0, 40) || on.getAttribute('name')}` : null
-  }, page.context().browser()?.browserType().name() === 'webkit')
+  }, line)
 
 for (const { what, viewport, letters } of [
   { what: 'a small phone', viewport: { width: 320, height: 640 } },
@@ -182,6 +185,14 @@ for (const { what, viewport, letters } of [
         }
       }
       expect(covered).toEqual([])
+    }
+    // Nor the line they type on, however many there are by then.
+    await goTo(keep, `/${code}/keep`)
+    await keep.getByLabel('Notes for the minutes').focus()
+    for (let lines = 1; lines <= 12; lines += 1) {
+      await keep.keyboard.type(`${lines} of them.`)
+      expect(await isCovered(keep, { line: true }), `line ${lines}`).toBeNull()
+      await keep.keyboard.press('Enter')
     }
   })
 }

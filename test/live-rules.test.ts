@@ -367,6 +367,13 @@ describe('a number of votes that doesn’t go by how many vote', () => {
     expect((await whatItTakes(site, OF_BOARD, vote()))!.needs).toEqual({ votes: 4, of: 7, always: true, by: { whose: 'voters', share: 'half', all: 7 } })
   })
 
+  it('is the share of those who are there, also where a share of all of them is enough by itself', async () => {
+    // Three quarters of the four who are there, unless more than half of all the members are for it.
+    const few = members(4, { voters: 9, members: 11 })
+    takes = (facts) => Math.min(OF['three-quarters'](facts.present), OF['more-than-half'](facts['all-members']))
+    expect((await whatItTakes(site, few, vote()))!.needs).toEqual({ votes: 3, of: 4, always: true, by: { whose: 'here', share: 'three-quarters', all: 4 } })
+  })
+
   it('is said without that where it is no share that has a sentence', async () => {
     takes = () => 5
     expect((await whatItTakes(site, OF_MEMBERS, vote()))!.needs).toEqual({ votes: 5, of: 7, always: true })

@@ -309,7 +309,7 @@ describe('one that was taken in, and put back since', () => {
     await away()
     // The meeting that approves them has it to settle as well.
     const { corrections, approve } = await approving(its.code)
-    expect(await corrections()).toMatchObject([{ id, words: 'Zed Z. was there.', right: { of: 'people' } }])
+    expect(await corrections()).toMatchObject([{ id, words: 'Zed Z. was there, and has a vote.', right: { of: 'people' } }])
     await approve()
     expect(await zed()).toEqual(['here'])
   })

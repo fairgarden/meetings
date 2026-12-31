@@ -9,8 +9,11 @@ import { draftOf } from '@fairgarden/meetings/lib/minutes/keeping'
 import { writtenMinutes } from '@fairgarden/meetings/lib/minutes/written'
 import { isLeft } from '@fairgarden/meetings/lib/decisions/left'
 import { decisionsIn } from '@fairgarden/meetings/lib/decisions/reading'
+import { db } from '@fairgarden/meetings/lib/db'
 import { meetingAt, previousOf, wholeMeeting, type Item } from '@fairgarden/meetings/lib/meetings'
-import { addDays, MONTHS, monthOn, wallAt } from '@fairgarden/meetings/lib/times'
+import { cancelMeeting } from '@fairgarden/meetings/lib/notices'
+import { nextDaysOf, readyFor } from '@fairgarden/meetings/lib/referrals/days'
+import { addDays, daysBetween, MONTHS, monthOn, wallAt } from '@fairgarden/meetings/lib/times'
 import type { Site } from '@fairgarden/meetings/lib/site'
 import { election, useMeetings, ZONE } from './helpers/meeting'
 import { TENANT } from './helpers/neighbors'
@@ -137,6 +140,38 @@ describe('before a long time without a meeting', () => {
     await postpone(one, 'next')
     await decided(one)
     expect((await now(one.code)).items.find(({ id }) => id === one.ids[0])).toMatchObject({ outcome: 'postponed' })
+  })
+  it('it can be put off where they meet by then on a regular day that nobody has planned yet, and only a later one is', async () => {
+    documents['when-the-members-meet'] = { terms: { ...MEETS, months: [named(0), named(1), named(2), named(5)] } }
+    const one = await planned({ title: 'The gate', motion: 'the gate be painted.' })
+    await toCome(site, 'membership', ben, 160)
+    await inSession(one)
+    const { meeting } = await now(one.code)
+    // What a committee is sent can be back by then as well.
+    const { ours } = (await readyFor(site, meeting, ['committee:tool'], ZONE)).get('committee:tool')!
+    expect(ours.map((day) => day.slice(0, 7)).slice(0, 2)).toEqual([monthIn(1), monthIn(2)])
+    await put(one, one.ids[0])
+    await postpone(one, 'next')
+    await decided(one)
+    expect((await now(one.code)).items.find(({ id }) => id === one.ids[0])).toMatchObject({ outcome: 'postponed' })
+  })
+  it('a body that sends nothing meets next on the regular day of this month, as long as that is to come', async () => {
+    documents['when-the-members-meet'] = { terms: { ...MEETS, months: [named(1), named(2)] } }
+    const one = await planned()
+    const { meeting } = await now(one.code)
+    const theirs = async (day: string) => (await readyFor(site, meeting, ['membership'], ZONE, new Date(`${monthIn(1)}-${day}T12:00:00Z`))).get('membership')!.theirs!.slice(0, 7)
+    expect([await theirs('02'), await theirs('20')]).toEqual([monthIn(1), monthIn(2)])
+  })
+  it('it can’t where those were called off', async () => {
+    documents['when-the-members-meet'] = { terms: { ...MEETS, months: [named(0), named(1), named(5)] } }
+    const one = await planned({ title: 'The gate', motion: 'the gate be painted.' })
+    const [next] = await nextDaysOf(await db(), site, 'membership', { after: (await now(one.code)).meeting.startsAt, timeZone: ZONE })
+    expect(next).toEqual({ code: null, day: expect.stringContaining(monthIn(1)) })
+    await cancelMeeting(site, await toCome(site, 'membership', ben, daysBetween(inDays(0), next.day)), ben, null)
+    await toCome(site, 'membership', ben, 160)
+    await inSession(one)
+    await put(one, one.ids[0])
+    await expect(postpone(one, 'next')).rejects.toMatchObject({ why: 'next-too-far' })
   })
   it('others approve its minutes: at their next meeting, and with that they are approved', async () => {
     const one = await planned()

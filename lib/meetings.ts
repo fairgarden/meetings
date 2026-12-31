@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm'
 import { orNothing, SaidNo } from './asking.ts'
 import { standingIn } from './ballots/asked.ts'
 import { filledSince, type FilledBy } from './ballots/filled.ts'
@@ -110,6 +110,7 @@ export const changesOf = async (tenant: string, code: string, most = 50): Promis
 
 /** How long after it was to begin one that nobody opened is still among those to come. */
 const STILL_TO_COME = sql`interval '1 day'`
+export const isNotPast = (): SQL => gt(meetings.endsAt, sql`now() - ${STILL_TO_COME}`)
 
 /** Which meetings somebody has to do with, by body: a committee can go by another id than it did then, so that is looked at here. */
 const seen = (who: Who, all: readonly Meeting[]): Meeting[] => all.filter((meeting) => may('see', who, meeting)).map((meeting) => asOfNow(meeting))
@@ -121,7 +122,7 @@ export const meetingsToCome = async (tenant: string, who: Who): Promise<Meeting[
     await (await db())
       .select()
       .from(meetings)
-      .where(and(eq(meetings.tenant, tenant), ne(meetings.state, 'adjourned'), gt(meetings.endsAt, sql`now() - ${STILL_TO_COME}`)))
+      .where(and(eq(meetings.tenant, tenant), ne(meetings.state, 'adjourned'), isNotPast()))
       .orderBy(asc(meetings.startsAt), asc(meetings.code))
   )
 

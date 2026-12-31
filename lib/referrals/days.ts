@@ -6,9 +6,9 @@ import type { Meeting } from '../meetings.ts'
 import { regularDayOf } from '../planning-rules.ts'
 import { meetings } from '../schema.ts'
 import type { Site } from '../site.ts'
-import { addDays, nextRegular, wallAt, type Regular } from '../times.ts'
+import { addDays, daysLeft, wallAt } from '../times.ts'
 
-/** When a body meets next: those that are scheduled, and after them the days its documents have. */
+/** When a body meets next: on the days of its meetings that are scheduled, and on those its documents have, whether or not somebody has planned to meet on them yet. */
 
 export interface NextDay {
   day: string
@@ -27,24 +27,31 @@ export const scheduledAfter = async (database: Executor, tenant: string, body: s
       .limit(300)
   ).filter((one) => isSameBody(one.body, body))
 
-const daysFrom = (scheduled: readonly Pick<Meeting, 'code' | 'startsAt'>[], regular: Regular | null, { after, timeZone, most }: { after: Date; timeZone: string; most: number }): NextDay[] => {
+/** As far back as a meeting can have been held that is the one of a turn to come: of a body that meets once a year, a year. */
+const TURN_DAYS = 366
+/** The days of all its meetings that count for that, from long enough ago: also of those that were called off, on which nobody meets again. */
+const metOn = async (database: Executor, tenant: string, body: string, after: Date, timeZone: string): Promise<string[]> =>
+  (
+    await database
+      .select({ body: meetings.body, startsAt: meetings.startsAt })
+      .from(meetings)
+      .where(and(eq(meetings.tenant, tenant), ne(meetings.kind, 'special'), gt(meetings.startsAt, new Date(after.getTime() - TURN_DAYS * 24 * 60 * 60 * 1000))))
+  ).flatMap((one) => (isSameBody(one.body, body) ? [wallAt(one.startsAt, timeZone).day] : []))
+
+/**
+ * The next days a body meets on, as far as anybody can know them. The next one
+ * is the next regular day also where only a later meeting is planned by now, as
+ * the yearly one can be long ahead. `after` is when they meet, whose turn is
+ * over with that; or any moment, where it `isNow`.
+ */
+export const nextDaysOf = async (database: Executor, site: Site, body: BodyRef, { after, timeZone, most = 1, isNow = false }: { after: Date; timeZone: string; most?: number; isNow?: boolean }): Promise<NextDay[]> => {
+  const [scheduled, regular] = [await scheduledAfter(database, site.tenant, body, after), await regularDayOf(site, body)]
   const dated = scheduled.map(({ code, startsAt }): NextDay => ({ code, day: wallAt(startsAt, timeZone).day }))
   // Somebody picks a day of these, so each is there once: the first meeting of it.
-  const days = dated.filter(({ day }, at) => day !== dated[at - 1]?.day).slice(0, most)
-  // The turn that they meet in now is over with this meeting, whatever day of it that is on.
-  let last = days.at(-1)?.day ?? wallAt(after, timeZone).day
-  while (regular && days.length < most) {
-    const next = nextRegular(regular, { now: after, timeZone, last })
-    if (!next) break
-    days.push({ day: next.day, code: null })
-    last = next.day
-  }
-  return days
+  const planned = dated.filter(({ day }, at) => day !== dated[at - 1]?.day)
+  const left = regular ? daysLeft(regular, await metOn(database, site.tenant, body, after, timeZone), { now: after, timeZone, most, ...(isNow ? {} : { last: wallAt(after, timeZone).day }) }) : []
+  return [...planned, ...left.map((day): NextDay => ({ code: null, day }))].sort((one, other) => one.day.localeCompare(other.day)).slice(0, most)
 }
-
-/** The next days a body meets on, as far as anybody can know them. */
-export const nextDaysOf = async (database: Executor, site: Site, body: BodyRef, { after, timeZone, most = 1 }: { after: Date; timeZone: string; most?: number }): Promise<NextDay[]> =>
-  daysFrom(await scheduledAfter(database, site.tenant, body, after), await regularDayOf(site, body), { after, timeZone, most })
 
 /** The day all of what a committee is to do is to be done by: the last of what is asked, and null where nothing of it has a time. */
 export const doneBy = (tasks: readonly Task[]): string | null => {
@@ -70,5 +77,5 @@ export const readyFor = async (site: Site, meeting: Pick<Meeting, 'body' | 'star
   const database = await db()
   const own = isBodyRef(meeting.body) ? await nextDaysOf(database, site, meeting.body, { after: meeting.startsAt, timeZone, most: MOST_OURS }) : []
   const ours = own.map(({ day }) => day)
-  return new Map(await Promise.all(committees.map(async (body) => [body, readyOf((await nextDaysOf(database, site, body, { after: now, timeZone }))[0]?.day ?? null, ours)] as const)))
+  return new Map(await Promise.all(committees.map(async (body) => [body, readyOf((await nextDaysOf(database, site, body, { after: now, timeZone, isNow: true }))[0]?.day ?? null, ours)] as const)))
 }

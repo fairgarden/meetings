@@ -7,10 +7,10 @@ import { wordsIn } from '@fairgarden/meetings/lib/form-fields'
 import { languageOf, type Place } from '@fairgarden/meetings/lib/href'
 import { MOST } from '@fairgarden/meetings/lib/item-forms'
 import type { Answer } from '@fairgarden/meetings/lib/kept-form'
-import { heldAt } from '@fairgarden/meetings/lib/live/holding'
 import { sureIn } from '@fairgarden/meetings/lib/minutes/right-forms'
 import { correctionIn, wayAt, wayOf } from '@fairgarden/meetings/lib/minutes/saying'
 import { putTogether, suggest, takeBack, takeIn, wordFor } from '@fairgarden/meetings/lib/minutes/suggesting'
+import { recordOf } from '@fairgarden/meetings/lib/minutes/worked-out'
 import type { Site } from '@fairgarden/meetings/lib/site'
 import { NONE } from './none'
 import { pageOf, type From } from './pages'
@@ -32,7 +32,8 @@ const draftIn = async (site: Site, code: string, of: string, form: FormData) => 
 export async function suggestOne(place: Place, code: string, of: string, id: string | null, _before: Answer, form: FormData): Promise<Answer> {
   return act(place, `/${code}/minutes/suggest/${encodeURIComponent(of)}/right${id ? `/${id}` : ''}`, form, async (acting) => {
     const { site, who } = acting
-    const said = await correctionIn(acting, form, await heldAt(site.tenant, code), of)
+    const its = await recordOf(site.tenant, code)
+    const said = await correctionIn(acting, form, its?.record, of, its)
     if (id === null) await suggest(site, who, code, { ...said, why: wordsIn(form, 'why', MOST.note) })
     else await wordFor(site, who, code, id, { words: said.words, right: (await draftIn(site, code, of, form)) ?? said.right })
     return { to: LIST(code) }

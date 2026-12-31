@@ -46,7 +46,7 @@ import { SendForm } from '@fairgarden/meetings/lib/ui/SendForm'
 import { WithGlyph } from '@fairgarden/meetings/lib/ui/WithGlyph'
 import { Words } from '@fairgarden/meetings/lib/ui/Words'
 import type { PageProps } from '@fairgarden/meetings/lib/viewer'
-import { countsOn } from '@fairgarden/meetings/lib/when-it-counts'
+import { countsOn, isInTime, unreachedOn } from '@fairgarden/meetings/lib/when-it-counts'
 import { isWordless } from '@fairgarden/meetings/lib/year/asking'
 import { couldApproveFor } from '@fairgarden/meetings/lib/year/deciding'
 import { minutesOfDone } from '@fairgarden/meetings/lib/year/reading'
@@ -522,12 +522,13 @@ export default async function ItemPage(props: Props) {
   const { whole, place, name, around, can, on, who } = here
   const { meeting } = whole
   const { code } = meeting
-  const [words, minutes, nobody, counts] = await Promise.all([
+  const [words, minutes, nobody, counts, unreached] = await Promise.all([
     // What it waits for is over all of it here.
     itemInWords(item.state === 'waits' ? { ...item, state: 'on' } : item, around),
     minutesOfDone(here.site.tenant, who, [item]),
     sentToNobody(here.site, meeting, item),
     countsOn(here.site, { ...whole, items: [item] }).then((those) => those.get(item.id)),
+    keeps(who, meeting) ? unreachedOn(here.site, { meeting, items: [item] }).then((those) => those.get(item.id)) : undefined,
   ])
   const own = whole.files.filter((file) => file.item === item.id)
   // Who stands is only there for an election, and what is voted on from home for whatever is.
@@ -572,9 +573,14 @@ export default async function ItemPage(props: Props) {
       {held && election ? <AskedHere here={here} held={held} election={election} /> : null}
       <Decided here={here} item={item} words={words} />
       {counts ? (
-        <Alert status={counts.is === 'by' ? 'info' : 'warning'} statusLabel={counts.is === 'by' ? <Locale.StatusInformation /> : <Locale.StatusWarning />} role="note">
+        <Alert status={isInTime(counts) ? 'info' : 'warning'} statusLabel={isInTime(counts) ? <Locale.StatusInformation /> : <Locale.StatusWarning />} role="note">
           <Counts {...counts} />
         </Alert>
+      ) : null}
+      {unreached ? (
+        <WithGlyph status="info">
+          <Locale.Unreached count={unreached} />
+        </WithGlyph>
       ) : null}
       <WhatItDoes {...editing} mayChange={mayChange} />
       {words.since || words.from || words.policies.length > 0 ? (

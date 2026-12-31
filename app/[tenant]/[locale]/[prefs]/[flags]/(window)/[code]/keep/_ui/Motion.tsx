@@ -10,6 +10,7 @@ import { MotionBox } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[f
 import { MotionWords } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/(framed)/_motion/MotionWords'
 import { wordsOfPicking } from '@fairgarden/meetings/app/[tenant]/[locale]/[prefs]/[flags]/_ballot/words'
 import { Locale as LocaleApp } from '@fairgarden/meetings/app/_locales'
+import { decidesAmendments } from '@fairgarden/meetings/lib/amendments'
 import { sentFromHome } from '@fairgarden/meetings/lib/ballots/absentee'
 import { openBlanks } from '@fairgarden/meetings/lib/blanks'
 import { href } from '@fairgarden/meetings/lib/href'
@@ -24,6 +25,7 @@ import { asText } from '@fairgarden/meetings/lib/live/rewording'
 import { saysMore, textOf } from '@fairgarden/meetings/lib/live/screen-pages'
 import type { ShownMotion } from '@fairgarden/meetings/lib/live/screen-shape'
 import type { WhatItTakes } from '@fairgarden/meetings/lib/live/rules'
+import type { HeldTo } from '@fairgarden/meetings/lib/matters'
 import { usualMethod, type Method } from '@fairgarden/meetings/lib/order/votes'
 import { sentenceOf, startsIn } from '@fairgarden/meetings/lib/motion-sentences'
 import { Folded } from '@fairgarden/meetings/lib/ui/Folded'
@@ -284,11 +286,11 @@ function ChairDecides({ motion: { id, kind } }: { motion: HeldMotion }) {
   )
 }
 
-/** The first day a vote on it counts, where that is a change to the documents and procedure has said it. */
-const voteFromOf = ({ items }: Kept['held'], { isItems, item }: HeldMotion): string | undefined => (isItems ? items.find(({ id }) => id === item)?.heldTo?.voteFrom : undefined)
+/** What a vote on it is held to, where that is a change to the documents and procedure has said it: from when it counts, and whether everybody has been told of it. */
+const heldToIn = ({ items }: Kept['held'], { isItems, item }: HeldMotion): HeldTo | null | undefined => (isItems ? items.find(({ id }) => id === item)?.heldTo : undefined)
 
 /** What it takes with those who are here, before anybody votes: how many votes, by whose rule, and what is asked besides. */
-function ItTakes({ takes: { needs, says, unknown, untold, unread, unsure }, voteFrom, locale }: { takes: WhatItTakes; voteFrom: string | undefined; locale: string }) {
+function ItTakes({ takes: { needs, says, unknown, untold, unread, unsure }, heldTo, locale }: { takes: WhatItTakes; heldTo: HeldTo | null | undefined; locale: string }) {
   const { votes, of, always, by, unmet, unsaid } = needs
   return (
     <>
@@ -297,7 +299,7 @@ function ItTakes({ takes: { needs, says, unknown, untold, unread, unsure }, vote
       </p>
       {unmet ? (
         <Alert status="warning" statusLabel={<LocalePages.StatusWarning />} title={<Locale.NotYet />} role="note">
-          {unmet.join(' ')} {voteFrom ? <Locale.NotYetFrom day={asDate(voteFrom)} /> : null} <Locale.NotYetNote />
+          {unmet.join(' ')} {heldTo?.voteFrom ? <Locale.NotYetFrom day={asDate(heldTo.voteFrom)} /> : heldTo?.isTelling ? <Locale.NotYetTold /> : null} <Locale.NotYetNote />
         </Alert>
       ) : null}
       {unsaid ? (
@@ -318,9 +320,21 @@ async function PutToVote({ kept: { held, here }, motion, takes }: { kept: Kept; 
   // Where nobody objects everybody is for it. Of what doesn't count yet the chair can't say that it is adopted then.
   const byConsent: Method[] = isTold(held, motion) || takes?.needs.unmet ? [] : ['consent']
   const methods: Method[] = [...(isCounted ? [] : (['voice', 'hands', 'standing'] as const)), ...byConsent, 'counted', 'roll-call', 'ballot']
+  const heldTo = heldToIn(held, motion)
+  const { unreached, isTelling = false } = (decidesAmendments(held.meeting.body) && heldTo) || {}
   return (
     <>
-      {takes ? <ItTakes takes={takes} voteFrom={voteFromOf(held, motion)} locale={here.around.locale} /> : null}
+      {takes ? <ItTakes takes={takes} heldTo={heldTo} locale={here.around.locale} /> : null}
+      {isTelling && !takes?.needs.unmet ? (
+        <WithGlyph status="warning">
+          <Locale.ToldNotAll />
+        </WithGlyph>
+      ) : null}
+      {unreached ? (
+        <WithGlyph status="info">
+          <LocalePages.Unreached count={unreached} />
+        </WithGlyph>
+      ) : null}
       <AllMembers kept={{ held, here }} motion={motion} />
       <Do does="put-to-vote" about={{ motion: motion.id }}>
         <RadioField name="method" label={<Locale.HowToVote />} beside defaultValue={isSent ? 'ballot' : isCounted ? 'counted' : usual} note={isSent ? <Locale.FromHomeBallot /> : isCounted ? <Locale.MustCount /> : undefined} items={methods.map((method) => ({ value: method, label: METHOD[method] }))} />

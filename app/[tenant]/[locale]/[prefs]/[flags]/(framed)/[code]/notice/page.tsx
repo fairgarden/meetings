@@ -35,7 +35,7 @@ import { WithGlyph } from '@fairgarden/meetings/lib/ui/WithGlyph'
 import type { PageProps } from '@fairgarden/meetings/lib/viewer'
 import { unsentOf } from '@fairgarden/meetings/lib/unsent'
 import { isGoingBack, isWaiting, noticeOf, takenBackOf } from '@fairgarden/meetings/lib/waiting-notice'
-import { countsOn } from '@fairgarden/meetings/lib/when-it-counts'
+import { countsOn, isInTime } from '@fairgarden/meetings/lib/when-it-counts'
 import { Locale } from '../../../_locales'
 import { Locale as LocaleMeeting } from '../_locales'
 import { Bookers } from '../_ui/Bookers'
@@ -192,7 +192,7 @@ async function LongerFor({ here: { site, whole, around } }: { here: MeetingHere 
   const counts = await countsOn(site, whole)
   if (counts.size === 0) return null
   const those = whole.items.filter(({ id }) => counts.has(id))
-  const isAhead = those.every(({ id }) => counts.get(id)!.is === 'by')
+  const isAhead = those.every(({ id }) => isInTime(counts.get(id)!))
   return (
     <Alert status={isAhead ? 'info' : 'warning'} statusLabel={isAhead ? <Locale.StatusInformation /> : <Locale.StatusWarning />} title={<LocaleNotice.LongerFor count={those.length} />} role="note">
       <Facts>

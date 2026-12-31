@@ -207,7 +207,7 @@ async function Amendment({ here: { site, place, whole, on, around }, says, over 
       .map(async (one) => {
         const { draft, title, state, approvals } = one
         const counts = await draftCounts(site, whole.meeting, whole.timeZone, heldToOf(one))
-        return { value: draft, label: title, note: <>{state === 'review' ? <LocaleMeeting.DraftReview /> : <LocaleMeeting.DraftOpen />} {first(approvals)} {counts ? <Counts {...counts} /> : null}</> }
+        return { value: draft, label: title, note: <>{state === 'open' ? <LocaleMeeting.DraftOpen /> : counts ? <LocaleMeeting.DraftSent /> : <LocaleMeeting.DraftReview />} {first(approvals)} {counts ? <Counts {...counts} /> : null}</> }
       })
   )
   const mayWait = decidesAmendments(whole.meeting.body) && isAgendaOpen(whole.meeting, new Date())

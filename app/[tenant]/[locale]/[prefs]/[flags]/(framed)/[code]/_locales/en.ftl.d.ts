@@ -2245,6 +2245,14 @@ export interface Messages {
    */
   DraftReview: Message<Record<never, never>>
   /**
+   * The same, before why a vote on it at this meeting doesn’t count, or not yet.
+   *
+   * ```ftl
+   * draft-sent = Sent for review.
+   * ```
+   */
+  DraftSent: Message<Record<never, never>>
+  /**
    * ```ftl
    * draft-open = Still being written. It can’t be adopted until it is sent for review in Procedure.
    * ```
@@ -2318,6 +2326,42 @@ export interface Messages {
     day: Date | number | DateValue
     days: number | NumberValue
   }>
+  /**
+   * It is up for review, and its words are on their way to everybody, by email or by letter. That can take days.
+   *
+   * ```ftl
+   * counts-telling = Not everybody has been told of it yet, and the { $days ->
+   *     [one] day that it takes starts
+   *    *[other] { $days } days that it takes start
+   *   } once they have. For a vote at this meeting to count, that has to be by { DATETIME($day, month: "long", day: "numeric") }.
+   * ```
+   */
+  CountsTelling: Message<{
+    day: Date | number | DateValue
+    days: number | NumberValue
+  }>
+  /**
+   * The same, and that day is over. When everybody had been told can be known later than it was.
+   *
+   * ```ftl
+   * counts-telling-late = Procedure doesn’t have it yet that everybody has been told of it. A vote at this meeting counts only if they had been by { DATETIME($day, month: "long", day: "numeric") }, { $days ->
+   *     [one] a day
+   *    *[other] { $days } days
+   *   } before it.
+   * ```
+   */
+  CountsTellingLate: Message<{
+    day: Date | number | DateValue
+    days: number | NumberValue
+  }>
+  /**
+   * The same, where nobody can say how many days it takes.
+   *
+   * ```ftl
+   * counts-once-told = Not everybody has been told of it yet, and a vote on it may not count until they have.
+   * ```
+   */
+  CountsOnceTold: Message<Record<never, never>>
   /**
    * That day is over.
    *

@@ -19,6 +19,9 @@ const pressed = async (page: Page | Locator, name: string) => {
 }
 /** The place that is asked first: those after it are folded away, with the same questions. */
 const first = (page: Page) => page.locator('section', { has: page.getByRole('heading', { name: /^1\. / }) })
+/** The places as they are in the list, by the buttons that move them, and the one that moves one up. */
+const orderOn = (page: Page) => () => page.getByRole('button', { name: /^Move .* up$/ }).evaluateAll((buttons) => buttons.map((one) => (one.getAttribute('aria-label') ?? one.textContent!).replace(/^Move | up$/g, '')))
+const upOn = (page: Page) => (name: string) => page.getByRole('button', { name: `Move ${name} up` })
 /** The step of a meeting that is about its place, in what there is to do before it. */
 const step = (page: Page) => page.getByRole('link', { name: 'Book the place', exact: true })
 
@@ -61,9 +64,8 @@ test('the vice president keeps a list of places, which nobody else sees', async 
   await button(vera, 'Add the Place').click()
   await expect(vera.getByText('Needs no booking · Wheelchair access: not known yet · No restroom')).toBeVisible()
 
-  const order = () => vera.getByRole('button', { name: /^Move .* up$/ }).evaluateAll((buttons) => buttons.map((one) => (one.getAttribute('aria-label') ?? one.textContent!).replace(/^Move | up$/g, '')))
+  const [order, up] = [orderOn(vera), upOn(vera)]
   await expect.poll(order).toEqual([LIBRARY, HALL, SHED])
-  const up = (name: string) => vera.getByRole('button', { name: `Move ${name} up` })
   await isTaken(up(SHED))
   await isSaved(vera, async () => {
     await up(SHED).focus()
@@ -80,6 +82,63 @@ test('the vice president keeps a list of places, which nobody else sees', async 
   const finn = await as(browser, 'finn')
   await expect(finn.getByRole('link', { name: 'Places' })).toHaveCount(0)
   for (const path of ['/places', '/places/new', new URL((await vera.getByRole('link', { name: LIBRARY }).getAttribute('href'))!, vera.url()).pathname]) expect((await finn.goto(path))!.status(), path).toBe(404)
+})
+
+test('of two moves one right after the other neither is lost, whichever way somebody leaves', async ({ browser }) => {
+  const vera = await as(browser, 'vera')
+  await vera.goto('/places')
+  const [order, up] = [orderOn(vera), upOn(vera)]
+  await expect.poll(order).toEqual([LIBRARY, HALL, SHED])
+  /** The first is on its way for as long as somebody wants, and the second has yet to be sent. */
+  const bothAtOnce = async (one: string, other: string) => {
+    let letGo: () => void = () => undefined
+    const isHeld = new Promise<void>((resolve) => (letGo = resolve))
+    let answered = 0
+    vera.on('requestfinished', (request) => void (answered += request.method() === 'POST' ? 1 : 0))
+    await vera.route('**/*', async (route) => {
+      if (route.request().method() === 'POST') await isHeld
+      await route.continue()
+    })
+    await isTaken(up(one))
+    await up(one).click()
+    await up(other).click()
+    return async () => {
+      letGo()
+      await expect.poll(() => answered).toBe(2)
+      await vera.unroute('**/*')
+      vera.removeAllListeners('requestfinished')
+    }
+  }
+  const areSaved = await bothAtOnce(SHED, SHED)
+  await expect.poll(order).toEqual([SHED, LIBRARY, HALL])
+  // Whoever goes somewhere else is asked first, and stays.
+  const asks = vera.waitForEvent('dialog')
+  const leaves = vera.evaluate(() => void setTimeout(() => location.reload()))
+  const asked = await asks
+  expect(asked.type()).toBe('beforeunload')
+  await asked.dismiss()
+  await leaves
+  await areSaved()
+  // By now nobody is asked anything.
+  let isAsked = false
+  vera.on('dialog', (dialog) => {
+    isAsked = true
+    void dialog.accept()
+  })
+  await expect(async () => {
+    isAsked = false
+    await vera.reload()
+    expect(isAsked).toBe(false)
+  }).toPass()
+  await expect.poll(order).toEqual([SHED, LIBRARY, HALL])
+
+  // On another page of the site the second is sent as well.
+  const areSent = await bothAtOnce(LIBRARY, HALL)
+  await vera.getByRole('link', { name: 'Add a Place' }).click()
+  await title(vera, 'Add a place')
+  await areSent()
+  await vera.goto('/places')
+  await expect.poll(order).toEqual([LIBRARY, HALL, SHED])
 })
 
 test('a meeting is at a place on the list, at another, somewhere nobody knows yet, or only on a call', async ({ browser }) => {

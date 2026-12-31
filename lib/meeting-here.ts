@@ -8,6 +8,7 @@ import type { Place } from './href'
 import { namesAt, nameOfMeeting, type Around } from './in-words'
 import type { OnPage } from './kept-form'
 import type { LanguageTag } from './languages'
+import { isToCome } from './kinds'
 import { logError } from './log'
 import { askNoticeAgain, datesOf, isRosterOld, refreshRoster, whoIs, wholeMeeting, type Attendee, type Meeting, type WholeMeeting } from './meetings'
 import { mayBook, mayOrder } from './planning-rules'
@@ -77,7 +78,7 @@ export const meetingHere = async (props: PageProps<{ code: string }>, below = ''
   after(async () => {
     await refreshRoster(site, whole.meeting).catch((error: unknown) => logError('[meetings] who is on a body could not be looked up', error))
     await approvalsAfter(site, { code, items: whole.items }).catch((error: unknown) => logError('[meetings] whether a draft is approved could not be asked', error))
-    if (whole.meeting.state === 'noticed') await lookAtDrafts(site, [code]).catch((error: unknown) => logError('[meetings] what a draft reads by now could not be asked', error))
+    if (isToCome(whole.meeting.state)) await lookAtDrafts(site, [code]).catch((error: unknown) => logError('[meetings] what a draft is by now could not be asked', error))
     if (isRosterOld(whole.meeting)) await askNoticeAgain(site, code).catch((error: unknown) => logError('[meetings] how early a notice is to go could not be asked again', error))
   })
   return { ...looked, place, on: { page, whose: who.sub } }

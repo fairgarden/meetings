@@ -157,12 +157,41 @@ const turnOf = (day: string, { often, months }: Pick<Regular, 'often' | 'months'
   if (often === 'twice-a-month') return monthOf(day) * 2 + (Number(day.slice(8)) > 14 ? 1 : 0)
   return months ? monthOf(day) : Math.floor(monthOf(day) / MONTHS_APART[often])
 }
-/** Whether a meeting on one day stands for the regular one of another: it was moved, and the turn is the same. */
-export const isOfTurn = (day: string, regularDay: string, regular: Pick<Regular, 'often' | 'months'>): boolean => turnOf(day, regular) === turnOf(regularDay, regular)
 /** Whether it meets in a month, which is counted on without end. */
 const isTurn = (month: number, { often, months }: Pick<Regular, 'often' | 'months'>): boolean => {
   if (months) return months.includes(MONTHS[month % 12])
   return often === 'weekly' || often === 'twice-a-month' || month % MONTHS_APART[often] === 0
+}
+
+/** By how many days a meeting is moved at most for it to still be the one of a turn that it is no longer in. */
+const MOVED_BY = 7
+/** The regular days that one on a day can stand for: those of the same turn, and those of the turns beside it that are no more than a week away. Of one that is every week only the first: it is as near to the next as to its own. */
+const couldStandFor = (day: string, regular: Regular): { regularDay: string; apart: number; isBeside: boolean }[] => {
+  const { often, months } = regular
+  const span = months || often === 'weekly' || often === 'twice-a-month' ? 1 : MONTHS_APART[often]
+  const first = Math.floor(monthOf(day) / span) * span
+  return Array.from({ length: span + 2 }, (_, nth) => first - 1 + nth)
+    .filter((month) => isTurn(month, regular))
+    .flatMap((month) => daysInMonth(month, regular))
+    .map((regularDay) => ({ regularDay, apart: Math.abs(daysBetween(day, regularDay)), isBeside: turnOf(day, regular) !== turnOf(regularDay, regular) }))
+    .filter(({ apart, isBeside }) => !isBeside || (often !== 'weekly' && apart <= MOVED_BY))
+}
+/**
+ * Which regular day each of some meetings stands for, by their own: the
+ * nearest that it can, as it was moved. One that was moved from the 26th of
+ * April to the 3rd of May is April's, and May has its own still. Each regular
+ * day has one meeting at most, so one more in the same turn stands for none.
+ */
+export const standFor = (days: readonly string[], regular: Regular): ReadonlyMap<string, string> => {
+  const could = [...new Set(days)].flatMap((day) => couldStandFor(day, regular).map((one) => ({ day, ...one })))
+  const stands = new Map<string, string>()
+  const taken = new Set<string>()
+  for (const { day, regularDay } of could.sort((one, other) => one.apart - other.apart || Number(one.isBeside) - Number(other.isBeside))) {
+    if (stands.has(day) || taken.has(regularDay)) continue
+    stands.set(day, regularDay)
+    taken.add(regularDay)
+  }
+  return stands
 }
 
 /**
@@ -173,14 +202,23 @@ const isTurn = (month: number, { often, months }: Pick<Regular, 'often' | 'month
 export const nextRegular = (regular: Regular, { now, timeZone, last }: { now: Date; timeZone: string; /** The day of the last regular one, held or to come. */ last?: string }): { day: string; time: string | null } | undefined => {
   const { starts } = regular
   const today = wallAt(now, timeZone).day
-  const from = monthOf(last && last > today ? last : today)
+  const was = last && (standFor([last], regular).get(last) ?? last)
+  const from = monthOf(was && was > today ? was : today)
   // As far as from one yearly meeting to the next.
   for (let month = from; month <= from + 12; month += 1) {
     if (!isTurn(month, regular)) continue
-    const next = daysInMonth(month, regular).find((day) => (starts ? instantAt({ day, time: starts }, timeZone) > now : day > today) && !(last && turnOf(day, regular) <= turnOf(last, regular)))
+    const next = daysInMonth(month, regular).find((day) => (starts ? instantAt({ day, time: starts }, timeZone) > now : day > today) && !(was && turnOf(day, regular) <= turnOf(was, regular)))
     if (next) return { day: next, time: starts }
   }
   return undefined
+}
+
+/** The regular days from now on, or after the `last` one, that none of some meetings stands for: up to a day, or so many. A body meets on them, whether or not somebody has planned to yet. */
+export const daysLeft = (regular: Regular, meetings: readonly string[], { until, most = Infinity, ...from }: Parameters<typeof nextRegular>[1] & ({ until: string; most?: number } | { until?: string; most: number })): string[] => {
+  const taken = new Set(standFor(meetings, regular).values())
+  const left: string[] = []
+  for (let day = nextRegular(regular, from)?.day; day && (until === undefined || day <= until) && left.length < most; day = nextRegular(regular, { ...from, last: day })?.day) if (!taken.has(day)) left.push(day)
+  return left
 }
 
 /** How many calendar months it is from the month of one day to that of another. */

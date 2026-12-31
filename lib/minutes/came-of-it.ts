@@ -65,7 +65,8 @@ const suspendedAt = ({ meeting }: Pick<Held, 'meeting'>): number => meeting.susp
  * What somebody says is right of a motion, with what came of it by that.
  * Refused where they say that something else did. `record` is the meeting as it
  * is written down, and `asBefore` how it was at other times: the first of those
- * that has the same votes has what came of them.
+ * that has the same votes has what came of them, and one with as many suspended
+ * goes before the others.
  */
 export const heldToVotes = async (site: Site, record: Held, id: string, { suspended: _, ...said }: MotionSaid, { locale, asBefore = [record] }: { locale: string; asBefore?: readonly Held[] }): Promise<MotionCame> => {
   const was = record.motions.find((one) => one.id === id)
@@ -85,13 +86,13 @@ export const heldToVotes = async (site: Site, record: Held, id: string, { suspen
   }
   const { unmet: __, ...rest } = asSaid
   const cameThen = ({ outcome: then, unmet }: Pick<HeldMotion, 'outcome' | 'unmet'>): MotionCame => ({ ...rest, outcome: then!, ...(then === 'not-yet' ? { unmet: unmet ?? [] } : {}) })
-  for (const then of asBefore) {
+  for (const then of [...asBefore].sort((one, other) => Number(suspendedAt(one) !== suspendedAt(record)) - Number(suspendedAt(other) !== suspendedAt(record)))) {
     const before = then.motions.find((one) => one.id === id)
     if (!before?.outcome || !isSame([is.method, count], [before.method, countAt(then, before)])) continue
     if (count && BY_COUNT.includes(before.outcome) && suspendedAt(then) !== suspendedAt(record) && !isDoneThere(record, was)) {
       // Whether that is other by so many members is for the documents, and not whether they are others by now.
       const [one, other] = [await comesIn(then, before), await comesIn(would, is)]
-      if (one && other && !isSame([nameOf(one, before), one.unmet], [nameOf(other, is), other.unmet])) break
+      if (one && other && !isSame([nameOf(one, before), one.unmet], [nameOf(other, is), other.unmet])) continue
     }
     if (said.outcome === undefined || outcome === before.outcome) return cameThen(before)
     if (count && BY_COUNT.includes(before.outcome)) {
@@ -99,7 +100,6 @@ export const heldToVotes = async (site: Site, record: Held, id: string, { suspen
       if (before.outcome === 'not-yet' && outcome === 'adopted') return cameThen(before)
       throw new NotTaken({ outcome: `came-${before.outcome}` })
     }
-    break
   }
   if (!count && !hasVotes) return asSaid
   const comes = await comesIn(would, is)

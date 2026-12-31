@@ -2,7 +2,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Written } from '@fairgarden/meetings/lib/agenda'
 import { makeIt, type Press } from '@fairgarden/meetings/lib/live/deeds'
 import { topOf } from '@fairgarden/meetings/lib/live/held'
+import type { MotionSaid } from '@fairgarden/meetings/lib/minutes/came-of-it'
 import { putPeopleRight } from '@fairgarden/meetings/lib/minutes/correcting'
+import { keptOf } from '@fairgarden/meetings/lib/minutes/keeping'
 import { putRight } from '@fairgarden/meetings/lib/minutes/putting-right'
 import { sureIn } from '@fairgarden/meetings/lib/minutes/right-forms'
 import { correctionIn } from '@fairgarden/meetings/lib/minutes/saying'
@@ -35,7 +37,7 @@ vi.mock('@fairgarden/meetings/lib/policy', async (load) => {
   return { ...real, askRules }
 })
 
-const { siteOf, acting, database, begun, overAndSent, approving, now } = useMeetings()
+const { siteOf, acting, database, begun, counted, overAndSent, approving, now } = useMeetings()
 let site: Site
 beforeAll(() => void (site = siteOf()))
 beforeEach(() => {
@@ -275,6 +277,87 @@ describe('what a meeting agreed to already about the minutes', () => {
   })
 })
 
+describe('what was put right since everybody was sent the minutes', () => {
+  const right = (its: { code: string; motion: string }, said: Partial<MotionSaid>) => putMotionsVoteRight(site, its.code, ben, { motion: its.motion, about: 'Benches', why: 'Written down wrong.' }, ({ motions }) => ({ text: BENCHES.motion!, count: null, ...said, ...(motions[0].method ? {} : { method: 'voice' as const }) }))
+  const marks = async (code: string) => Object.values((await keptOf(TENANT, code))?.sinceSent ?? {}).flatMap(({ byBook = [] }) => byBook)
+
+  it('stays what came of it then, where the documents ask for more by the time the meeting approves them', async () => {
+    const its = await lost()
+    await right(its, { count: { for: 4, against: 2 } })
+    expect(await its.one()).toMatchObject({ outcome: 'adopted' })
+    whose = 'three-quarters'
+    const { corrections, approve, press, item } = await approving(its.code)
+    await press('settled', { item, which: (await corrections())[0].id, end: 'agreed' })
+    // It is what everybody was sent, or what was put right since, and the second is what they agreed to.
+    expect((await agreedSoFar(site, its.code, await corrections(), { by: 'ben', now: new Date(), locale: 'en' }))!.now.motions[0]).toMatchObject({ outcome: 'adopted', for: 4 })
+    await approve()
+    expect(await its.one()).toMatchObject({ outcome: 'adopted', for: 4, against: 2 })
+  })
+
+  it('gives way to the documents where it went by the book, as nobody could read them then', async () => {
+    const its = await lost()
+    whose = 'three-quarters'
+    isUnread = true
+    await right(its, { count: { for: 4, against: 2 } })
+    expect([(await its.one()).outcome, await marks(its.code)]).toEqual(['adopted', [its.motion]])
+    isUnread = false
+    const { approve } = await approving(its.code)
+    await approve()
+    expect(await its.one()).toMatchObject({ outcome: 'lost', for: 4, against: 2 })
+  })
+
+  it('goes by the book only until somebody puts something about it right with the documents there', async () => {
+    const its = await lost()
+    whose = 'three-quarters'
+    isUnread = true
+    await right(its, { count: { for: 4, against: 2 } })
+    isUnread = false
+    // The count is what it was: that it was lost comes of the documents, which nobody could read before.
+    await right(its, { count: { for: 4, against: 2 }, mover: { mover: 'eva', moverName: null } })
+    expect([(await its.one()).outcome, await marks(its.code)]).toEqual(['lost', []])
+    whose = 'usual'
+    const { approve } = await approving(its.code)
+    await approve()
+    expect(await its.one()).toMatchObject({ outcome: 'lost', for: 4, against: 2, mover: 'eva' })
+  })
+
+  it('is what the next correction is looked at beside, also where nobody counted', async () => {
+    const its = await begun(BENCHES)
+    await its.press('step', { step: `item:${its.ids[0]}` })
+    const motion = topOf((await its.press('put', { item: its.ids[0] })).motions)!.id
+    await its.press('second', { motion })
+    await its.press('put-to-vote', { motion, method: 'voice' })
+    await its.press('decide', { motion, adopted: 'yes' })
+    await overAndSent(its)
+    await right({ ...its, motion }, { outcome: 'lost' })
+    const { correct, corrections, press, item } = await approving(its.code)
+    await press('settled', { item, which: (await corrections())[0].id, end: 'agreed' })
+    const { id } = await correct(motion, { mover: 'Eva S.', words: BENCHES.motion!, outcome: 'lost' })
+    await press('settled', { item, which: id, end: 'agreed' })
+    // Who moved it changes nothing about what the chair heard.
+    expect((await agreedSoFar(site, its.code, await corrections(), { by: 'ben', now: new Date(), locale: 'en' }))!.now.motions[0]).toMatchObject({ outcome: 'lost', mover: 'eva' })
+  })
+})
+
+describe('what somebody has read of what comes of a correction', () => {
+  it('is only what comes of that one, and not what another came to before it', async () => {
+    const its = await begun(BENCHES, { title: 'Hoses', motion: 'the organization buy two hoses.', mover: 'dan' })
+    for (const id of its.ids) await counted(its, id, ['5', '1'])
+    await overAndSent(its)
+    const [benches, hoses] = (await now(its.code)).motions
+    await suggest(site, eva, its.code, { about: benches.id, words: 'There were 2 for and 4 against.', right: { of: 'motion', count: { for: 2, against: 4 } }, why: null })
+    const { correct, corrections, press, item } = await approving(its.code)
+    await press('settled', { item, which: (await corrections())[0].id, end: 'agreed' })
+    const other = await correct(hoses.id, { mover: 'Dan W.', words: hoses.words!, for: '1', against: '5' })
+    expect(other.read).toEqual(['Hoses: It was lost, and not adopted.'])
+    await press('settled', { item, which: other.id, end: 'agreed' })
+    // Nobody at this meeting read that the benches were lost.
+    await expect(press('approve-minutes', { item })).rejects.toEqual(comes('Benches: It was lost, and not adopted.'))
+    await press('approve-minutes', { item, comes: 'Benches: It was lost, and not adopted.' })
+    expect((await now(its.code)).motions.map(({ outcome }) => outcome)).toEqual(['lost', 'lost'])
+  })
+})
+
 describe('what follows from a suggestion, as somebody puts it into the record', () => {
   it('is read before it goes in', async () => {
     const its = await lost()
@@ -355,6 +438,54 @@ it('writes nothing over what somebody else changed while the documents were aske
   expect(await its.one()).toMatchObject({ outcome: 'lost', for: 2, against: 3 })
   await right()
   expect(await its.one()).toMatchObject({ outcome: 'adopted', for: 4 })
+})
+
+describe('how many were suspended', () => {
+  const REMOVAL: Partial<Written> = { title: 'A director', motion: 'Cleo be removed as a director.', mover: 'dan', effect: { what: 'office', position: { id: 'director', title: 'Director' }, how: 'removed', who: ['cleo'] } }
+  /** Voted on by more than half of all members, and by no more than that. */
+  const removed = async (is: 'adopted' | 'lost') => {
+    whose = 'removing'
+    const its = await begun(REMOVAL)
+    await its.press('step', { step: `item:${its.ids[0]}` })
+    const motion = topOf((await its.press('put', { item: its.ids[0] })).motions)!.id
+    await its.press('second', { motion })
+    const held = await its.press('put-to-vote', { motion, method: 'counted' })
+    const enough = Math.floor((held.attendees.length + held.meeting.withoutAccount) / 2) + 1
+    await its.press('decide', { motion, adopted: is === 'adopted' ? 'yes' : 'no', for: String(is === 'adopted' ? enough : 1), against: '0' })
+    await overAndSent(its)
+    const right = (said: Partial<MotionSaid>) => putMotionsVoteRight(site, its.code, ben, { motion, about: 'A director', why: 'Counted wrong.' }, ({ motions: [one] }) => ({ text: REMOVAL.motion!, count: { for: one.for!, against: one.against! }, ...said }))
+    const isNow = async () => (({ meeting: { suspended }, motions: [one] }) => [suspended, one.outcome])(await now(its.code))
+    return { ...its, motion, enough, right, isNow }
+  }
+
+  it('is looked at again where another count was put right while the documents were asked', async () => {
+    const { enough, right, isNow } = await removed('lost')
+    // With one for it, it is lost however many are suspended: nothing comes of that alone.
+    meanwhile = () => right({ count: { for: enough, against: 0 } })
+    await expect(right({ suspended: 3 })).rejects.toEqual(why('counts-changed'))
+    expect(await isNow()).toEqual([null, 'adopted'])
+    await right({ suspended: 3 })
+    expect(await isNow()).toEqual([3, 'lost'])
+  })
+
+  it('has what came of the vote with as many of them, also where the documents don’t go by that any more', async () => {
+    const { code, right, isNow } = await removed('adopted')
+    await right({ suspended: 3 })
+    expect(await isNow()).toEqual([3, 'lost'])
+    // By these it was adopted with either number, as everybody was sent it.
+    whose = 'usual'
+    const { approve } = await approving(code)
+    await approve()
+    expect(await isNow()).toEqual([3, 'lost'])
+  })
+
+  it('is what everybody was sent again with as many as they were sent, also while nobody can read the documents', async () => {
+    const { right, isNow } = await removed('adopted')
+    await right({ suspended: 3 })
+    isUnread = true
+    await right({ suspended: 0 })
+    expect(await isNow()).toEqual([0, 'adopted'])
+  })
 })
 
 describe('what came of it otherwise than was written down', () => {

@@ -79,6 +79,24 @@ export interface Messages {
    */
   OpenInProcedure: Message<Record<never, never>>
   /**
+   * Of a change to the documents, for whoever keeps the meeting. Everybody else had it.
+   * Variables:
+   *   $count (Number) - How many members it was that nobody could send it to.
+   *
+   * ```ftl
+   * unreached = The notice of it didn’t get to { $count ->
+   *     [one] one member
+   *    *[other] { $count } members
+   *   }. That alone doesn’t keep a vote on it from counting.
+   * ```
+   */
+  Unreached: Message<{
+    /**
+     * How many members it was that nobody could send it to.
+     */
+    count: number | NumberValue
+  }>
+  /**
    * ```ftl
    * draft-gone = This draft is not in Procedure any more, or could not be looked up just now.
    * ```
@@ -5278,7 +5296,7 @@ export interface Messages {
   RecordNeedsMay: Message<Record<never, never>>
   /**
    * ```ftl
-   * record-not-on-roll = Only somebody who was there and could vote can have answered. Correct who was there first.
+   * record-not-on-roll = Only somebody who was there and could vote can have answered. Correct who was there first, or turn down the answer.
    * ```
    */
   RecordNotOnRoll: Message<Record<never, never>>

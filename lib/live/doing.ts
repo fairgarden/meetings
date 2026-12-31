@@ -472,7 +472,12 @@ export const recorrect = (held: Held, item: string, id: string, { words, right, 
     return { ...one, ...(words === one.words ? {} : { words, wordsFirst: one.wordsFirst ?? one.words }), ...(right ? { right } : {}), ...(besides ? { besides } : {}), ...(read ? { read } : {}) }
   })
 /** What becomes of one, each by itself; null where that is open again. `count` is of a vote on one that takes as many as what it changes. */
-export const settle = (held: Held, item: string, id: string, end: Corrected | null, how: Pick<Correction, 'count' | 'method'> = {}): Held => withCorrection(held, item, id, ({ end: _, count: __, method: ___, ...one }) => (end ? { ...one, end, ...how } : one))
+export const settle = (held: Held, item: string, id: string, end: Corrected | null, how: Pick<Correction, 'count' | 'method'> = {}): Held =>
+  withCorrection(held, item, id, ({ end: _, count: __, method: ___, ...one }) => {
+    // That is in the record already: it stays there, or goes, and is nothing new for somebody to move.
+    if (end === 'new' && one.since) throw new NotDone('wrong')
+    return end ? { ...one, end, ...how } : one
+  })
 /** What there still is to settle before the minutes can be approved. */
 export const openCorrections = ({ corrections }: Pick<Item, 'corrections'>): Correction[] => corrections.filter(({ end, isDone }) => end === undefined && !isDone)
 /** What was suggested about the minutes before the meeting is before it now, each once: with all that was put right since everybody was sent them. */

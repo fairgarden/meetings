@@ -12,6 +12,7 @@ import { keepMailing, mailAfter, sendMailings } from './mailings.ts'
 import { now } from './outbox.ts'
 import { referralsAfter, seeToReferrals } from './referrals/telling.ts'
 import { emails, mailings, referrals, steps, tellings, ways } from './schema.ts'
+import { lookAtDrafts, withDrafts } from './sent.ts'
 import { resolveSite, siteToDo, type Site } from './site.ts'
 
 /** Once whoever came by has their answer, what is to be sent goes: see `outbox.ts`. */
@@ -57,6 +58,11 @@ export const doAllThatIsDue = async (at: Site | undefined): Promise<void> => {
       const site = siteToDo(at, tenant)
       if (site) await each(() => send(site))
     }
+  }
+  if (isPreview()) return
+  for (const [tenant, codes] of await withDrafts()) {
+    const site = siteToDo(at, tenant)
+    if (site) await each(() => lookAtDrafts(site, codes, { isNow: true }))
   }
 }
 

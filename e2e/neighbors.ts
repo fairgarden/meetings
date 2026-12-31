@@ -87,6 +87,10 @@ export interface Draft {
   heldTo?: ('bylaws' | 'decision' | 'again')[]
   noticedOn?: string
   voteFrom?: string
+  /** How many members were not told of it. */
+  unreached?: number
+  /** Why not everybody has been told of it yet, in a sentence, for as long as that is so: then there are no days either. */
+  untold?: string
   /** Whose approval it takes before it goes on the members' agenda. */
   approvals?: { from: string; name: string; met: boolean }[]
 }
@@ -458,7 +462,7 @@ export const neighborsOf = ({ url, asker, keys, id, client = 'meetings' }: Aroun
       const [, id, part] = path.split('/')
       if (id === undefined) {
         const listed = [...neighbors.drafts].filter(([, { state }]) => state === 'open' || state === 'review')
-        return [200, { apiVersion: PROCEDURE, kind: 'AmendmentList', metadata: {}, items: listed.map(([name, { title, state, version, approvals = [], bylaws, wordForWord, heldTo, noticedOn, voteFrom }]) => ({ apiVersion: PROCEDURE, kind: 'Amendment', metadata: { name }, status: { title, state, version, approvals, bylaws, wordForWord, heldTo, noticedOn, voteFrom, editUrl: `${neighbors.urlOf('procedure')}/drafts/${name}` } })) }]
+        return [200, { apiVersion: PROCEDURE, kind: 'AmendmentList', metadata: {}, items: listed.map(([name, { title, state, version, approvals = [], bylaws, wordForWord, heldTo, noticedOn, voteFrom, unreached }]) => ({ apiVersion: PROCEDURE, kind: 'Amendment', metadata: { name }, status: { title, state, version, approvals, bylaws, wordForWord, heldTo, noticedOn, voteFrom, unreached, editUrl: `${neighbors.urlOf('procedure')}/drafts/${name}` } })) }]
       }
       const draft = neighbors.drafts.get(decodeURIComponent(id))
       if (!draft) return [404, 'NotFound']
@@ -482,7 +486,7 @@ export const neighborsOf = ({ url, asker, keys, id, client = 'meetings' }: Aroun
         const isEnough = is !== undefined && is.inFavor! > is.against!
         const instead = is && is !== mine ? { heldOn: is.heldOn, meeting: is.meeting, minutes: is.minutes } : undefined
         const isEarly = is !== undefined && draft.voteFrom !== undefined && is.heldOn! < draft.voteFrom
-        const ready = isEnough && !isEarly && draft.state !== 'open'
+        const ready = isEnough && !isEarly && !draft.untold && draft.state !== 'open'
         // On its way to the repository, and not ready any more: it is back where people look at it.
         if (draft.state === 'approved' && !ready) draft.state = 'review'
         return [
@@ -491,7 +495,7 @@ export const neighborsOf = ({ url, asker, keys, id, client = 'meetings' }: Aroun
             apiVersion: PROCEDURE,
             kind: 'AmendmentVote',
             spec: { ...spec, revision: mine.revision, ...(mine.taken ? {} : { taken: false, inFavor: 0, against: 0, abstained: 0, entitled: 0 }) },
-            status: { counts: mine.taken && !instead && ready, ready, missing: [...(instead && mine.taken ? [`They voted on it again on ${instead.heldOn}, and that is the vote on it now.`] : []), ...(is && !isEnough ? ['It did not get enough votes.'] : []), ...(isEarly ? [`A vote on it counts from ${draft.voteFrom} on.`] : [])], ...(instead ? { instead } : {}) },
+            status: { counts: mine.taken && !instead && ready, ready, missing: [...(instead && mine.taken ? [`They voted on it again on ${instead.heldOn}, and that is the vote on it now.`] : []), ...(is && !isEnough ? ['It did not get enough votes.'] : []), ...(isEarly ? [`A vote on it counts from ${draft.voteFrom} on.`] : []), ...(draft.untold ? [draft.untold] : [])], ...(instead ? { instead } : {}) },
           },
         ]
       }

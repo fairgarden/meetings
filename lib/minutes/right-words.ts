@@ -5,14 +5,15 @@ import type { Outcome } from '../kinds.ts'
 import type { LanguageTag } from '../languages.ts'
 import { candidatesOf } from '../live/electing.ts'
 import { answersTo, type Held } from '../live/held.ts'
-import type { InRecord } from '../live/kinds.ts'
+import type { InRecord, Unlisted } from '../live/kinds.ts'
 import { asText } from '../live/rewording.ts'
 import { asksIn } from '../motion-sentences.ts'
 import { ended } from '../motion-words.ts'
 import { asDate } from '../times.ts'
 import { NotDone } from '../not-done.ts'
-import { ballotsOf, keyOf, onBallot, votesOn, type Answers } from './correcting.ts'
+import { ballotsOf, keyOf, onBallot, rowOf, votesOn, type Answers } from './correcting.ts'
 import { moverOf, namesOf } from './in-record.ts'
+import { writtenIn } from './who-was-elected.ts'
 
 /** With both of them in it, the sentence would be too long to follow: what it was is in the draft that everybody has. */
 const LONG = 240
@@ -88,10 +89,17 @@ export const rightInWords = async (held: Held, about: string | null, right: InRe
         if (votes !== undefined && votes !== one.votes) says.push(LocaleApp.RightVotes.text({ name: onBallot(held, ballot, one.choice)?.name ?? '', votes, was: one.votes }, words))
       }
     }
+    for (const { choice, name } of writtenIn(held, about!)) if (right.may?.[choice] !== undefined) says.push(LocaleApp.RightMay.text({ name, is: right.may[choice] ? 'yes' : 'no' }, words))
   } else {
-    const here = [...namesOf(held.attendees, right.here), ...right.besides.map(({ name }) => name)]
+    // Somebody who is added has a vote or none: two who say otherwise of them don't say the same.
+    const isNew = (one: Unlisted) => !held.attendees.some(({ id }) => id === rowOf(held, one))
+    const here = [...namesOf(held.attendees, right.here), ...right.besides.filter((one) => !isNew(one)).map(({ name }) => name)]
     const gone = namesOf(held.attendees, right.gone)
     if (here.length > 0) says.push(LocaleApp.RightHere.text({ names: all(here, locale), count: here.length }, words))
+    for (const votes of [true, false]) {
+      const added = right.besides.filter((one) => isNew(one) && one.votes === votes).map(({ name }) => name)
+      if (added.length > 0) says.push(LocaleApp.RightAdded.text({ names: all(added, locale), count: added.length, votes: votes ? 'yes' : 'no' }, words))
+    }
     if (gone.length > 0) says.push(LocaleApp.RightGone.text({ names: all(gone, locale), count: gone.length }, words))
     const nameless = held.attendees.filter(({ id, name }) => name === null && (right.here.includes(id) || right.gone.includes(id))).length
     if (nameless > 0) says.push(LocaleApp.RightNameless.text({ count: nameless }, words))

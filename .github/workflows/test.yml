@@ -197,6 +197,11 @@ jobs:
       - name: Build
         run: pnpm test:e2e:build
 
+      # After the build, which writes the types of the routes. A monolith has
+      # others of its own, and its build would be the first to find that out.
+      - name: Types, as in a monolith
+        run: pnpm types
+
       - name: Pack it
         run: tar --exclude=.next/cache -czf built.tar.gz .next public/brand
 

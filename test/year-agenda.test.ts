@@ -4,21 +4,21 @@ import type { BodyRef } from '@fairgarden/meetings/lib/bodies'
 import { endedWith } from '@fairgarden/meetings/lib/carry-over'
 import { itemInWords } from '@fairgarden/meetings/lib/in-words'
 import { written } from '@fairgarden/meetings/lib/mailings-written'
-import { asMonth, monthOn, MONTHS, wallAt } from '@fairgarden/meetings/lib/times'
+import { addDays, asMonth, monthOn, MONTHS, wallAt } from '@fairgarden/meetings/lib/times'
 import { cancelMeeting, missingIn, sendNotice, withoutCommittee, withoutWords } from '@fairgarden/meetings/lib/notices'
 import { previousOf, scheduleMeeting, wholeMeeting, type Item } from '@fairgarden/meetings/lib/meetings'
 import { changeWork, workWritten } from '@fairgarden/meetings/lib/referrals/working'
 import { boxesOf, chosenIn, NONE, UNSAID } from '@fairgarden/meetings/lib/referrals/work-boxes'
 import type { Who } from '@fairgarden/meetings/lib/rights'
 import { monthsAheadOf } from '@fairgarden/meetings/lib/year/ahead'
-import { bringYear } from '@fairgarden/meetings/lib/year/bringing'
+import { bringYear, daysItWaitsFor } from '@fairgarden/meetings/lib/year/bringing'
 import { couldApproveFor, couldBeSame, decideSame, handTo, takenOffAt } from '@fairgarden/meetings/lib/year/deciding'
 import { byMeeting, dueWithoutMeeting, wordsToWrite } from '@fairgarden/meetings/lib/year/waiting'
 import { TENANT } from './helpers/neighbors'
 import { BLANK, useMeetings, ZONE } from './helpers/meeting'
 import { ana, ben, dan, finn } from './helpers/people'
 import { documents, mondayOf, monthOf, theGardensYear, wasHeld } from './helpers/season'
-import { COMPOST_YEAR, EXECUTIVE_YEAR, MEMBERS_YEAR } from './helpers/year'
+import { COMPOST_YEAR, EXECUTIVE_YEAR, MEETS, MEMBERS_YEAR } from './helpers/year'
 
 /** What whoever keeps an agenda does with what the year brought, and what everybody reads of it. */
 
@@ -232,6 +232,48 @@ describe('what was not reached before a long time without a meeting', () => {
   })
 })
 
+describe('a meeting that is planned long ahead', () => {
+  const HANDED = 'The minutes of this meeting'
+  const titles = async (code: string) => (await onIt(code)).map(({ title }) => title)
+  it('leaves the ones before it as they are: their next meeting is on the next regular day, planned or not', async () => {
+    const [march, october] = [await schedule(mondayOf(3)), await schedule(mondayOf(10), { kind: 'annual' })]
+    await bringYear(siteOf(), 'membership')
+    // Its minutes wait for April, and October's for nobody before the spring.
+    expect(await titles(march)).not.toContain(HANDED)
+    expect(await titles(october)).toContain(HANDED)
+    const april = await schedule(mondayOf(4))
+    await bringYear(siteOf(), 'membership')
+    expect(await titles(april)).not.toContain(HANDED)
+  })
+  it('has others approve the minutes of one where all are called off that would have come soon after it', async () => {
+    const march = await schedule(mondayOf(3))
+    for (const month of [4, 5, 6]) await cancelMeeting(siteOf(), await schedule(mondayOf(month)), ben, null)
+    await schedule(mondayOf(10), { kind: 'annual' })
+    await bringYear(siteOf(), 'membership')
+    expect(await titles(march)).toContain(HANDED)
+  })
+  it('says which days its agenda waits for, as long as something of it is due on those', async () => {
+    const waits = async (code: string) => daysItWaitsFor(siteOf(), (await whole(code)).meeting)
+    await schedule(mondayOf(3))
+    const october = await schedule(mondayOf(10), { kind: 'annual' })
+    await bringYear(siteOf(), 'membership')
+    expect(await titles(october)).toContain('The spring planting')
+    expect(await waits(october)).toEqual([4, 5, 6, 7, 8, 9].map((month) => mondayOf(month)))
+    const april = await schedule(mondayOf(4))
+    await bringYear(siteOf(), 'membership')
+    expect([await titles(april), await titles(october)]).toEqual([expect.arrayContaining(['The spring planting']), expect.not.arrayContaining(['The spring planting'])])
+    expect([await waits(april), (await waits(october))[0]]).toEqual([[], mondayOf(5)])
+    for (const month of [5, 6, 7, 8, 9]) await schedule(mondayOf(month))
+    await bringYear(siteOf(), 'membership')
+    expect(await waits(october)).toEqual([])
+  })
+  it('waits for none where nothing of the year is due by then', async () => {
+    documents.year = () => ({ terms: { business: [] } })
+    const october = await schedule(mondayOf(10), { kind: 'annual' })
+    expect(await daysItWaitsFor(siteOf(), (await whole(october)).meeting)).toEqual([])
+  })
+})
+
 describe('minutes that others approve', () => {
   /** The last meeting before the winter is over, and the members said that the executive committee approves its minutes. */
   const handed = async ({ isAdopted = true } = {}) => {
@@ -318,6 +360,25 @@ describe('the year ahead', () => {
     const planned = await theirs()
     expect(planned.map(({ day, planned }) => [day, planned !== null])).toEqual(before.map(({ day }) => [day, day === soon || day === yearly]))
     expect(planned.map(({ lines }) => lines.map(({ title }) => title))).toEqual(before.map(({ lines }) => lines.map(({ title }) => title)))
+  })
+  it('has no day to plan again on which a meeting was called off, and what was due there is at the next', async () => {
+    const theirs = async () => (await monthsAheadOf(siteOf(), [...bodies], 'en', ZONE)).flatMap(({ meetings }) => meetings).filter(({ body, day }) => body === 'membership' && day)
+    const [first, second, third] = (await theirs()).map(({ day }) => day!)
+    const code = await schedule(second)
+    await schedule(third)
+    await cancelMeeting(siteOf(), code, ben, null)
+    expect((await theirs()).slice(0, 2).map(({ day }) => day)).toEqual([first, third])
+  })
+  it('has the day that a meeting was moved from as planned, and the next month’s for somebody to plan', async () => {
+    documents['when-the-members-meet'] = { terms: { ...MEETS, week: 'last', months: undefined } }
+    const theirs = async () => (await monthsAheadOf(siteOf(), [...bodies], 'en', ZONE)).flatMap(({ meetings }) => meetings).filter(({ body, day }) => body === 'membership' && day).map(({ day, planned }) => [day!, planned !== null] as const)
+    const before = (await theirs()).map(([day]) => day)
+    // One that a week later is in the month after.
+    const at = before.findIndex((day, nth) => nth > 0 && addDays(day, 7).slice(0, 7) !== day.slice(0, 7))
+    const later = addDays(before[at], 7)
+    await schedule(later)
+    expect((await theirs()).slice(at - 1, at + 2)).toEqual([[before[at - 1], false], [later, true], [before[at + 1], false]])
+    delete documents['when-the-members-meet']
   })
   it('has what is due while nobody plans to meet under its month', async () => {
     const months = await monthsAheadOf(siteOf(), [...bodies], 'en', ZONE)
